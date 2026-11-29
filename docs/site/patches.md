@@ -554,6 +554,13 @@ does not match `target`, `api.documents().read(...)` fails with `ENDPOINT_IDENTI
 binding runs. `bindPatch` assumes a pre-validated update document and does not re-parse or
 revalidate it.
 
+For an `@JsonApiId UUID id` PATCH component, pass the route's id **string** to `EndpointIdentity`.
+Comparison is exact: uppercase and lowercase UUID spellings can bind to the same Java value but
+fail the endpoint check at `/data/id` if their strings differ. Only after a match does `bindPatch`
+convert the body id to `UUID`. If that conversion fails, the mapping diagnostic is
+`IDENTIFIER_CONVERSION_FAILED` at the resource-relative `/id`. Route parsing and HTTP error
+responses belong to the application or its web framework.
+
 ### Locate supplied PATCH values {#patch-source-attribution}
 
 When validation needs exact source pointers, use `bindPatchWithSources` **instead of**

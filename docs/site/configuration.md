@@ -100,7 +100,8 @@ configuration first; do not rely on later caller-mapper changes propagating to a
 
 The default `identifierConverter` calls `toString()` on writes. On reads it returns the wire string
 unchanged, then the binder uses configured Jackson to coerce it to the declared Java identity type.
-Keep that default unless your application needs a different identifier wire format.
+For a [UUID resource id](resources.md#use-a-uuid-in-the-dto), Jackson already accepts the
+standard UUID string. Keep the default unless your application needs a different wire format.
 
 For example, an application can expose its internal identifier `"7"` as `"ref-7"` on the wire.
 Supply both directions, not just a write-side conversion:
