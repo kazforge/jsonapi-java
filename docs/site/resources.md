@@ -98,6 +98,32 @@ Article saved = api.resources().readOne(responseJson, Article.class);
 `saved.id()` is `"1"`. `writeOne` and `readOne` require an identified resource object. When a
 response may be absent, use `writeNullableOne` below to preserve explicit-null primary `data`.
 
+### Use a UUID in the DTO
+
+If your application uses `java.util.UUID`, declare that type on the DTO and use the same
+resource operations:
+
+```java
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+
+@JsonApiResource(type = "articles")
+public record UuidArticle(@JsonApiId @Nullable UUID id, @JsonApiAttribute String title) {}
+```
+
+The `@Nullable` annotation comes from JSpecify (`org.jspecify:jspecify`), which you can add as
+a compile-time dependency.
+
+```java
+UUID id = UUID.fromString("a34fb602-42da-4c16-bc3e-4fb9c8fbd410");
+String json = api.resources().writeOne(new UuidArticle(id, "Draft"));
+UuidArticle article = api.resources().readOne(json, UuidArticle.class);
+```
+
+`data.id` is the JSON string `"a34fb602-42da-4c16-bc3e-4fb9c8fbd410"`; `article.id()` is
+the corresponding `UUID`. With this record, `readCreate` also binds a supplied id to `UUID`
+and leaves an omitted id `null`. Your application decides whether to accept client-supplied ids.
+
 ### Write an absent resource
 
 Use `writeNullableOne` when a single-resource response may be absent. The complete declared Java

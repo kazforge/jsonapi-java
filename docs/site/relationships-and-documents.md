@@ -54,7 +54,9 @@ Read it back as a `ResourceIdentifier`, without registering a `Person` DTO:
 ResourceIdentifier linkedAuthor = api.relationships().readToOne(authorJson);
 ```
 
-`linkedAuthor.type()` is `"people"` and `linkedAuthor.id()` is `"p1"`.
+`linkedAuthor.type()` is `"people"` and `linkedAuthor.id()` is the wire string `"p1"`, even
+when the `Person` DTO declares a native Java id. To bind a relationship **property** to an
+application reference type, configure a [relationship linkage mapper](configuration.md#custom-relationship-linkage-targets).
 
 ### Null to-one linkage
 
