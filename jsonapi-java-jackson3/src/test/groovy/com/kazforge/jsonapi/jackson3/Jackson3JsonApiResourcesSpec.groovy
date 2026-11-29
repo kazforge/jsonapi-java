@@ -14,6 +14,7 @@ import com.kazforge.jsonapi.core.validation.JsonApiValidationException
 import com.kazforge.jsonapi.document.DocumentEnvelope
 import com.kazforge.jsonapi.document.DocumentReadContext
 import com.kazforge.jsonapi.document.PrimaryDataKind
+import com.kazforge.jsonapi.fixtures.contract.UuidArticle
 import com.kazforge.jsonapi.fixtures.domainread.FlatArticle
 import com.kazforge.jsonapi.fixtures.domainwrite.Article
 import com.kazforge.jsonapi.fixtures.domainwrite.Comment
@@ -66,8 +67,9 @@ class Jackson3JsonApiResourcesSpec extends Specification {
 
   def "builder identifier conversion applies in both directions"() {
     given:
+    def id = UUID.fromString("63c265ab-4019-498b-a697-c0af1c689cbc")
     def converter = [
-      convert: { Object value -> value == null ? null : "id-" + value },
+      convert: { UUID value -> value == null ? null : "id-" + value },
       parse: { String wire ->
         wire == null ? null : wire.substring(3)
       }
@@ -77,16 +79,16 @@ class Jackson3JsonApiResourcesSpec extends Specification {
         .build()
 
     when:
-    def json = runtime.resources().writeOne(new Article("7", "T", "B", List.of(), null))
+    def json = runtime.resources().writeOne(new UuidArticle(id, "T"))
 
     then:
-    json.contains('"id":"id-7"')
+    json.contains('"id":"id-' + id + '"')
 
     when:
-    def actual = runtime.resources()."$operation"(json, FlatArticle)
+    def actual = runtime.resources()."$operation"(json, UuidArticle)
 
     then:
-    actual.id() == "7"
+    actual.id() == id
 
     where:
     operation << ["readOne", "readCreate"]
