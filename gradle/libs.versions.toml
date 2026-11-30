@@ -15,7 +15,7 @@ jackson3-minimum = "3.1.7"
 jackson-annotations-minimum = "2.21"
 # Test-only forward compatibility targets, maintained by Renovate.
 jackson3-current = "3.3.0"
-groovy = "6.0.0"
+groovy = "6.0.1"
 json-schema-validator = "3.0.9"
 
 [libraries]
