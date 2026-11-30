@@ -1,5 +1,7 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping;
 
+import com.kazforge.jsonapi.api.CreateIdPolicy;
+import com.kazforge.jsonapi.core.model.JsonApiMembers;
 import com.kazforge.jsonapi.core.model.Meta;
 import com.kazforge.jsonapi.core.model.RelationshipData;
 import com.kazforge.jsonapi.core.model.ResourceObject;
@@ -77,18 +79,19 @@ public final class DomainResourceBinder
     Objects.requireNonNull(resource, "resource");
     Objects.requireNonNull(targetType, "targetType");
     ReadResourceMapping mapping = cache.resolveRead(targetType);
-    return bind(resource, targetType, mapping, mapping.readDefinition());
+    return bind(resource, targetType, mapping, mapping.readDefinition(), CreateIdPolicy.ALLOW);
   }
 
-  /** Binds once and captures sources for a Level-1 primary-resource operation. */
+  /** Applies the create ID policy, then binds once and captures primary-resource sources. */
   public <T> BoundResource<T> fromResourceWithSources(
-      ResourceObject resource, JavaType targetType, Class<T> resultType) {
+      ResourceObject resource, JavaType targetType, Class<T> resultType, CreateIdPolicy idPolicy) {
     Objects.requireNonNull(resource, "resource");
     Objects.requireNonNull(targetType, "targetType");
     Objects.requireNonNull(resultType, "resultType");
+    Objects.requireNonNull(idPolicy, "idPolicy");
     ReadResourceMapping mapping = cache.resolveRead(targetType);
     ReadResourceDefinition<ReadMappingProperty> definition = mapping.readDefinition();
-    T dto = resultType.cast(bind(resource, targetType, mapping, definition));
+    T dto = resultType.cast(bind(resource, targetType, mapping, definition, idPolicy));
     return new BindingSources(mapper, linkageMappers, null)
         .read(dto, resource, definition, targetType);
   }
@@ -97,11 +100,19 @@ public final class DomainResourceBinder
       ResourceObject resource,
       JavaType targetType,
       ReadResourceMapping mapping,
-      ReadResourceDefinition<ReadMappingProperty> definition) {
+      ReadResourceDefinition<ReadMappingProperty> definition,
+      CreateIdPolicy idPolicy) {
     Class<?> rawType = targetType.getRawClass();
     reader.requireResourceType(resource, definition, rawType);
     // Whole-meta declared-target validation for the read/write domain-mapping role.
     wholeMetaTarget.validateReadWriteTargets(mapping, rawType);
+    if (idPolicy == CreateIdPolicy.REJECT && resource.hasId()) {
+      throw new JsonApiMappingException(
+          MappingDiagnostic.CLIENT_GENERATED_ID_NOT_ALLOWED,
+          rawType,
+          MappingLocation.of(JsonApiMembers.ID),
+          "Client-generated IDs are not allowed on create");
+    }
     BasicReadResult result = reader.readBasic(resource, definition, rawType);
     Map<String, ReadConstructionStart<ReadMappingProperty>> constructionStarts =
         definition.constructionStarts(result.identifierLocation(), result.localIdLocation());

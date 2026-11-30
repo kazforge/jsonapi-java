@@ -43,7 +43,10 @@ request-local lookup by logical Java property-name/index segments. Only actually
 have exact document-relative locations; known omission and unresolved attribution stay distinct.
 [`BindingSource`](src/main/java/com/kazforge/jsonapi/mapping/BindingSource.java) owns wire-presence
 semantics, independently of validation and PATCH replacement policy. DTO-only APIs are unchanged.
-The new facet methods default to explicit unsupported behavior for existing custom implementations.
+Source attribution is unsupported by default for existing custom implementations.
+For create reads, the optional [`CreateIdPolicy`](src/main/java/com/kazforge/jsonapi/api/CreateIdPolicy.java)
+argument controls whether a client may supply the primary persistent ID. `ALLOW` delegates to the
+existing source-aware operation by default; custom runtimes must implement `REJECT` to support it.
 
 ## Boundary
 
