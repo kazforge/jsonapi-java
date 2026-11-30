@@ -35,7 +35,7 @@ jobs:
           permission-vulnerability-alerts: read
           permission-members: read
       - name: Run Renovate
-        uses: renovatebot/github-action@1376d90bcd3a4d4e7393ae762eea56ac684aee38 # v48.0.0
+        uses: renovatebot/github-action@6ade2f452bcca36cb9f578a9ca21cb1f16894fa5 # v48.0.1
         with:
           token: ${{ steps.app-token.outputs.token }}
           renovate-image: ghcr.io/renovatebot/renovate:45.4.0@sha256:fee4fdbe137e25cfaa5f4a53f6be4869afae9fd6e32dc94c8855554d8f020f89
