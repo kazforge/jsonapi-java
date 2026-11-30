@@ -90,6 +90,10 @@ Each exception family corresponds to a distinct stage:
   equal to `Article.class`, and `propertyPath()` equal to `"/type"`. Rejection by representation
   policy during `writeOne` also produces a `JsonApiMappingException`
   (`DENIED_RELATIONSHIP_INCLUDE` or `DENIED_FIELDSET_FIELD`), rather than a query-parsing failure.
+  With [`CreateIdPolicy.REJECT`](resources.md#create-source-attribution), a valid supplied primary
+  `id` produces `CLIENT_GENERATED_ID_NOT_ALLOWED` at the resource-relative `/id`. For this
+  single-resource create operation, the corresponding request pointer is `/data/id`. A null or
+  non-string `id` still fails document decoding; a wrong resource type still reports `/type`.
 - **`JsonApiValidationException`:** Thrown when constructing core model objects directly (such as
   `ErrorSource.builder().pointer("invalid").build()` failing with
   `ValidationRuleCode.INVALID_JSON_POINTER`), running `JsonApiDocumentValidator` explicitly, or

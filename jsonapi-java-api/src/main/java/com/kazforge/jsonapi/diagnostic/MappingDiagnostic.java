@@ -40,5 +40,7 @@ public enum MappingDiagnostic {
   INVALID_IDENTIFIER_META_TARGET,
   UNRESOLVED_GENERIC_TYPE,
   INVALID_DECORATION_TARGET,
-  INVALID_DECORATION_STATE
+  INVALID_DECORATION_STATE,
+  /** A create request supplied a primary persistent ID that the requested policy rejects. */
+  CLIENT_GENERATED_ID_NOT_ALLOWED
 }

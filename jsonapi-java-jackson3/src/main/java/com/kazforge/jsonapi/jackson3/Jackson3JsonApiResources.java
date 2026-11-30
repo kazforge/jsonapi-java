@@ -1,5 +1,6 @@
 package com.kazforge.jsonapi.jackson3;
 
+import com.kazforge.jsonapi.api.CreateIdPolicy;
 import com.kazforge.jsonapi.api.JsonApiResources;
 import com.kazforge.jsonapi.api.ResourceCollectionDocument;
 import com.kazforge.jsonapi.api.ResourceDocument;
@@ -38,6 +39,7 @@ final class Jackson3JsonApiResources implements JsonApiResources {
   private static final String RESOURCE = "resource";
   private static final String RESOURCE_TYPE = "resourceType";
   private static final String OPTIONS = "options";
+  private static final String ID_POLICY = "idPolicy";
 
   private final JsonMapper baseMapper;
   private final RepresentationPolicy representationPolicy;
@@ -129,34 +131,65 @@ final class Jackson3JsonApiResources implements JsonApiResources {
 
   @Override
   public <T> BoundResource<T> readCreateWithSources(String json, Class<T> type) {
-    Objects.requireNonNull(json, "json");
-    Objects.requireNonNull(type, "type");
-    return bindWithSources(createReader.readValue(json), baseMapper.constructType(type), type);
+    return readCreateWithSources(json, type, CreateIdPolicy.ALLOW);
   }
 
   @Override
   public <T> BoundResource<T> readCreateWithSources(InputStream json, Class<T> type) {
-    Objects.requireNonNull(json, "json");
-    Objects.requireNonNull(type, "type");
-    return bindWithSources(createReader.readValue(json), baseMapper.constructType(type), type);
+    return readCreateWithSources(json, type, CreateIdPolicy.ALLOW);
   }
 
   @Override
   @SuppressWarnings("java:S1452")
   public BoundResource<?> readCreateWithSources(String json, Type type) {
-    Objects.requireNonNull(json, "json");
-    Objects.requireNonNull(type, "type");
-    return bindWithSources(
-        createReader.readValue(json), baseMapper.constructType(type), Object.class);
+    return readCreateWithSources(json, type, CreateIdPolicy.ALLOW);
   }
 
   @Override
   @SuppressWarnings("java:S1452")
   public BoundResource<?> readCreateWithSources(InputStream json, Type type) {
+    return readCreateWithSources(json, type, CreateIdPolicy.ALLOW);
+  }
+
+  @Override
+  public <T> BoundResource<T> readCreateWithSources(
+      String json, Class<T> type, CreateIdPolicy idPolicy) {
     Objects.requireNonNull(json, "json");
     Objects.requireNonNull(type, "type");
+    Objects.requireNonNull(idPolicy, ID_POLICY);
     return bindWithSources(
-        createReader.readValue(json), baseMapper.constructType(type), Object.class);
+        createReader.readValue(json), baseMapper.constructType(type), type, idPolicy);
+  }
+
+  @Override
+  public <T> BoundResource<T> readCreateWithSources(
+      InputStream json, Class<T> type, CreateIdPolicy idPolicy) {
+    Objects.requireNonNull(json, "json");
+    Objects.requireNonNull(type, "type");
+    Objects.requireNonNull(idPolicy, ID_POLICY);
+    return bindWithSources(
+        createReader.readValue(json), baseMapper.constructType(type), type, idPolicy);
+  }
+
+  @Override
+  @SuppressWarnings("java:S1452")
+  public BoundResource<?> readCreateWithSources(String json, Type type, CreateIdPolicy idPolicy) {
+    Objects.requireNonNull(json, "json");
+    Objects.requireNonNull(type, "type");
+    Objects.requireNonNull(idPolicy, ID_POLICY);
+    return bindWithSources(
+        createReader.readValue(json), baseMapper.constructType(type), Object.class, idPolicy);
+  }
+
+  @Override
+  @SuppressWarnings("java:S1452")
+  public BoundResource<?> readCreateWithSources(
+      InputStream json, Type type, CreateIdPolicy idPolicy) {
+    Objects.requireNonNull(json, "json");
+    Objects.requireNonNull(type, "type");
+    Objects.requireNonNull(idPolicy, ID_POLICY);
+    return bindWithSources(
+        createReader.readValue(json), baseMapper.constructType(type), Object.class, idPolicy);
   }
 
   @Override
@@ -358,9 +391,9 @@ final class Jackson3JsonApiResources implements JsonApiResources {
   }
 
   private <T> BoundResource<T> bindWithSources(
-      JsonApiDocument document, JavaType type, Class<T> resultType) {
+      JsonApiDocument document, JavaType type, Class<T> resultType, CreateIdPolicy idPolicy) {
     ResourceObject resource = PrimaryDataShape.requireSingleResource(document, type.getRawClass());
-    return resourceBinder.fromResourceWithSources(resource, type, resultType);
+    return resourceBinder.fromResourceWithSources(resource, type, resultType, idPolicy);
   }
 
   private <T> List<T> bindCollection(JsonApiDocument document, JavaType javaType, Class<T> type) {

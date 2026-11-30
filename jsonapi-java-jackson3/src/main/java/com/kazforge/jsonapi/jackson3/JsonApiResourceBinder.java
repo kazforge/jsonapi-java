@@ -1,5 +1,6 @@
 package com.kazforge.jsonapi.jackson3;
 
+import com.kazforge.jsonapi.api.CreateIdPolicy;
 import com.kazforge.jsonapi.core.model.ResourceObject;
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
@@ -66,8 +67,8 @@ public final class JsonApiResourceBinder {
   }
 
   <T> BoundResource<T> fromResourceWithSources(
-      ResourceObject resource, JavaType targetType, Class<T> resultType) {
-    return binder.fromResourceWithSources(resource, targetType, resultType);
+      ResourceObject resource, JavaType targetType, Class<T> resultType, CreateIdPolicy idPolicy) {
+    return binder.fromResourceWithSources(resource, targetType, resultType, idPolicy);
   }
 
   /**

@@ -1,5 +1,6 @@
 package com.kazforge.jsonapi.jackson3
 
+import com.kazforge.jsonapi.api.CreateIdPolicy
 import com.kazforge.jsonapi.core.aggregate.ValidationContext
 import com.kazforge.jsonapi.core.model.DocumentData
 import com.kazforge.jsonapi.core.model.JsonApiDocument
@@ -61,6 +62,8 @@ import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.module.SimpleModule
 
 import static com.kazforge.jsonapi.mapping.BindingSource.Presence.*
+import static com.kazforge.jsonapi.api.CreateIdPolicy.ALLOW
+import static com.kazforge.jsonapi.api.CreateIdPolicy.REJECT
 
 class BindingSourcesSpec extends Specification {
 
@@ -131,6 +134,42 @@ class BindingSourcesSpec extends Specification {
     matches(bound, ['optional'], PRESENT_NULL, '/data/attributes/optional')
     matches(bound, ['optional', 'postalCode'], UNRESOLVED, null)
     matches(bound, ['nested', 'value', 'value'], UNRESOLVED, null)
+  }
+
+  def "rejecting primary IDs still binds local and related IDs with their original sources"() {
+    given:
+    def streamParses = new AtomicInteger()
+    def mapper = new JsonMapper(JsonMapper.builder()) {
+          @Override
+          JsonParser createParser(InputStream input) {
+            streamParses.incrementAndGet()
+            super.createParser(input)
+          }
+        }
+    def resources = JsonApiJackson3.jsonApi(mapper).resources()
+    def json = '{"data":{"type":"source-things","lid":"draft","relationships":{' +
+        '"author":{"data":{"type":"people","id":"p1"}}}}}'
+    def input = new TrackingInputStream(json.bytes)
+
+    when:
+    def bound = resources.readCreateWithSources(input, Create, REJECT)
+    def original = resources.readCreateWithSources(json, Create)
+
+    then:
+    bound.resource() == original.resource()
+    bound.resource().localId() == 'draft'
+    bound.resource().author().id() == 'p1'
+    matches(bound, ['id'], OMITTED, null)
+    matches(bound, ['localId'], PRESENT_VALUE, '/data/lid')
+    matches(bound, ['author', 'id'], PRESENT_VALUE, '/data/relationships/author/data/id')
+    [
+      [],
+      ['id'],
+      ['localId'],
+      ['author', 'id']
+    ].every { bound.source(it) == original.source(it) }
+    !input.closed
+    streamParses.get() == 1
   }
 
   def "source presence preserves absent null and empty members"(String input, Presence state) {
@@ -534,6 +573,37 @@ class BindingSourcesSpec extends Specification {
     !patchInput.closed
   }
 
+  def "generic create reads honor the ID policy for #format input"() {
+    given:
+    def resources = api().resources()
+    def type = new TypeReference<GenericValue<List<Details>>>() {}.getType()
+    def json = '{"data":{"type":"things","id":"1","attributes":{"value":[{"postal_code":"123"}]}}}'
+    def read = { CreateIdPolicy policy ->
+      format == "stream"
+          ? resources.readCreateWithSources(new TrackingInputStream(json.bytes), type, policy)
+          : resources.readCreateWithSources(json, type, policy)
+    }
+
+    when:
+    def allowed = read(ALLOW)
+
+    then:
+    ((GenericValue<List<Details>>) allowed.resource()).value().getFirst().postalCode() == "123"
+    matches(allowed, ['id'], PRESENT_VALUE, '/data/id')
+    matches(allowed, ['value', '0', 'postalCode'], PRESENT_VALUE, '/data/attributes/value/0/postal_code')
+
+    when:
+    read(REJECT)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.CLIENT_GENERATED_ID_NOT_ALLOWED
+    failure.location().pointer() == '/id'
+
+    where:
+    format << ["string", "stream"]
+  }
+
   def "validated binding skips revalidation and preserves absent relationship data"() {
     given:
     def resource = new ResourceObject("source-links", "1", null, null,
@@ -596,7 +666,7 @@ class BindingSourcesSpec extends Specification {
     calls.get() == 1
   }
 
-  def "source capture never converts twice or traverses an opaque custom value for #operation"() {
+  def "custom deserializers run only for accepted bindings and never during source lookup"() {
     given:
     def conversions = new AtomicInteger()
     def module = new SimpleModule().addDeserializer(Details, new ValueDeserializer<Details>() {
@@ -620,20 +690,31 @@ class BindingSourcesSpec extends Specification {
         '"relationships":{"author":{"data":{"type":"people","id":"p1"}}}}}'
 
     when:
-    def bound = operation == "create"
-        ? runtime.resources().readCreateWithSources(json, Create)
-        : runtime.patches().readPatchWithSources(json, Patch)
+    runtime.resources().readCreateWithSources(json, Create, REJECT)
 
     then:
-    matches(bound, ['details'], PRESENT_VALUE, '/data/attributes/details')
-    matches(bound, ['details', 'value'], UNRESOLVED, null)
-    matches(bound, ['details', 'postalCode'], UNRESOLVED, null)
-    matches(bound, ['author'], PRESENT_VALUE, '/data/relationships/author/data')
-    matches(bound, ['author', 'id'], UNRESOLVED, null)
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.CLIENT_GENERATED_ID_NOT_ALLOWED
+    conversions.get() == 0
+
+    when:
+    def create = runtime.resources().readCreateWithSources(json, Create, ALLOW)
+
+    then:
     conversions.get() == 2
 
-    where:
-    operation << ["create", "patch"]
+    when:
+    def patch = runtime.patches().readPatchWithSources(json, Patch)
+
+    then:
+    [create, patch].each { bound ->
+      matches(bound, ['details'], PRESENT_VALUE, '/data/attributes/details')
+      matches(bound, ['details', 'value'], UNRESOLVED, null)
+      matches(bound, ['details', 'postalCode'], UNRESOLVED, null)
+      matches(bound, ['author'], PRESENT_VALUE, '/data/relationships/author/data')
+      matches(bound, ['author', 'id'], UNRESOLVED, null)
+    }
+    conversions.get() == 4
   }
 
   def "source snapshots survive mutation and exclude injection-only properties"() {

@@ -1,11 +1,13 @@
 package com.kazforge.jsonapi.mapping
 
+import com.kazforge.jsonapi.api.CreateIdPolicy
 import com.kazforge.jsonapi.api.JsonApiPatches
 import com.kazforge.jsonapi.api.JsonApiResources
 import com.kazforge.jsonapi.diagnostic.MappingLocation
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
+import java.lang.reflect.Type
 import spock.lang.Specification
 
 import static com.kazforge.jsonapi.mapping.BindingSource.Presence.*
@@ -54,7 +56,11 @@ class BindingSourceSpec extends Specification {
     methods.every { method ->
       assert method.isDefault()
       try {
-        method.invoke(implementation, new Object[method.parameterCount])
+        def args = new Object[method.parameterCount]
+        if (method.parameterTypes.last() == CreateIdPolicy) {
+          args[-1] = CreateIdPolicy.ALLOW
+        }
+        method.invoke(implementation, args)
         assert false: "Expected explicit unsupported behavior"
       } catch (InvocationTargetException failure) {
         assert failure.cause instanceof UnsupportedOperationException
@@ -67,5 +73,47 @@ class BindingSourceSpec extends Specification {
       JsonApiResources,
       JsonApiPatches
     ]
+  }
+
+  def "custom resource runtime delegates only ALLOW to its matching source-aware overload"() {
+    given:
+    def input = new ByteArrayInputStream('{}'.bytes)
+    def json = inputType == String ? '{}' : input
+    def bound = Stub(BoundResource)
+    def legacy = JsonApiResources.getMethod("readCreateWithSources", inputType, targetType)
+    def policyRead = JsonApiResources.getMethod("readCreateWithSources", inputType, targetType, CreateIdPolicy)
+    def calls = []
+    def runtime = Proxy.newProxyInstance(JsonApiResources.classLoader, [JsonApiResources] as Class[], { proxy, method, args ->
+      calls << method
+      assert args.toList() == [json, String]
+      bound
+    } as InvocationHandler)
+
+    expect:
+    InvocationHandler.invokeDefault(runtime, policyRead, json, String, CreateIdPolicy.ALLOW).is(bound)
+    calls == [legacy]
+
+    when:
+    InvocationHandler.invokeDefault(runtime, policyRead, json, String, CreateIdPolicy.REJECT)
+
+    then:
+    thrown(UnsupportedOperationException)
+    calls == [legacy]
+    input.available() == 2
+
+    when:
+    InvocationHandler.invokeDefault(runtime, policyRead, json, String, null)
+
+    then:
+    thrown(NullPointerException)
+    calls == [legacy]
+    input.available() == 2
+
+    where:
+    inputType   | targetType
+    String      | Class
+    InputStream | Class
+    String      | Type
+    InputStream | Type
   }
 }

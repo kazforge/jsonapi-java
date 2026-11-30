@@ -65,6 +65,21 @@ locations use configured JSON:API names, including renames. Only supplied values
 pointers: never invent one for `OMITTED` or `UNRESOLVED`. Source presence does not itself
 validate or persist a resource.
 
+Create reads allow a supplied primary `id` by default. If the application assigns IDs, pass
+`CreateIdPolicy.REJECT` to the source-aware read:
+
+```java
+import com.kazforge.jsonapi.api.CreateIdPolicy;
+
+Article draft = api.resources()
+    .readCreateWithSources(createBody, Article.class, CreateIdPolicy.REJECT)
+    .resource();
+```
+
+The policy checks the validated primary resource before DTO binding, even when the DTO maps
+only a local ID. A supplied `lid` or a related resource's `id` remains valid under the usual
+create rules. A custom runtime that does not support rejection throws `UnsupportedOperationException`.
+
 ### Write and read the created resource
 
 Your application owns validation of business rules, authorization, and persistence. Suppose it

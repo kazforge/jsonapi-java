@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Type;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -113,6 +114,60 @@ public interface JsonApiResources {
   @SuppressWarnings("java:S1452")
   default BoundResource<?> readCreateWithSources(InputStream json, Type type) {
     throw new UnsupportedOperationException("Create binding source attribution is not supported");
+  }
+
+  /**
+   * Applies a primary ID policy to {@link #readCreateWithSources(String, Class)}. With {@link
+   * CreateIdPolicy#REJECT}, a supplied primary {@code id} fails after create-document, shape, and
+   * mapped resource-type validation but before identifier conversion or DTO construction. This
+   * check is independent of whether the DTO maps the persistent ID.
+   *
+   * <p>The default delegates {@link CreateIdPolicy#ALLOW} to the existing source-aware read.
+   *
+   * @throws com.kazforge.jsonapi.diagnostic.JsonApiMappingException with {@link
+   *     com.kazforge.jsonapi.diagnostic.MappingDiagnostic#CLIENT_GENERATED_ID_NOT_ALLOWED} at
+   *     {@code /id} when a supplied ID is rejected
+   * @throws UnsupportedOperationException when attribution or the requested policy is unsupported
+   * @throws NullPointerException when {@code idPolicy} is null
+   */
+  default <T> BoundResource<T> readCreateWithSources(
+      String json, Class<T> type, CreateIdPolicy idPolicy) {
+    requireDefaultCreateIdPolicy(idPolicy);
+    return readCreateWithSources(json, type);
+  }
+
+  /**
+   * Stream variant of {@link #readCreateWithSources(String, Class, CreateIdPolicy)}. The stream
+   * remains open; the default rejects an unsupported policy without reading from it.
+   */
+  default <T> BoundResource<T> readCreateWithSources(
+      InputStream json, Class<T> type, CreateIdPolicy idPolicy) {
+    requireDefaultCreateIdPolicy(idPolicy);
+    return readCreateWithSources(json, type);
+  }
+
+  /** Generic-target variant of {@link #readCreateWithSources(String, Class, CreateIdPolicy)}. */
+  @SuppressWarnings("java:S1452")
+  default BoundResource<?> readCreateWithSources(String json, Type type, CreateIdPolicy idPolicy) {
+    requireDefaultCreateIdPolicy(idPolicy);
+    return readCreateWithSources(json, type);
+  }
+
+  /**
+   * Generic-target variant of {@link #readCreateWithSources(InputStream, Class, CreateIdPolicy)}.
+   * The stream is not closed.
+   */
+  @SuppressWarnings("java:S1452")
+  default BoundResource<?> readCreateWithSources(
+      InputStream json, Type type, CreateIdPolicy idPolicy) {
+    requireDefaultCreateIdPolicy(idPolicy);
+    return readCreateWithSources(json, type);
+  }
+
+  private static void requireDefaultCreateIdPolicy(CreateIdPolicy idPolicy) {
+    if (Objects.requireNonNull(idPolicy, "idPolicy") != CreateIdPolicy.ALLOW) {
+      throw new UnsupportedOperationException("Rejecting client-generated IDs is not supported");
+    }
   }
 
   /**

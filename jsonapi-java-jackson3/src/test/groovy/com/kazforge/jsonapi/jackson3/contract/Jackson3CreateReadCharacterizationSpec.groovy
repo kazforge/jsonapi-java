@@ -6,11 +6,17 @@ import com.kazforge.jsonapi.diagnostic.CodecFailureCategory
 import com.kazforge.jsonapi.diagnostic.JsonApiDocumentReadException
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
+import com.kazforge.jsonapi.fixtures.contract.UuidArticle
+import com.kazforge.jsonapi.fixtures.domainpatch.WholeMetaTargetFixtures.ScalarMetaArticle
 import com.kazforge.jsonapi.fixtures.domainread.FlatArticle
+import com.kazforge.jsonapi.fixtures.domainwrite.WriteDiagnosticsFixtures.NoIdEntity
+import com.kazforge.jsonapi.fixtures.enveloperead.FlatThrowingArticle
 import com.kazforge.jsonapi.fixtures.generic.ParameterizedBindingFixtures.GenericValue
 import com.kazforge.jsonapi.fixtures.localid.LocalIdentityArticle
+import com.kazforge.jsonapi.fixtures.localid.LocalIdOnlyComment
 import com.kazforge.jsonapi.jackson3.CloseTrackingFixtures.TrackingInputStream
 import com.kazforge.jsonapi.jackson3.JsonApiJackson3
+import com.kazforge.jsonapi.mapping.IdentifierConverter
 import spock.lang.Specification
 import tools.jackson.core.type.TypeReference
 import tools.jackson.databind.json.JsonMapper
@@ -18,6 +24,8 @@ import tools.jackson.databind.PropertyNamingStrategies
 
 import java.lang.reflect.Type
 import java.nio.charset.StandardCharsets
+
+import static com.kazforge.jsonapi.api.CreateIdPolicy.REJECT
 
 class Jackson3CreateReadCharacterizationSpec extends Specification {
 
@@ -213,6 +221,80 @@ class Jackson3CreateReadCharacterizationSpec extends Specification {
     def failure = thrown(JsonApiMappingException)
     failure.diagnostic() == MappingDiagnostic.RESOURCE_TYPE_MISMATCH
     failure.location().pointer() == '/type'
+  }
+
+  def "reject supplied primary ID before identifier parsing or DTO creation"() {
+    given:
+    def converter = Mock(IdentifierConverter)
+    def resources = JsonApiJackson3.builder(JsonMapper.builder().build())
+        .identifierConverter(converter).build().resources()
+    def json = '{"data":{"type":"' + wireType + '","id":"' + id + '","attributes":{"title":"boom"}}}'
+    def input = new TrackingInputStream(json.bytes)
+
+    when:
+    resources.readCreateWithSources(input, target, REJECT)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.CLIENT_GENERATED_ID_NOT_ALLOWED
+    failure.resourceClass() == target
+    failure.location().pointer() == '/id'
+    0 * converter._
+    !input.closed
+
+    where:
+    wireType            | target              | id
+    "articles"          | UuidArticle         | "not-a-uuid"
+    "throwing-articles" | FlatThrowingArticle | "1"
+    "comments"          | LocalIdOnlyComment  | ""
+  }
+
+  def "ID policy preserves create document failures"() {
+    when:
+    api.resources().readCreateWithSources(json, LocalIdentityArticle, REJECT)
+
+    then:
+    def failure = thrown(JsonApiDocumentReadException)
+    failure.category() == category
+    failure.ruleCode() == rule
+    failure.jsonPointer() == pointer
+
+    where:
+    json                                                                             | category                                  | rule                                              | pointer
+    '{"data":{"type":"articles","id":null}}'                                         | CodecFailureCategory.UNEXPECTED_TOKEN     | null                                              | '/data/id'
+    '{"data":{"type":"articles","id":42}}'                                           | CodecFailureCategory.UNEXPECTED_TOKEN     | null                                              | '/data/id'
+    '{"data":{"type":42,"id":"1"}}'                                                  | CodecFailureCategory.UNEXPECTED_TOKEN     | null                                              | '/data/type'
+    '{"data":[{"type":"articles","id":"1"}]}'                                        | CodecFailureCategory.AGGREGATE_VALIDATION | ValidationRuleCode.CREATE_REQUIRES_SINGLE_RESOURCE | '/data'
+    '{"data":{"type":"articles","id":"1"},"included":[{"type":"people","id":"p1"}]}' | CodecFailureCategory.AGGREGATE_VALIDATION | ValidationRuleCode.FULL_LINKAGE_VIOLATION         | '/included'
+  }
+
+  def "ID policy preserves mapping configuration and resource type diagnostics"() {
+    when:
+    api.resources().readCreateWithSources('{"data":{"type":"articles","id":"1"}}', target, REJECT)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == code
+    failure.location()?.pointer() == pointer
+
+    where:
+    target             | code                                     | pointer
+    LocalIdOnlyComment | MappingDiagnostic.RESOURCE_TYPE_MISMATCH | '/type'
+    ScalarMetaArticle  | MappingDiagnostic.INVALID_META_TARGET    | '/meta'
+    NoIdEntity         | MappingDiagnostic.MISSING_IDENTIFIER     | null
+  }
+
+  def "null create ID policy fails before reading the stream"() {
+    given:
+    def input = new TrackingInputStream('{}'.bytes)
+
+    when:
+    api.resources().readCreateWithSources(input, LocalIdentityArticle, null)
+
+    then:
+    thrown(NullPointerException)
+    input.available() == 2
+    !input.closed
   }
 
   def "malformed create input preserves diagnostics and caller stream ownership"() {
