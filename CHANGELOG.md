@@ -5,6 +5,13 @@ Consumer-visible changes for the unified release train shared by the
 [ADR-014](docs/adr/014-unified-release-train.md); release-please maintains future
 entries. Tags are named `v<version>`.
 
+## [0.7.0](https://github.com/kazforge/jsonapi-java/compare/v0.6.0...v0.7.0) (2026-11-30)
+
+
+### Features
+
+* **mapping:** support create id policy ([b28a15b](https://github.com/kazforge/jsonapi-java/commit/b28a15b4fa8c67a24d301f5a15aefbf27a52ddde))
+
 ## [0.6.0](https://github.com/kazforge/jsonapi-java/compare/v0.5.1...v0.6.0) (2026-11-27)
 
 
