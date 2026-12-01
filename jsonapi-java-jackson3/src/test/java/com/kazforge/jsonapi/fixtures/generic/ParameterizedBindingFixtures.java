@@ -23,6 +23,10 @@ public final class ParameterizedBindingFixtures {
   @JsonApiResource(type = "things")
   public record GenericValue<T>(@JsonApiId String id, @JsonApiAttribute T value) {}
 
+  /** Generic create-only DTO with no identity roles. */
+  @JsonApiResource(type = "things")
+  public record GenericCreateValue<T>(@JsonApiAttribute T value) {}
+
   /** Generic direct typed PATCH DTO; parameterization must survive introspection and binding. */
   @JsonApiResource(type = "articles")
   public record GenericPatch<T>(@JsonApiId T id, @JsonApiAttribute PatchPresence<T> title) {}

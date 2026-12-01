@@ -41,6 +41,24 @@ Article requested = api.resources().readCreate(createBody, Article.class);
 `readOne` is for reading a response resource, which requires an `id`; it rejects this ID-less
 request. Reading a create request does not save an article or assign an identifier.
 
+If the create handler does not need an ID or local ID, use a DTO with neither role:
+
+```java
+@JsonApiResource(type = "articles")
+public record ArticleCreateRequest(@JsonApiAttribute String title) {}
+```
+
+Bind the same request body to the create-only DTO:
+
+```java
+ArticleCreateRequest request = api.resources().readCreate(createBody, ArticleCreateRequest.class);
+```
+
+Both `readCreate` and `readCreateWithSources` accept this DTO. By default, a supplied `id` or
+`lid` is validated but stays unbound when its corresponding role is absent. Source lookups for
+unmapped identities are `UNRESOLVED`. Only create reads allow a DTO with neither identity role;
+use an identified DTO for the response.
+
 ### Locate supplied create values {#create-source-attribution}
 
 When validation errors need exact request pointers, use the opt-in source-aware read instead of
@@ -76,8 +94,8 @@ Article draft = api.resources()
     .resource();
 ```
 
-The policy checks the validated primary resource before DTO binding, even when the DTO maps
-only a local ID. A supplied `lid` or a related resource's `id` remains valid under the usual
+The policy checks the validated primary resource before DTO binding, even when the DTO has no
+identity roles. A supplied `lid` or a related resource's `id` remains valid under the usual
 create rules. A custom runtime that does not support rejection throws `UnsupportedOperationException`.
 
 ### Write and read the created resource

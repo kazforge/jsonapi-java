@@ -66,9 +66,13 @@ public final class JsonApiResourceBinder {
     return binder.fromResource(resource, targetType);
   }
 
-  <T> BoundResource<T> fromResourceWithSources(
+  Object fromCreateResource(ResourceObject resource, JavaType targetType) {
+    return binder.fromCreateResource(resource, targetType);
+  }
+
+  <T> BoundResource<T> fromCreateResourceWithSources(
       ResourceObject resource, JavaType targetType, Class<T> resultType, CreateIdPolicy idPolicy) {
-    return binder.fromResourceWithSources(resource, targetType, resultType, idPolicy);
+    return binder.fromCreateResourceWithSources(resource, targetType, resultType, idPolicy);
   }
 
   /**

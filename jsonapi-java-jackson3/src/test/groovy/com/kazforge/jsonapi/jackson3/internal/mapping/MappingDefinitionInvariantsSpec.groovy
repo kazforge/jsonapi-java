@@ -80,7 +80,7 @@ class MappingDefinitionInvariantsSpec extends Specification {
   def "allows one id and one local-id role to coexist"() {
     when:
     MappingDefinitionInvariants.validatePropertyRoles(
-        [id("blogId")], [localId("localId")], [], [], [], RAW)
+        [id("blogId")], [localId("localId")], [], [], [], RAW, true)
 
     then:
     noExceptionThrown()
@@ -88,7 +88,7 @@ class MappingDefinitionInvariantsSpec extends Specification {
 
   def "rejects duplicate or missing identity roles"() {
     when:
-    MappingDefinitionInvariants.validatePropertyRoles(ids, localIds, [], [], [], RAW)
+    MappingDefinitionInvariants.validatePropertyRoles(ids, localIds, [], [], [], RAW, true)
 
     then:
     def failure = thrown(JsonApiMappingException)
@@ -106,7 +106,7 @@ class MappingDefinitionInvariantsSpec extends Specification {
   def "rejects duplicate attribute and relationship member names with container locations"() {
     when:
     MappingDefinitionInvariants.validatePropertyRoles(
-        [id("id")], [], attributes, relationships, [], RAW)
+        [id("id")], [], attributes, relationships, [], RAW, true)
 
     then:
     def failure = thrown(JsonApiMappingException)
@@ -129,7 +129,7 @@ class MappingDefinitionInvariantsSpec extends Specification {
   def "rejects an attribute and relationship sharing one member name without a location"() {
     when:
     MappingDefinitionInvariants.validatePropertyRoles(
-        [id("id")], [], [attribute("a", "same")], [relationship("b", "same")], [], RAW)
+        [id("id")], [], [attribute("a", "same")], [relationship("b", "same")], [], RAW, true)
 
     then:
     def failure = thrown(JsonApiMappingException)
@@ -138,21 +138,24 @@ class MappingDefinitionInvariantsSpec extends Specification {
     failure.message == "Attribute and relationship name collision: same"
   }
 
-  def "rejects more than one resource meta property at the meta location"() {
+  def "strict mapping checks identity presence before duplicate resource meta"() {
     when:
     MappingDefinitionInvariants.validatePropertyRoles(
-        [id("id")], [], [], [], [
+        [], [], [], [], [
           resourceMeta("a"),
           resourceMeta("b")
-        ], RAW)
+        ], RAW, requireIdentity)
 
     then:
     def failure = thrown(JsonApiMappingException)
-    failure.diagnostic() == MappingDiagnostic.DUPLICATE_ROLE
-    failure.propertyPath() == "/meta"
-    failure.message ==
-        "Multiple resource meta properties found for java.lang.String; " +
-        "at most one @JsonApiMeta property is allowed"
+    failure.diagnostic() == diagnostic
+    failure.propertyPath() == pointer
+    failure.message == message
+
+    where:
+    requireIdentity | diagnostic                           | pointer | message
+    true            | MappingDiagnostic.MISSING_IDENTIFIER | null    | "No id or local-id property found for java.lang.String"
+    false           | MappingDiagnostic.DUPLICATE_ROLE      | "/meta" | "Multiple resource meta properties found for java.lang.String; at most one @JsonApiMeta property is allowed"
   }
 
   def "resolves relationship meta to the target's JSON:API name by logical identity"() {

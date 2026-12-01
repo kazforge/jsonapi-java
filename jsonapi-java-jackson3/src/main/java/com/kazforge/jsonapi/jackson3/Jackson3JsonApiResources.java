@@ -105,28 +105,28 @@ final class Jackson3JsonApiResources implements JsonApiResources {
   public <T> T readCreate(String json, Class<T> type) {
     Objects.requireNonNull(json, "json");
     Objects.requireNonNull(type, "type");
-    return type.cast(bindSingle(createReader.readValue(json), type));
+    return type.cast(bindCreate(createReader.readValue(json), baseMapper.constructType(type)));
   }
 
   @Override
   public <T> T readCreate(InputStream json, Class<T> type) {
     Objects.requireNonNull(json, "json");
     Objects.requireNonNull(type, "type");
-    return type.cast(bindSingle(createReader.readValue(json), type));
+    return type.cast(bindCreate(createReader.readValue(json), baseMapper.constructType(type)));
   }
 
   @Override
   public Object readCreate(String json, Type type) {
     Objects.requireNonNull(json, "json");
     Objects.requireNonNull(type, "type");
-    return bindSingle(createReader.readValue(json), baseMapper.constructType(type));
+    return bindCreate(createReader.readValue(json), baseMapper.constructType(type));
   }
 
   @Override
   public Object readCreate(InputStream json, Type type) {
     Objects.requireNonNull(json, "json");
     Objects.requireNonNull(type, "type");
-    return bindSingle(createReader.readValue(json), baseMapper.constructType(type));
+    return bindCreate(createReader.readValue(json), baseMapper.constructType(type));
   }
 
   @Override
@@ -157,7 +157,7 @@ final class Jackson3JsonApiResources implements JsonApiResources {
     Objects.requireNonNull(json, "json");
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(idPolicy, ID_POLICY);
-    return bindWithSources(
+    return bindCreateWithSources(
         createReader.readValue(json), baseMapper.constructType(type), type, idPolicy);
   }
 
@@ -167,7 +167,7 @@ final class Jackson3JsonApiResources implements JsonApiResources {
     Objects.requireNonNull(json, "json");
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(idPolicy, ID_POLICY);
-    return bindWithSources(
+    return bindCreateWithSources(
         createReader.readValue(json), baseMapper.constructType(type), type, idPolicy);
   }
 
@@ -177,7 +177,7 @@ final class Jackson3JsonApiResources implements JsonApiResources {
     Objects.requireNonNull(json, "json");
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(idPolicy, ID_POLICY);
-    return bindWithSources(
+    return bindCreateWithSources(
         createReader.readValue(json), baseMapper.constructType(type), Object.class, idPolicy);
   }
 
@@ -188,7 +188,7 @@ final class Jackson3JsonApiResources implements JsonApiResources {
     Objects.requireNonNull(json, "json");
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(idPolicy, ID_POLICY);
-    return bindWithSources(
+    return bindCreateWithSources(
         createReader.readValue(json), baseMapper.constructType(type), Object.class, idPolicy);
   }
 
@@ -390,10 +390,15 @@ final class Jackson3JsonApiResources implements JsonApiResources {
     return resourceBinder.fromResource(resource, javaType);
   }
 
-  private <T> BoundResource<T> bindWithSources(
+  private Object bindCreate(JsonApiDocument document, JavaType type) {
+    ResourceObject resource = PrimaryDataShape.requireSingleResource(document, type.getRawClass());
+    return resourceBinder.fromCreateResource(resource, type);
+  }
+
+  private <T> BoundResource<T> bindCreateWithSources(
       JsonApiDocument document, JavaType type, Class<T> resultType, CreateIdPolicy idPolicy) {
     ResourceObject resource = PrimaryDataShape.requireSingleResource(document, type.getRawClass());
-    return resourceBinder.fromResourceWithSources(resource, type, resultType, idPolicy);
+    return resourceBinder.fromCreateResourceWithSources(resource, type, resultType, idPolicy);
   }
 
   private <T> List<T> bindCollection(JsonApiDocument document, JavaType javaType, Class<T> type) {

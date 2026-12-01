@@ -30,7 +30,7 @@ public final class MappingDefinitionCache {
   private final JsonMapper mapper;
   private final Map<CacheKey, ResourceMapping> cache = new ConcurrentHashMap<>();
   private final Map<CacheKey, ValidatedMapping> validatedCache = new ConcurrentHashMap<>();
-  private final Map<CacheKey, ReadResourceMapping> readCache = new ConcurrentHashMap<>();
+  private final Map<ReadCacheKey, ReadResourceMapping> readCache = new ConcurrentHashMap<>();
   private final Map<CacheKey, Optional<String>> resourceTypeNames = new ConcurrentHashMap<>();
 
   public MappingDefinitionCache(JsonMapper mapper) {
@@ -85,18 +85,27 @@ public final class MappingDefinitionCache {
   /**
    * Resolves the deserialization-oriented property view used by ordinary flat reads. This cache is
    * deliberately separate from {@link #cache}: write mapping remains serialization-oriented and
-   * continues to own resource writing.
+   * continues to own resource writing. Create reads use a distinct read key so their relaxed
+   * identity requirement cannot affect strict reads.
    */
   ReadResourceMapping resolveRead(JavaType javaType) {
+    return resolveRead(javaType, true);
+  }
+
+  ReadResourceMapping resolveCreateRead(JavaType javaType) {
+    return resolveRead(javaType, false);
+  }
+
+  private ReadResourceMapping resolveRead(JavaType javaType, boolean requireIdentity) {
     DeserializationConfig config = mapper.deserializationConfig();
-    CacheKey key = new CacheKey(javaType, configHash(config));
+    ReadCacheKey key = new ReadCacheKey(javaType, configHash(config), requireIdentity);
     ReadResourceMapping existing = readCache.get(key);
     if (existing != null) {
       return existing;
     }
     Class<?> rawType = javaType.getRawClass();
     return readCache.computeIfAbsent(
-        key, cacheKey -> computeReadMapping(rawType, javaType, config));
+        key, cacheKey -> computeReadMapping(rawType, javaType, config, requireIdentity));
   }
 
   /** Resolves the configured class-level resource type name for a complete Java type. */
@@ -139,7 +148,7 @@ public final class MappingDefinitionCache {
   }
 
   private ReadResourceMapping computeReadMapping(
-      Class<?> rawType, JavaType javaType, DeserializationConfig config) {
+      Class<?> rawType, JavaType javaType, DeserializationConfig config, boolean requireIdentity) {
     ClassIntrospector deserializationIntrospector = config.classIntrospectorInstance();
     AnnotatedClass annotatedClass =
         deserializationIntrospector.introspectClassAnnotations(javaType);
@@ -162,7 +171,8 @@ public final class MappingDefinitionCache {
         serializationDescription,
         rawType,
         resourceMetadata,
-        effectiveReadProperties(javaType, deserializationDescription));
+        effectiveReadProperties(javaType, deserializationDescription),
+        requireIdentity);
   }
 
   /**
@@ -258,4 +268,6 @@ public final class MappingDefinitionCache {
   record ValidatedMapping(ResourceMapping mapping, Optional<MappingProperty> unresolvedProperty) {}
 
   private record CacheKey(JavaType type, int configHash) {}
+
+  private record ReadCacheKey(JavaType type, int configHash, boolean requireIdentity) {}
 }
