@@ -1,7 +1,6 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping;
 
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -24,7 +23,6 @@ import org.jspecify.annotations.Nullable;
  *
  * @param <T> opaque backend-native type token
  */
-@NullMarked
 sealed interface RelationshipShape<T>
     permits RelationshipShape.Ordinary, RelationshipShape.Wrapped {
 

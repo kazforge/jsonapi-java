@@ -24,7 +24,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -49,7 +48,6 @@ import org.jspecify.annotations.Nullable;
  * @param <T> opaque backend-native type token
  * @param <P> opaque backend-native property token
  */
-@NullMarked
 final class BasicResourceWriter<T, P> {
 
   private static final String RESOURCE = "resource";

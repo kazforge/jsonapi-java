@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -17,7 +16,6 @@ import org.jspecify.annotations.Nullable;
  * {@link java.util.Optional}, {@code int} for a primitive, and any other token for an atomic type.
  * Test code registers shapes and per-member facts directly; no traversal semantics are simulated.
  */
-@NullMarked
 final class MappingFakeStructuredShapeBackend implements StructuredShapeBackend<String> {
 
   final Map<String, StructuredShape<String>> shapes = new LinkedHashMap<>();
