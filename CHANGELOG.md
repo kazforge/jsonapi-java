@@ -5,6 +5,13 @@ Consumer-visible changes for the unified release train shared by the
 [ADR-014](docs/adr/014-unified-release-train.md); release-please maintains future
 entries. Tags are named `v<version>`.
 
+## [0.8.0](https://github.com/kazforge/jsonapi-java/compare/v0.7.0...v0.8.0) (2026-12-01)
+
+
+### Features
+
+* **mapping:** support identifier-free create DTOs ([9d21956](https://github.com/kazforge/jsonapi-java/commit/9d219560db04ea0cc9cb8bfdd801c5dd8bf6ac9b))
+
 ## [0.7.0](https://github.com/kazforge/jsonapi-java/compare/v0.6.0...v0.7.0) (2026-11-30)
 
 
