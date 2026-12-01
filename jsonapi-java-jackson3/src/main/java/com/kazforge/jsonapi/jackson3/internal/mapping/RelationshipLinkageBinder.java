@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -39,7 +38,6 @@ import org.jspecify.annotations.Nullable;
  * @param <T> opaque backend-native type token
  * @param <P> opaque backend-native relationship-property token
  */
-@NullMarked
 final class RelationshipLinkageBinder<T, P extends RelationshipBindingProperty> {
 
   /**

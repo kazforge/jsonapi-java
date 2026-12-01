@@ -11,7 +11,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -40,7 +39,6 @@ import org.jspecify.annotations.Nullable;
  *
  * @param <T> opaque backend-native type token
  */
-@NullMarked
 final class StructuredPatchBinder<T> {
 
   /** Low-level traversal decision for one member. */

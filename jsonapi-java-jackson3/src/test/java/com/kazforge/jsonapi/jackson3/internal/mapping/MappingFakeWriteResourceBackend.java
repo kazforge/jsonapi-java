@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -20,7 +19,6 @@ import org.jspecify.annotations.Nullable;
  * resolution, whole-meta conversion, and identifier-meta conversion. The observers record
  * invocations and return configured or deterministic results; they implement no Jackson behavior.
  */
-@NullMarked
 final class MappingFakeWriteResourceBackend implements WriteResourceBackend<String, String> {
 
   final Map<String, WriteResourceDefinition<String>> definitions = new LinkedHashMap<>();

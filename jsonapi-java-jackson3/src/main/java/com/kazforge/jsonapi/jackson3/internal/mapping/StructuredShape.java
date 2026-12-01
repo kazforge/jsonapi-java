@@ -2,7 +2,6 @@ package com.kazforge.jsonapi.jackson3.internal.mapping;
 
 import java.util.List;
 import java.util.Objects;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -22,7 +21,6 @@ import org.jspecify.annotations.Nullable;
  *
  * @param <T> opaque backend-native type token
  */
-@NullMarked
 record StructuredShape<T>(List<Member<T>> members) {
 
   public StructuredShape {
@@ -80,7 +78,6 @@ record StructuredShape<T>(List<Member<T>> members) {
    *
    * @param <T> opaque backend-native type token
    */
-  @NullMarked
   public record Member<T>(
       String internalName,
       String wireName,
