@@ -16,6 +16,8 @@ import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
 import com.kazforge.jsonapi.document.DocumentReadContext
 import com.kazforge.jsonapi.document.PrimaryDataKind
+import com.kazforge.jsonapi.fixtures.domainread.ArticleCreateRequest
+import com.kazforge.jsonapi.fixtures.generic.ParameterizedBindingFixtures.GenericCreateValue
 import com.kazforge.jsonapi.fixtures.generic.ParameterizedBindingFixtures.GenericValue
 import com.kazforge.jsonapi.fixtures.domainread.FlatWrappedMappedTargetArticle
 import com.kazforge.jsonapi.fixtures.domainread.MappedReadTarget
@@ -107,6 +109,32 @@ class BindingSourcesSpec extends Specification {
       ['items', '-1'],
       ['details', '']
     ].every { path -> matches(bound, path, UNRESOLVED, null) }
+  }
+
+  def "identifier-free create sources cover only mapped properties"() {
+    given:
+    def resources = api().resources()
+    def withoutIdentity = '{"data":{"type":"articles","attributes":{"title":"Draft"}}}'
+    def withLid = '{"data":{"type":"articles","lid":"local","attributes":{"title":"Draft"}}}'
+    def withBoth = '{"data":{"type":"articles","id":"not-a-uuid","lid":"local","attributes":{"title":"Draft"}}}'
+    def input = new TrackingInputStream(withoutIdentity.bytes)
+    def lidInput = new TrackingInputStream(withLid.bytes)
+
+    expect:
+    [
+      resources.readCreateWithSources(withoutIdentity, ArticleCreateRequest),
+      resources.readCreateWithSources(input, ArticleCreateRequest),
+      resources.readCreateWithSources(withBoth, ArticleCreateRequest, ALLOW),
+      resources.readCreateWithSources(lidInput, ArticleCreateRequest, REJECT)
+    ].every { bound ->
+      assert bound.resource() == new ArticleCreateRequest("Draft")
+      assert matches(bound, ['title'], PRESENT_VALUE, '/data/attributes/title')
+      assert matches(bound, ['id'], UNRESOLVED, null)
+      matches(bound, ['lid'], UNRESOLVED, null)
+    }
+    resources.readCreate(withBoth, ArticleCreateRequest) == new ArticleCreateRequest("Draft")
+    !input.closed
+    !lidInput.closed
   }
 
   def "typed PATCH attributes preserve wire presence for recursive and atomic objects"() {
@@ -540,11 +568,12 @@ class BindingSourcesSpec extends Specification {
   def "generic stream and string routes preserve DTO types and caller ownership"() {
     given:
     def runtime = api()
-    def createType = new TypeReference<GenericValue<List<Details>>>() {}.getType()
+    def createType = new TypeReference<GenericCreateValue<List<Details>>>() {}.getType()
     def patchType = new TypeReference<GenericSourcePatch<List<Details>>>() {}.getType()
     def createJson = '{"data":{"type":"things","attributes":{"value":[{"postal_code":"123"}]}}}'
     def patchJson = '{"data":{"type":"articles","id":"1","attributes":{"title":[{"postal_code":"123"}]}}}'
     def createInput = new TrackingInputStream(createJson.bytes)
+    def policyInput = new TrackingInputStream(createJson.bytes)
     def patchInput = new TrackingInputStream(patchJson.bytes)
     def context = DocumentReadContext.of(
         ValidationContext.defaults().withDocumentUsage(DocumentUsage.UPDATE_REQUEST),
@@ -554,9 +583,11 @@ class BindingSourcesSpec extends Specification {
     expect:
     [
       runtime.resources().readCreateWithSources(createJson, createType),
-      runtime.resources().readCreateWithSources(createInput, createType)
+      runtime.resources().readCreateWithSources(createInput, createType),
+      runtime.resources().readCreateWithSources(createJson, createType, ALLOW),
+      runtime.resources().readCreateWithSources(policyInput, createType, REJECT)
     ].every { bound ->
-      def dto = (GenericValue<List<Details>>) bound.resource()
+      def dto = (GenericCreateValue<List<Details>>) bound.resource()
       assert dto.value().get(0) instanceof Details
       matches(bound, ['value', '0', 'postalCode'], PRESENT_VALUE, '/data/attributes/value/0/postal_code')
     }
@@ -570,6 +601,7 @@ class BindingSourcesSpec extends Specification {
       matches(bound, ['title', '0', 'postalCode'], PRESENT_VALUE, '/data/attributes/title/0/postal_code')
     }
     !createInput.closed
+    !policyInput.closed
     !patchInput.closed
   }
 

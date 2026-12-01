@@ -40,6 +40,8 @@ configured [`Jackson3JsonApi`](src/main/java/com/kazforge/jsonapi/jackson3/Jacks
 runtime implementing neutral [`JsonApi`](../jsonapi-java-api/README.md). Its builder owns
 application-lifetime collaborators/policy; request selection and envelopes remain per operation.
 
+Only create reads (`readCreate` and `readCreateWithSources`) accept DTOs without an identity role.
+
 The resource-create and typed-PATCH facets implement the neutral opt-in `WithSources` operations.
 They capture immutable source metadata from the same configured binding, without a second conversion.
 The validated-document PATCH path does not parse or validate again. Binding failures retain their

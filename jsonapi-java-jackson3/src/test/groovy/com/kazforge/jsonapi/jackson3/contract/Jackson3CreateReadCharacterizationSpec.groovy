@@ -1,30 +1,42 @@
 package com.kazforge.jsonapi.jackson3.contract
 
 import com.kazforge.jsonapi.api.JsonApi
+import com.kazforge.jsonapi.core.model.ResourceObject
 import com.kazforge.jsonapi.core.validation.ValidationRuleCode
 import com.kazforge.jsonapi.diagnostic.CodecFailureCategory
 import com.kazforge.jsonapi.diagnostic.JsonApiDocumentReadException
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
 import com.kazforge.jsonapi.fixtures.contract.UuidArticle
+import com.kazforge.jsonapi.fixtures.domainpatch.WholeMetaTargetFixtures.DuplicateMetaNoIdArticle
 import com.kazforge.jsonapi.fixtures.domainpatch.WholeMetaTargetFixtures.ScalarMetaArticle
+import com.kazforge.jsonapi.fixtures.domainread.ArticleCreateRequest
 import com.kazforge.jsonapi.fixtures.domainread.FlatArticle
-import com.kazforge.jsonapi.fixtures.domainwrite.WriteDiagnosticsFixtures.NoIdEntity
+import com.kazforge.jsonapi.fixtures.domainwrite.WriteDiagnosticsFixtures.DuplicateIdEntity
+import com.kazforge.jsonapi.fixtures.domainwrite.WriteDiagnosticsFixtures.DuplicateLidEntity
+import com.kazforge.jsonapi.fixtures.domainwrite.WriteDiagnosticsFixtures.InvalidAttrNameEntity
+import com.kazforge.jsonapi.fixtures.domainwrite.WriteDiagnosticsFixtures.InvalidTypeEntity
 import com.kazforge.jsonapi.fixtures.enveloperead.FlatThrowingArticle
-import com.kazforge.jsonapi.fixtures.generic.ParameterizedBindingFixtures.GenericValue
+import com.kazforge.jsonapi.fixtures.generic.ParameterizedBindingFixtures.GenericCreateValue
 import com.kazforge.jsonapi.fixtures.localid.LocalIdentityArticle
 import com.kazforge.jsonapi.fixtures.localid.LocalIdOnlyComment
 import com.kazforge.jsonapi.jackson3.CloseTrackingFixtures.TrackingInputStream
 import com.kazforge.jsonapi.jackson3.JsonApiJackson3
 import com.kazforge.jsonapi.mapping.IdentifierConverter
 import spock.lang.Specification
+import tools.jackson.core.JsonParser
 import tools.jackson.core.type.TypeReference
+import tools.jackson.databind.DeserializationContext
+import tools.jackson.databind.ValueDeserializer
 import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.module.SimpleModule
 import tools.jackson.databind.PropertyNamingStrategies
 
 import java.lang.reflect.Type
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.atomic.AtomicInteger
 
+import static com.kazforge.jsonapi.api.CreateIdPolicy.ALLOW
 import static com.kazforge.jsonapi.api.CreateIdPolicy.REJECT
 
 class Jackson3CreateReadCharacterizationSpec extends Specification {
@@ -38,7 +50,7 @@ class Jackson3CreateReadCharacterizationSpec extends Specification {
 
     when:
     def result = configured.resources().readCreate(
-        '{"data":{"type":"articles","attributes":{"Title":"Draft"}}}', LocalIdentityArticle)
+        '{"data":{"type":"articles","attributes":{"Title":"Draft"}}}', ArticleCreateRequest)
 
     then:
     result.title() == "Draft"
@@ -68,16 +80,75 @@ class Jackson3CreateReadCharacterizationSpec extends Specification {
     '"id":"1","lid":"draft-1",' | "1" | "draft-1"
   }
 
-  def "create generic reads preserve nested attribute type"() {
+  def "identifier-free generic create reads preserve nested attribute type"() {
     given:
-    def target = new TypeReference<GenericValue<List<Integer>>>() {}.getType()
-    def json = '{"data":{"type":"things","attributes":{"value":[1,2]}}}'
+    def target = new TypeReference<GenericCreateValue<List<URI>>>() {}.getType()
+    def json = '{"data":{"type":"things","attributes":{"value":["/draft"]}}}'
     def input = new TrackingInputStream(json.getBytes(StandardCharsets.UTF_8))
+    def expected = new GenericCreateValue([URI.create("/draft")])
 
     expect:
-    api.resources().readCreate(json, target) == new GenericValue(null, [1, 2])
-    api.resources().readCreate(input, target) == new GenericValue(null, [1, 2])
+    api.resources().readCreate(json, target) == expected
+    api.resources().readCreate(input, target) == expected
     !input.closed
+  }
+
+  def "create and response mappings stay isolated when #firstOperation comes first"() {
+    given:
+    def resources = api.resources()
+    def create = '{"data":{"type":"articles","attributes":{"title":"Draft"}}}'
+    def response = '{"data":{"type":"articles","id":"1","attributes":{"title":"Draft"}}}'
+    def input = new TrackingInputStream(create.bytes)
+
+    when:
+    if (firstOperation == "create") {
+      assert resources.readCreate(input, ArticleCreateRequest) == new ArticleCreateRequest("Draft")
+      assert !input.closed
+    }
+    resources.readOne(response, ArticleCreateRequest)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.MISSING_IDENTIFIER
+    failure.location() == null
+
+    and:
+    resources.readCreate(create, ArticleCreateRequest) == new ArticleCreateRequest("Draft")
+
+    where:
+    firstOperation << ["create", "response"]
+  }
+
+  def "identifier-free resource declarations are still rejected by #operation"() {
+    given:
+    def json = '{"data":{"type":"articles","id":"1"}}'
+    def dto = new ArticleCreateRequest("Draft")
+
+    when:
+    switch (operation) {
+      case "response write": api.resources().writeOne(dto); break
+      case "create write": api.resources().writeCreateDocument(dto); break
+      case "typed PATCH": api.patches().readPatch(json, ArticleCreateRequest); break
+      case "command PATCH": api.patches().readCommand(json, ArticleCreateRequest); break
+      case "advanced read":
+        JsonApiJackson3.resourceBinder(JsonMapper.builder().build())
+        .fromResource(ResourceObject.of("articles", "1"), ArticleCreateRequest)
+        break
+    }
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.MISSING_IDENTIFIER
+    failure.resourceClass() == ArticleCreateRequest
+
+    where:
+    operation << [
+      "response write",
+      "create write",
+      "typed PATCH",
+      "command PATCH",
+      "advanced read"
+    ]
   }
 
   def "create reads accept matching self linkage and ordinary null or empty linkage"() {
@@ -249,9 +320,49 @@ class Jackson3CreateReadCharacterizationSpec extends Specification {
     "comments"          | LocalIdOnlyComment  | ""
   }
 
+  def "reject supplied primary ID before deserializing or constructing an identifier-free DTO"() {
+    given:
+    def converter = Mock(IdentifierConverter)
+    def conversions = new AtomicInteger()
+    def module = new SimpleModule().addDeserializer(String, new ValueDeserializer<String>() {
+          @Override
+          String deserialize(JsonParser parser, DeserializationContext context) {
+            conversions.incrementAndGet()
+            parser.getString()
+          }
+        })
+    def resources = JsonApiJackson3.builder(JsonMapper.builder().addModule(module).build())
+        .identifierConverter(converter).build().resources()
+    def json = '{"data":{"type":"articles","id":"not-a-uuid","attributes":{"title":"boom"}}}'
+
+    when:
+    resources.readCreateWithSources(json, ArticleCreateRequest, REJECT)
+
+    then:
+    def rejected = thrown(JsonApiMappingException)
+    rejected.diagnostic() == MappingDiagnostic.CLIENT_GENERATED_ID_NOT_ALLOWED
+    rejected.propertyPath() == '/id'
+    conversions.get() == 0
+    0 * converter._
+
+    when:
+    resources.readCreateWithSources(json, ArticleCreateRequest, ALLOW)
+
+    then:
+    def binding = thrown(JsonApiMappingException)
+    binding.cause?.cause?.message == "creator rejected value"
+    conversions.get() == 1
+  }
+
+  def "unmapped identities never fall back to the other mapped role"() {
+    expect:
+    api.resources().readCreate('{"data":{"type":"comments","id":"1"}}', LocalIdOnlyComment).localId() == null
+    api.resources().readCreate('{"data":{"type":"articles","lid":"local"}}', FlatArticle).id() == null
+  }
+
   def "ID policy preserves create document failures"() {
     when:
-    api.resources().readCreateWithSources(json, LocalIdentityArticle, REJECT)
+    api.resources().readCreateWithSources(json, ArticleCreateRequest, REJECT)
 
     then:
     def failure = thrown(JsonApiDocumentReadException)
@@ -263,6 +374,7 @@ class Jackson3CreateReadCharacterizationSpec extends Specification {
     json                                                                             | category                                  | rule                                              | pointer
     '{"data":{"type":"articles","id":null}}'                                         | CodecFailureCategory.UNEXPECTED_TOKEN     | null                                              | '/data/id'
     '{"data":{"type":"articles","id":42}}'                                           | CodecFailureCategory.UNEXPECTED_TOKEN     | null                                              | '/data/id'
+    '{"data":{"type":"articles","id":"1","lid":42}}'                                 | CodecFailureCategory.UNEXPECTED_TOKEN     | null                                              | '/data/lid'
     '{"data":{"type":42,"id":"1"}}'                                                  | CodecFailureCategory.UNEXPECTED_TOKEN     | null                                              | '/data/type'
     '{"data":[{"type":"articles","id":"1"}]}'                                        | CodecFailureCategory.AGGREGATE_VALIDATION | ValidationRuleCode.CREATE_REQUIRES_SINGLE_RESOURCE | '/data'
     '{"data":{"type":"articles","id":"1"},"included":[{"type":"people","id":"p1"}]}' | CodecFailureCategory.AGGREGATE_VALIDATION | ValidationRuleCode.FULL_LINKAGE_VIOLATION         | '/included'
@@ -270,7 +382,7 @@ class Jackson3CreateReadCharacterizationSpec extends Specification {
 
   def "ID policy preserves mapping configuration and resource type diagnostics"() {
     when:
-    api.resources().readCreateWithSources('{"data":{"type":"articles","id":"1"}}', target, REJECT)
+    api.resources().readCreateWithSources('{"data":{"type":"' + wireType + '","id":"1"}}', target, REJECT)
 
     then:
     def failure = thrown(JsonApiMappingException)
@@ -278,10 +390,14 @@ class Jackson3CreateReadCharacterizationSpec extends Specification {
     failure.location()?.pointer() == pointer
 
     where:
-    target             | code                                     | pointer
-    LocalIdOnlyComment | MappingDiagnostic.RESOURCE_TYPE_MISMATCH | '/type'
-    ScalarMetaArticle  | MappingDiagnostic.INVALID_META_TARGET    | '/meta'
-    NoIdEntity         | MappingDiagnostic.MISSING_IDENTIFIER     | null
+    wireType   | target                   | code                                      | pointer
+    "people"   | ArticleCreateRequest     | MappingDiagnostic.RESOURCE_TYPE_MISMATCH  | '/type'
+    "articles" | ScalarMetaArticle        | MappingDiagnostic.INVALID_META_TARGET    | '/meta'
+    "articles" | DuplicateMetaNoIdArticle | MappingDiagnostic.DUPLICATE_ROLE          | '/meta'
+    "dup-ids"  | DuplicateIdEntity        | MappingDiagnostic.DUPLICATE_ROLE          | null
+    "dup-lids" | DuplicateLidEntity       | MappingDiagnostic.DUPLICATE_ROLE          | null
+    "articles" | InvalidTypeEntity        | MappingDiagnostic.INVALID_RESOURCE_TYPE  | null
+    "invalid"  | InvalidAttrNameEntity    | MappingDiagnostic.INVALID_ATTRIBUTE_NAME  | null
   }
 
   def "null create ID policy fails before reading the stream"() {

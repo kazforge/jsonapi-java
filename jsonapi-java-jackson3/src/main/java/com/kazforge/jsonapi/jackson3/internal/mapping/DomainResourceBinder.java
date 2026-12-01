@@ -52,6 +52,9 @@ import tools.jackson.databind.json.JsonMapper;
 public final class DomainResourceBinder
     implements ReadResourceBackend<JavaType, ReadMappingProperty> {
 
+  private static final String RESOURCE = "resource";
+  private static final String TARGET_TYPE = "targetType";
+
   private final JsonMapper mapper;
   private final IdentifierConverter identifierConverter;
   private final MappingDefinitionCache cache;
@@ -76,20 +79,28 @@ public final class DomainResourceBinder
 
   /** Binds one resource object to the given target type. */
   public Object fromResource(ResourceObject resource, JavaType targetType) {
-    Objects.requireNonNull(resource, "resource");
-    Objects.requireNonNull(targetType, "targetType");
+    Objects.requireNonNull(resource, RESOURCE);
+    Objects.requireNonNull(targetType, TARGET_TYPE);
     ReadResourceMapping mapping = cache.resolveRead(targetType);
     return bind(resource, targetType, mapping, mapping.readDefinition(), CreateIdPolicy.ALLOW);
   }
 
+  /** Binds a validated create resource without requiring a mapped identity role. */
+  public Object fromCreateResource(ResourceObject resource, JavaType targetType) {
+    Objects.requireNonNull(resource, RESOURCE);
+    Objects.requireNonNull(targetType, TARGET_TYPE);
+    ReadResourceMapping mapping = cache.resolveCreateRead(targetType);
+    return bind(resource, targetType, mapping, mapping.readDefinition(), CreateIdPolicy.ALLOW);
+  }
+
   /** Applies the create ID policy, then binds once and captures primary-resource sources. */
-  public <T> BoundResource<T> fromResourceWithSources(
+  public <T> BoundResource<T> fromCreateResourceWithSources(
       ResourceObject resource, JavaType targetType, Class<T> resultType, CreateIdPolicy idPolicy) {
-    Objects.requireNonNull(resource, "resource");
-    Objects.requireNonNull(targetType, "targetType");
+    Objects.requireNonNull(resource, RESOURCE);
+    Objects.requireNonNull(targetType, TARGET_TYPE);
     Objects.requireNonNull(resultType, "resultType");
     Objects.requireNonNull(idPolicy, "idPolicy");
-    ReadResourceMapping mapping = cache.resolveRead(targetType);
+    ReadResourceMapping mapping = cache.resolveCreateRead(targetType);
     ReadResourceDefinition<ReadMappingProperty> definition = mapping.readDefinition();
     T dto = resultType.cast(bind(resource, targetType, mapping, definition, idPolicy));
     return new BindingSources(mapper, linkageMappers, null)

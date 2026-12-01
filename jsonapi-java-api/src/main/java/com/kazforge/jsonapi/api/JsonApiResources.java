@@ -58,8 +58,11 @@ public interface JsonApiResources {
    * primary {@code id} may be absent; {@code lid} remains independent and may identify a matching
    * primary self-reference. Supplied primary relationships require {@code data}. The complete
    * document, including included-resource identities and full linkage, is validated before binding;
-   * {@code included} is not used to hydrate DTO relationships. Response reads retain their ordinary
-   * validation semantics.
+   * {@code included} is not used to hydrate DTO relationships.
+   *
+   * <p>Create DTOs may omit both identity roles. A supplied {@code id} or {@code lid} is validated
+   * and binds only to its corresponding mapped property, if declared. The relaxed mapping
+   * requirement applies only to create reads.
    */
   <T> T readCreate(String json, Class<T> type);
 
@@ -120,7 +123,8 @@ public interface JsonApiResources {
    * Applies a primary ID policy to {@link #readCreateWithSources(String, Class)}. With {@link
    * CreateIdPolicy#REJECT}, a supplied primary {@code id} fails after create-document, shape, and
    * mapped resource-type validation but before identifier conversion or DTO construction. This
-   * check is independent of whether the DTO maps the persistent ID.
+   * check also applies to DTOs with no identity roles. A validated {@code lid} remains unbound if
+   * the DTO has no local-ID role.
    *
    * <p>The default delegates {@link CreateIdPolicy#ALLOW} to the existing source-aware read.
    *

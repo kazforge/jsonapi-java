@@ -47,7 +47,8 @@ final class MappingDefinitionResolver {
         classified.attributes,
         classified.relationships,
         classified.resourceMeta,
-        rawType);
+        rawType,
+        true);
 
     MappingProperty identifier = firstOrNull(classified.identifiers);
     MappingProperty localId = firstOrNull(classified.localIds);
@@ -76,7 +77,8 @@ final class MappingDefinitionResolver {
       BeanDescription serializationDescription,
       Class<?> rawType,
       AnnotatedClass resourceMetadata,
-      MappingDefinitionCache.EffectiveReadProperties effective) {
+      MappingDefinitionCache.EffectiveReadProperties effective,
+      boolean requireIdentity) {
     String resourceType =
         MappingDefinitionInvariants.requireResourceTypeName(
             resourceTypeName(resourceMetadata), rawType);
@@ -138,7 +140,8 @@ final class MappingDefinitionResolver {
         attributeProperties,
         relationshipProperties,
         resourceMetaProperties,
-        rawType);
+        rawType,
+        requireIdentity);
 
     ReadMappingProperty identifier = firstOrNull(identifierProperties);
     ReadMappingProperty localId = firstOrNull(localIdProperties);

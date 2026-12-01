@@ -114,7 +114,8 @@ final class MappingDefinitionInvariants {
   /**
    * Validates the resource-level role rules over already-classified property carriers, in the
    * backend-neutral order: identity role, duplicate attribute names, duplicate relationship names,
-   * attribute/relationship collisions, then single resource meta.
+   * attribute/relationship collisions, then single resource meta. Create reads may skip identity
+   * presence, but still enforce at most one property per identity role.
    *
    * @throws JsonApiMappingException {@link MappingDiagnostic#DUPLICATE_ROLE}, {@link
    *     MappingDiagnostic#MISSING_IDENTIFIER}, or {@link MappingDiagnostic#NAME_COLLISION}
@@ -125,8 +126,9 @@ final class MappingDefinitionInvariants {
       List<? extends SemanticPropertyCarrier> attributeProperties,
       List<? extends SemanticPropertyCarrier> relationshipProperties,
       List<? extends SemanticPropertyCarrier> resourceMetaProperties,
-      Class<?> rawType) {
-    requireSingleIdentityRole(identifierProperties, localIdProperties, rawType);
+      Class<?> rawType,
+      boolean requireIdentity) {
+    validateIdentityRoles(identifierProperties, localIdProperties, rawType, requireIdentity);
     rejectDuplicateNames(
         attributeProperties, rawType, "attribute", MappingDefinitionInvariants::attributeLocation);
     rejectDuplicateNames(
@@ -220,10 +222,11 @@ final class MappingDefinitionInvariants {
         || JsonApiMembers.TYPE.equals(jsonapiName);
   }
 
-  private static void requireSingleIdentityRole(
+  private static void validateIdentityRoles(
       List<? extends SemanticPropertyCarrier> identifierProperties,
       List<? extends SemanticPropertyCarrier> localIdProperties,
-      Class<?> rawType) {
+      Class<?> rawType,
+      boolean requireIdentity) {
     if (identifierProperties.size() > 1) {
       throw JsonApiMappingException.withoutLocation(
           MappingDiagnostic.DUPLICATE_ROLE,
@@ -236,7 +239,7 @@ final class MappingDefinitionInvariants {
           rawType,
           "Multiple local-id properties found for " + rawType.getName());
     }
-    if (identifierProperties.isEmpty() && localIdProperties.isEmpty()) {
+    if (requireIdentity && identifierProperties.isEmpty() && localIdProperties.isEmpty()) {
       throw JsonApiMappingException.withoutLocation(
           MappingDiagnostic.MISSING_IDENTIFIER,
           rawType,
