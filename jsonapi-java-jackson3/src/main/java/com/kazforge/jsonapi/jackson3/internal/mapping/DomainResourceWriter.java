@@ -7,6 +7,7 @@ import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
 import com.kazforge.jsonapi.mapping.ResourceDecoratorRegistry;
+import com.kazforge.jsonapi.mapping.ResourceReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -281,6 +282,85 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
   @Override
   public RelationshipShape<JavaType> relationshipShape(WriteProperty<MappingProperty> property) {
     return MappingTypeSupport.relationshipShape(property.token().accessor().getType());
+  }
+
+  @Override
+  public ResourceIdentifier referenceIdentifier(
+      Object value, JavaType declaredReference, MappingLocation location) {
+    ResourceReferenceType reference = ResourceReferenceType.resolve(declaredReference, location);
+    String wireType = referenceWireType(reference, location);
+    if (!declaredReference.getRawClass().isInstance(value)
+        || !(value instanceof ResourceReference<?, ?> resourceReference)) {
+      throw invalidReferenceValue(value, location, "Expected a typed resource reference");
+    }
+    return switch (resourceReference) {
+      case ResourceReference.ById<?, ?>(Object id) ->
+          referenceById(reference, wireType, id, location);
+      case ResourceReference.Materialized<?, ?>(Object resource) -> {
+        if (!reference.resource().getRawClass().isInstance(resource)) {
+          throw invalidReferenceValue(
+              resource, location, "Resource does not match the declared reference type");
+        }
+        yield materializedReferenceIdentifier(
+            resource, effectiveType(resource, reference.resource()), reference, wireType, location);
+      }
+    };
+  }
+
+  private ResourceIdentifier referenceById(
+      ResourceReferenceType reference, String wireType, Object id, MappingLocation location) {
+    if (!reference.id().getRawClass().isInstance(id)) {
+      throw invalidReferenceValue(
+          id, location.append("id"), "ID does not match the declared reference type");
+    }
+    Object idValue = unwrapOptional(id);
+    String converted = idValue == null ? null : convertIdentifier(idValue);
+    if (converted == null) {
+      throw new JsonApiMappingException(
+          MappingDiagnostic.MISSING_IDENTIFIER,
+          id.getClass(),
+          location.append("id"),
+          "Identifier converter returned null for the reference ID");
+    }
+    return ResourceIdentifier.of(wireType, converted);
+  }
+
+  String referenceWireType(ResourceReferenceType reference, MappingLocation location) {
+    return referenceWireType(reference, reference.resource(), location);
+  }
+
+  private String referenceWireType(
+      ResourceReferenceType reference, JavaType type, MappingLocation location) {
+    ResourceMapping mapping = mappingFor(type);
+    MappingProperty id = mapping.identifierProperty();
+    reference.requireMappedId(id == null ? null : id.type(), cache, location);
+    return mapping.resourceType();
+  }
+
+  ResourceIdentifier materializedReferenceIdentifier(
+      Object resource,
+      JavaType effective,
+      ResourceReferenceType reference,
+      String wireType,
+      MappingLocation location) {
+    if (!wireType.equals(referenceWireType(reference, effective, location))) {
+      throw invalidReferenceValue(
+          resource, location, "Resource does not match the declared reference wire type");
+    }
+    ResourceIdentifier identifier = extractIdentifier(resource, effective);
+    if (identifier.lid() != null || identifier.id() == null) {
+      throw invalidReferenceValue(
+          resource,
+          location.append("lid"),
+          "Typed resource references support persistent IDs only");
+    }
+    return identifier;
+  }
+
+  private static JsonApiMappingException invalidReferenceValue(
+      Object value, MappingLocation location, String message) {
+    return new JsonApiMappingException(
+        MappingDiagnostic.UNSUPPORTED_RELATIONSHIP_VALUE, value.getClass(), location, message);
   }
 
   @Override

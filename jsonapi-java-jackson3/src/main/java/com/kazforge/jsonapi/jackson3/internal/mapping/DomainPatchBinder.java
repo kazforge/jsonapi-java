@@ -155,7 +155,7 @@ public final class DomainPatchBinder
       PatchProperty<ReadMappingProperty> property) {
     ReadMappingProperty nativeProperty = property.token();
     return RelationshipLinkageSupport.readRelationshipShape(
-        nativeProperty.type(), nativeProperty, linkageMappers, mapper.getTypeFactory());
+        nativeProperty.type(), nativeProperty, linkageMappers, null);
   }
 
   @Override

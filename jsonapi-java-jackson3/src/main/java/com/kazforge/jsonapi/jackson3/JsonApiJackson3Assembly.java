@@ -2,6 +2,7 @@ package com.kazforge.jsonapi.jackson3;
 
 import com.kazforge.jsonapi.jackson3.internal.codec.JsonApiDocumentModule;
 import com.kazforge.jsonapi.jackson3.internal.mapping.MetaBindingModule;
+import com.kazforge.jsonapi.jackson3.internal.mapping.ResourceReferenceModule;
 import java.util.Objects;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -17,13 +18,19 @@ final class JsonApiJackson3Assembly {
   private JsonApiJackson3Assembly() {}
 
   /**
-   * Derives a mapper for resource mapping introspection, attribute conversion, and binder
-   * construction. Registers {@link MetaBindingModule} so built-in {@code ResourceIdentifier} values
-   * can round-trip identifier meta. Does not register the JSON:API document module because the
-   * resource mapper produces core model objects, not serialized output.
+   * Derives a mapper for resource writes, including Jackson property and meta conversion. Document
+   * codecs and the synthetic DTO read buffer have separate mapper configuration.
    */
   static JsonMapper resourceMappingMapper(JsonMapper base) {
     return base.rebuild().addModule(new MetaBindingModule()).build();
+  }
+
+  /** Adds support for built-in linkage values in the flat binder's DTO construction buffer. */
+  static JsonMapper resourceBindingMapper(JsonMapper base) {
+    return base.rebuild()
+        .addModule(new MetaBindingModule())
+        .addModule(new ResourceReferenceModule())
+        .build();
   }
 
   /**

@@ -133,7 +133,7 @@ public final class JsonApiJackson3 {
     Objects.requireNonNull(base, "base");
     Objects.requireNonNull(identifierConverter, IDENTIFIER_CONVERTER);
     Objects.requireNonNull(decorators, "decorators");
-    JsonMapper derived = resourceMappingMapper(base);
+    JsonMapper derived = JsonApiJackson3Assembly.resourceMappingMapper(base);
     DomainResourceWriter writer =
         new DomainResourceWriter(
             derived, identifierConverter, new MappingDefinitionCache(derived), decorators);
@@ -171,7 +171,7 @@ public final class JsonApiJackson3 {
     Objects.requireNonNull(base, "base");
     Objects.requireNonNull(identifierConverter, IDENTIFIER_CONVERTER);
     Objects.requireNonNull(linkageMappers, LINKAGE_MAPPERS);
-    JsonMapper derived = resourceMappingMapper(base);
+    JsonMapper derived = JsonApiJackson3Assembly.resourceBindingMapper(base);
     DomainResourceBinder binder =
         new DomainResourceBinder(
             derived, identifierConverter, new MappingDefinitionCache(derived), linkageMappers);
@@ -323,17 +323,6 @@ public final class JsonApiJackson3 {
     Objects.requireNonNull(identifierConverter, IDENTIFIER_CONVERTER);
     Objects.requireNonNull(linkageMappers, LINKAGE_MAPPERS);
     return new JsonApiPatchDtoReader(base, validationContext, identifierConverter, linkageMappers);
-  }
-
-  /**
-   * Derives a mapper for resource mapping introspection, attribute conversion, and binder
-   * construction. Registers {@link
-   * com.kazforge.jsonapi.jackson3.internal.mapping.MetaBindingModule} so built-in {@code
-   * ResourceIdentifier} values can round-trip identifier meta. Does not register the JSON:API
-   * document module because the resource mapper produces core model objects, not serialized output.
-   */
-  private static JsonMapper resourceMappingMapper(JsonMapper base) {
-    return JsonApiJackson3Assembly.resourceMappingMapper(base);
   }
 
   static JsonMapper documentMapper(JsonMapper base) {

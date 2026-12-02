@@ -233,7 +233,7 @@ final class BasicResourceWriter<T, P> {
     if (shape.toMany()) {
       return toManyRelationshipData(resource, property, shape, value);
     }
-    return toOneRelationshipData(resource, property, shape, value, false);
+    return toOneRelationshipData(resource, property, shape, value, -1);
   }
 
   private RelationshipData toOneRelationshipData(
@@ -241,51 +241,57 @@ final class BasicResourceWriter<T, P> {
       WriteProperty<P> property,
       RelationshipShape<T> shape,
       @Nullable Object rawValue,
-      boolean relationshipToMany) {
+      int occurrenceIndex) {
     Object value = unwrapOptional(rawValue);
+    if (value == null) {
+      return RelationshipData.NullLinkage.INSTANCE;
+    }
     if (shape instanceof RelationshipShape.Wrapped<T> wrapped) {
-      return toOneWrapperLinkage(resource, property, wrapped, value, relationshipToMany);
+      return new RelationshipData.SingleLinkage(
+          wrapperIdentifier(resource, property, wrapped, value, occurrenceIndex));
+    }
+    if (shape instanceof RelationshipShape.Reference<T> reference) {
+      return new RelationshipData.SingleLinkage(
+          referenceIdentifier(property, reference, value, occurrenceIndex));
     }
     return switch (value) {
-      case null -> RelationshipData.NullLinkage.INSTANCE;
       case ResourceIdentifier resourceIdentifier ->
           new RelationshipData.SingleLinkage(resourceIdentifier);
       case RelationshipData relationshipData -> relationshipData;
       default ->
           singleLinkage(
-              Objects.requireNonNull(value),
+              value,
               resolveTarget(
                   value,
                   shape.ordinaryTarget(),
-                  relationshipToMany,
+                  occurrenceIndex >= 0,
                   relationshipLocation(property)));
     };
   }
 
-  private RelationshipData toOneWrapperLinkage(
+  private ResourceIdentifier wrapperIdentifier(
       Object resource,
       WriteProperty<P> property,
       RelationshipShape.Wrapped<T> wrapped,
-      @Nullable Object value,
-      boolean relationshipToMany) {
-    if (value == null) {
-      return RelationshipData.NullLinkage.INSTANCE;
-    }
+      Object value,
+      int occurrenceIndex) {
     if (!(value instanceof RelationshipLinkage<?, ?>(Object target, Object meta))) {
+      String valueType = value.getClass().getName();
       throw new JsonApiMappingException(
           MappingDiagnostic.UNSUPPORTED_RELATIONSHIP_VALUE,
           value.getClass(),
           relationshipLocation(property),
-          "Relationship '"
-              + property.logicalName()
-              + "' requires RelationshipLinkage values, got "
-              + value.getClass().getName());
+          occurrenceIndex < 0
+              ? "Relationship '"
+                  + property.logicalName()
+                  + "' requires RelationshipLinkage values, got "
+                  + valueType
+              : "To-many RelationshipLinkage collection contains " + valueType);
     }
     RelationshipData mappedTarget =
-        toOneRelationshipData(
-            resource, property, wrapped.targetShape(), target, relationshipToMany);
-    return new RelationshipData.SingleLinkage(
-        requireWrapperSingleIdentifier(resource, property, mappedTarget, meta, wrapped.meta(), -1));
+        toOneRelationshipData(resource, property, wrapped.targetShape(), target, occurrenceIndex);
+    return requireWrapperSingleIdentifier(
+        resource, property, mappedTarget, meta, wrapped.meta(), occurrenceIndex);
   }
 
   private RelationshipData toManyRelationshipData(
@@ -296,9 +302,11 @@ final class BasicResourceWriter<T, P> {
     if (value == null) {
       return RelationshipData.IdentifierCollectionLinkage.empty();
     }
-    List<@Nullable Object> items = materializeToMany(value, relationshipLocation(property));
-    if (shape instanceof RelationshipShape.Wrapped<T> wrapped) {
-      return toManyWrapperLinkage(resource, property, wrapped, items);
+    MappingLocation location = relationshipLocation(property);
+    List<@Nullable Object> items = materializeToMany(value, location);
+    if (shape instanceof RelationshipShape.Wrapped<T>
+        || shape instanceof RelationshipShape.Reference<T>) {
+      return toManyOccurrenceLinkage(resource, property, shape, items);
     }
     if (items.isEmpty()) {
       return RelationshipData.IdentifierCollectionLinkage.empty();
@@ -318,7 +326,7 @@ final class BasicResourceWriter<T, P> {
       }
     }
     if (hasIdentifier && !domainObjects.isEmpty()) {
-      throw mixedToManyElements(domainObjects.getFirst(), relationshipLocation(property));
+      throw mixedToManyElements(domainObjects.getFirst(), location);
     }
     if (hasIdentifier) {
       return new RelationshipData.IdentifierCollectionLinkage(identifiers);
@@ -328,43 +336,44 @@ final class BasicResourceWriter<T, P> {
     }
     return collectionLinkage(
         domainObjects,
-        resolveTarget(
-            domainObjects.getFirst(),
-            shape.ordinaryTarget(),
-            true,
-            relationshipLocation(property)));
+        resolveTarget(domainObjects.getFirst(), shape.ordinaryTarget(), true, location));
   }
 
-  private RelationshipData toManyWrapperLinkage(
+  private RelationshipData toManyOccurrenceLinkage(
       Object resource,
       WriteProperty<P> property,
-      RelationshipShape.Wrapped<T> wrapped,
+      RelationshipShape<T> shape,
       List<@Nullable Object> items) {
-    if (items.isEmpty()) {
-      return RelationshipData.IdentifierCollectionLinkage.empty();
-    }
     List<ResourceIdentifier> identifiers = new ArrayList<>();
-    int occurrenceIndex = 0;
     for (Object item : items) {
-      Object occurrence = unwrapOptional(item);
+      Object occurrence =
+          shape instanceof RelationshipShape.Wrapped<T> ? unwrapOptional(item) : item;
       if (occurrence == null) {
         continue;
       }
-      if (!(occurrence instanceof RelationshipLinkage<?, ?>(Object target, Object meta))) {
-        throw new JsonApiMappingException(
-            MappingDiagnostic.UNSUPPORTED_RELATIONSHIP_VALUE,
-            occurrence.getClass(),
-            relationshipLocation(property),
-            "To-many RelationshipLinkage collection contains " + occurrence.getClass().getName());
-      }
-      RelationshipData mappedTarget =
-          toOneRelationshipData(resource, property, wrapped.targetShape(), target, true);
-      identifiers.add(
-          requireWrapperSingleIdentifier(
-              resource, property, mappedTarget, meta, wrapped.meta(), occurrenceIndex));
-      occurrenceIndex++;
+      int index = identifiers.size();
+      ResourceIdentifier identifier =
+          switch (shape) {
+            case RelationshipShape.Wrapped<T> wrapped ->
+                wrapperIdentifier(resource, property, wrapped, occurrence, index);
+            case RelationshipShape.Reference<T> reference ->
+                referenceIdentifier(property, reference, occurrence, index);
+            case RelationshipShape.Ordinary<T> ignored ->
+                throw new IllegalStateException("Expected a mapped occurrence shape");
+          };
+      identifiers.add(identifier);
     }
     return new RelationshipData.IdentifierCollectionLinkage(identifiers);
+  }
+
+  private ResourceIdentifier referenceIdentifier(
+      WriteProperty<P> property,
+      RelationshipShape.Reference<T> reference,
+      Object value,
+      int index) {
+    MappingLocation data = relationshipLocation(property);
+    MappingLocation location = index < 0 ? data : data.append(Integer.toString(index));
+    return backend.referenceIdentifier(value, reference.declaredReference(), location);
   }
 
   /**

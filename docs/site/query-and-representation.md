@@ -295,6 +295,15 @@ validation has no record of the write-time fieldset and rejects unlinked `includ
 `ValidationContext.defaults().withSparseFieldsetLinkageExemptions(...)` (see
 [Preserve document state](relationships-and-documents.md#preserve-document-state)).
 
+### Include typed references {#including-typed-references}
+
+For a [typed resource reference](resources.md#typed-resource-references), the declared resource
+type defines the include path. Each non-null occurrence reached by a requested include must be
+materialized, even if a sparse fieldset omits the linkage or the same identity is already
+available elsewhere in the document. An identity-only occurrence fails the write with
+`INCLUDED_RESOURCE_NOT_MATERIALIZED`. An otherwise empty requested relationship still produces
+`"included": []` when there are no other included resources.
+
 ## What stays with the application
 
 | Parameter | Library result | Application work |

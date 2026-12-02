@@ -2,13 +2,9 @@ package com.kazforge.jsonapi.jackson3.internal.mapping;
 
 import com.kazforge.jsonapi.mapping.RelationshipLinkage;
 import com.kazforge.jsonapi.patch.PatchPresence;
-import java.util.Collection;
-import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
-import tools.jackson.databind.type.TypeFactory;
 
 /**
  * Adapter-local {@code JavaType} shape operations shared by the write mapping, relationship
@@ -32,8 +28,12 @@ final class MappingTypeSupport {
     boolean toMany = isToManyType(propertyType);
     JavaType linkageType = linkageJavaType(propertyType);
     if (linkageType == null) {
-      return RelationshipShape.ordinary(
-          toMany, toMany ? resolveContentType(propertyType) : unwrapOptionalType(propertyType));
+      JavaType target =
+          toMany ? resolveContentType(propertyType) : unwrapOptionalType(propertyType);
+      if (target != null && ResourceReferenceType.isReference(target)) {
+        return new RelationshipShape.Reference<>(toMany, target);
+      }
+      return RelationshipShape.ordinary(toMany, target);
     }
     JavaType target = linkageTargetType(linkageType);
     return RelationshipShape.wrapper(
@@ -94,28 +94,17 @@ final class MappingTypeSupport {
     return linkageType.containedType(1);
   }
 
-  /**
-   * The JavaType against which ordinary target conversion runs. For a wrapper property this is
-   * {@code T} (or a collection/array of {@code T}); otherwise the original property type.
-   */
-  static JavaType targetMappingType(JavaType propertyType, TypeFactory typeFactory) {
-    JavaType unwrapped = unwrapTransportWrappers(propertyType);
-    JavaType linkageType = linkageJavaType(unwrapped);
-    if (linkageType == null) {
-      return propertyType;
+  /** Recognizes one typed reference occurrence in the existing relationship transport shapes. */
+  static @Nullable JavaType referenceOccurrenceType(JavaType propertyType) {
+    JavaType linkage = linkageJavaType(propertyType);
+    JavaType occurrence;
+    if (linkage != null) {
+      occurrence = linkageTargetType(linkage);
+    } else {
+      JavaType type = unwrapTransportWrappers(propertyType);
+      occurrence = isToManyType(type) ? resolveContentType(type) : type;
     }
-    JavaType target = linkageTargetType(linkageType);
-    if (!isToManyType(unwrapped)) {
-      return target;
-    }
-    if (unwrapped.isArrayType()) {
-      return typeFactory.constructArrayType(target);
-    }
-    Class<?> raw = unwrapped.getRawClass();
-    if (Set.class.isAssignableFrom(raw)) {
-      return typeFactory.constructCollectionType(raw.asSubclass(Collection.class), target);
-    }
-    return typeFactory.constructCollectionType(List.class, target);
+    return occurrence != null && ResourceReferenceType.isReference(occurrence) ? occurrence : null;
   }
 
   static JavaType unwrapTransportWrappers(JavaType type) {

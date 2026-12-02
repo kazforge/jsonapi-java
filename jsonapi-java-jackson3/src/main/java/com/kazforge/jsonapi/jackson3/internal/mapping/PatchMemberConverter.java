@@ -196,8 +196,11 @@ final class PatchMemberConverter {
    * RelationshipLinkageBinder}.
    */
   @Nullable Object convertRelationshipForPatchDto(
-      MappingProperty property, RelationshipData data, JavaType innerType) {
-    return linkageBinder.bind(new PatchDtoLinkageProperty(property, innerType), data);
+      MappingProperty property,
+      RelationshipData data,
+      JavaType innerType,
+      ResourceReferenceReader references) {
+    return linkageBinder.bind(new PatchDtoLinkageProperty(property, innerType, references), data);
   }
 
   /** Applies final native coercion of one orchestrated relationship value to its declared type. */
@@ -271,7 +274,8 @@ final class PatchMemberConverter {
    * Minimal logical/wire view of one typed PATCH DTO relationship paired with the unwrapped {@code
    * PatchPresence} inner type its shape and mapper selection are resolved against.
    */
-  private record PatchDtoLinkageProperty(MappingProperty property, JavaType innerType)
+  private record PatchDtoLinkageProperty(
+      MappingProperty property, JavaType innerType, ResourceReferenceReader references)
       implements RelationshipBindingProperty {
 
     @Override
@@ -297,7 +301,7 @@ final class PatchMemberConverter {
     @Override
     public ReadRelationshipShape<JavaType> readRelationshipShape(PatchDtoLinkageProperty property) {
       return RelationshipLinkageSupport.readRelationshipShape(
-          property.innerType(), property.property(), linkageMappers, mapper.getTypeFactory());
+          property.innerType(), property.property(), linkageMappers, property.references());
     }
 
     @Override

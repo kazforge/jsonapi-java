@@ -11,7 +11,9 @@
  * mapped. {@link com.kazforge.jsonapi.mapping.DomainData} and {@link
  * com.kazforge.jsonapi.mapping.IncludedResources} preserve document shape and wire order for
  * advanced heterogeneous envelopes. {@link com.kazforge.jsonapi.mapping.RelationshipLinkage} is the
- * opt-in carrier for meta owned by one relationship identifier occurrence.
+ * opt-in carrier for meta owned by one relationship identifier occurrence. {@link
+ * com.kazforge.jsonapi.mapping.ResourceReference} distinguishes a typed persistent ID from an
+ * already available resource in a mapped relationship.
  *
  * <p>{@link com.kazforge.jsonapi.mapping.BoundResource} carries a successfully bound primary DTO
  * together with immutable request-local source lookup. {@link

@@ -1,5 +1,6 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping;
 
+import com.kazforge.jsonapi.core.model.ResourceIdentifier;
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -72,6 +73,12 @@ interface WriteResourceBackend<T, P> {
 
   /** Derives the declared neutral shape of one mapped relationship property. */
   RelationshipShape<T> relationshipShape(WriteProperty<P> property);
+
+  /** Maps one opted-in reference to persistent linkage using its declared target. */
+  default ResourceIdentifier referenceIdentifier(
+      Object value, T declaredReference, MappingLocation location) {
+    throw new UnsupportedOperationException("Reference linkage requires a native type");
+  }
 
   /**
    * Resolves the effective target token for one ordinary relationship domain-object branch. {@code

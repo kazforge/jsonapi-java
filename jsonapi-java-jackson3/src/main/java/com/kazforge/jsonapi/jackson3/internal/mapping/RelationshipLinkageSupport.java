@@ -12,7 +12,6 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.type.TypeFactory;
 
 /**
  * Adapter-local native relationship-linkage support: declared-shape resolution and
@@ -79,37 +78,43 @@ final class RelationshipLinkageSupport {
    * Resolves the neutral read shape of one mapped relationship property for the shared binder. This
    * is the lazy native edge for read binding: target/type resolution and mapper selection happen
    * here, so an unsupported or unresolvable target fails before the shared cardinality and
-   * null/empty short-circuit checks. A built-in identifier target is {@code Direct}; any other
-   * registered target is {@code Mapped} with the mapping token the mapper expects; an opt-in {@code
-   * RelationshipLinkage} property is {@code Wrapped} over its target's own direct/mapped shape.
+   * null/empty short-circuit checks. A {@code RelationshipLinkage} wrapper surrounds the same
+   * occurrence shape used for an unwrapped target. The low-level PATCH command passes no reference
+   * binder and retains its existing target selection.
    */
   static ReadRelationshipShape<JavaType> readRelationshipShape(
       JavaType propertyType,
       MappingPropertyView property,
       Map<Class<?>, RelationshipLinkageMapper> linkageMappers,
-      TypeFactory typeFactory) {
+      @Nullable ResourceReferenceReader references) {
     JavaType linkageType = MappingTypeSupport.linkageJavaType(propertyType);
-    if (linkageType != null) {
-      boolean toMany =
-          MappingTypeSupport.isToManyType(MappingTypeSupport.unwrapTransportWrappers(propertyType));
-      RelationshipLinkageMapper mapper =
-          selectLinkageMapper(propertyType, property, linkageMappers);
-      ReadRelationshipShape<JavaType> targetShape =
-          mapper == null
-              ? new ReadRelationshipShape.Direct<>(false)
-              : new ReadRelationshipShape.Mapped<>(
-                  false, MappingTypeSupport.linkageTargetType(linkageType));
-      return new ReadRelationshipShape.Wrapped<>(
-          toMany, MappingTypeSupport.linkageMetaType(linkageType), targetShape);
+    JavaType referenceType =
+        references == null ? null : MappingTypeSupport.referenceOccurrenceType(propertyType);
+    JavaType containerType =
+        linkageType == null && referenceType == null
+            ? propertyType
+            : MappingTypeSupport.unwrapTransportWrappers(propertyType);
+    boolean toMany = MappingTypeSupport.isToManyType(containerType);
+    boolean targetToMany = linkageType == null && toMany;
+    ReadRelationshipShape<JavaType> targetShape;
+    if (referenceType != null) {
+      targetShape =
+          new ReadRelationshipShape.Reference<>(
+              targetToMany, Objects.requireNonNull(references).binding(referenceType, property));
+    } else if (selectLinkageMapper(propertyType, property, linkageMappers) == null) {
+      targetShape = new ReadRelationshipShape.Direct<>(targetToMany);
+    } else {
+      JavaType target =
+          targetToMany ? propertyType : MappingTypeSupport.unwrapOptionalType(propertyType);
+      if (linkageType != null) {
+        target = MappingTypeSupport.linkageTargetType(linkageType);
+      }
+      targetShape = new ReadRelationshipShape.Mapped<>(targetToMany, target);
     }
-    RelationshipLinkageMapper mapper = selectLinkageMapper(propertyType, property, linkageMappers);
-    JavaType mappingType = MappingTypeSupport.targetMappingType(propertyType, typeFactory);
-    boolean toMany = MappingTypeSupport.isToManyType(mappingType);
-    JavaType target = toMany ? mappingType : MappingTypeSupport.unwrapOptionalType(mappingType);
-    if (mapper == null) {
-      return new ReadRelationshipShape.Direct<>(toMany);
-    }
-    return new ReadRelationshipShape.Mapped<>(toMany, target);
+    return linkageType == null
+        ? targetShape
+        : new ReadRelationshipShape.Wrapped<>(
+            toMany, MappingTypeSupport.linkageMetaType(linkageType), targetShape);
   }
 
   /**

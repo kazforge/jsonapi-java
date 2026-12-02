@@ -1,6 +1,9 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping;
 
+import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
+import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
+import java.lang.reflect.Executable;
 import java.lang.reflect.Field;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Member;
@@ -12,6 +15,7 @@ import java.lang.reflect.WildcardType;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.introspect.AnnotatedMember;
+import tools.jackson.databind.introspect.AnnotatedParameter;
 
 /**
  * Write-side checks for generic member declarations whose bindings are required by serialization.
@@ -49,6 +53,27 @@ final class ResolvedTypeSupport {
         + " has unresolved generic type information; supply a fully parameterized JavaType";
   }
 
+  /**
+   * Rejects wildcard and unbound reference declarations even when Jackson resolves their bounds.
+   */
+  static void requireResolvedReference(
+      JavaType owner, MappingPropertyView property, @Nullable AnnotatedMember member) {
+    if (member == null || MappingTypeSupport.referenceOccurrenceType(property.type()) == null) {
+      return;
+    }
+    Type signature = genericMemberType(member);
+    JavaType declaringType = owner.findSuperType(member.getDeclaringClass());
+    if (signature != null
+        && (containsWildcard(signature)
+            || (declaringType != null && containsUnresolved(signature, declaringType)))) {
+      throw new JsonApiMappingException(
+          MappingDiagnostic.UNRESOLVED_GENERIC_TYPE,
+          owner.getRawClass(),
+          RelationshipMetaSupport.relationshipLocation(property),
+          "Declare a fully parameterized resource reference");
+    }
+  }
+
   private static Iterable<MappingProperty> allProperties(ResourceMapping mapping) {
     java.util.List<MappingProperty> properties = new java.util.ArrayList<>();
     if (mapping.identifierProperty() != null) {
@@ -68,7 +93,7 @@ final class ResolvedTypeSupport {
 
   private static boolean hasUnresolvedMemberType(JavaType declaredType, MappingProperty property) {
     AnnotatedMember accessor = property.accessor();
-    Type memberType = genericMemberType(accessor.getMember());
+    Type memberType = genericMemberType(accessor);
     JavaType declaringType = declaredType.findSuperType(accessor.getDeclaringClass());
     return (memberType != null
             && declaringType != null
@@ -78,12 +103,18 @@ final class ResolvedTypeSupport {
             && hasUnresolvedRelationshipTarget(property.accessor().getType(), memberType));
   }
 
-  private static @Nullable Type genericMemberType(Member member) {
+  private static @Nullable Type genericMemberType(AnnotatedMember annotated) {
+    Member member = annotated.getMember();
+    if (annotated instanceof AnnotatedParameter parameter && member instanceof Executable owner) {
+      return owner.getGenericParameterTypes()[parameter.getIndex()];
+    }
     if (member instanceof Field field) {
       return field.getGenericType();
     }
     if (member instanceof Method method) {
-      return method.getGenericReturnType();
+      return method.getParameterCount() == 1
+          ? method.getGenericParameterTypes()[0]
+          : method.getGenericReturnType();
     }
     return null;
   }

@@ -55,6 +55,7 @@ public final class DomainPatchDtoBinder implements TypedPatchBackend<MappingProp
   private final WholeMetaTarget wholeMetaTarget;
   private final TypedPatchBinder<MappingProperty, JavaType> binder;
   private final Map<Class<?>, RelationshipLinkageMapper> linkageMappers;
+  private final ResourceReferenceReader references;
 
   public DomainPatchDtoBinder(
       JsonMapper mapper,
@@ -64,6 +65,7 @@ public final class DomainPatchDtoBinder implements TypedPatchBackend<MappingProp
     this.mapper = Objects.requireNonNull(mapper, "mapper");
     this.cache = Objects.requireNonNull(cache, "cache");
     this.linkageMappers = Map.copyOf(linkageMappers);
+    this.references = new ResourceReferenceReader(mapper, cache, identifierConverter);
     this.converter = new PatchMemberConverter(mapper, identifierConverter, linkageMappers);
     this.structuredBinder = new StructuredValueBinder(mapper);
     this.wholeMetaTarget = new WholeMetaTarget(mapper);
@@ -89,11 +91,15 @@ public final class DomainPatchDtoBinder implements TypedPatchBackend<MappingProp
         toDefinition(cache.resolve(targetType));
     T dto =
         resultType.cast(binder.bind(resource, definition, targetType, targetType.getRawClass()));
-    return new BindingSources(mapper, linkageMappers, structuredBinder)
+    return new BindingSources(mapper, linkageMappers, references, structuredBinder)
         .patch(dto, resource, definition, targetType);
   }
 
   private TypedPatchDefinition<MappingProperty, JavaType> toDefinition(ResourceMapping mapping) {
+    for (MappingProperty relationship : mapping.relationships()) {
+      ResolvedTypeSupport.requireResolvedReference(
+          mapping.domainType(), relationship, relationship.accessor());
+    }
     return new TypedPatchDefinition<>(
         mapping.resourceType(),
         typedOrNull(mapping.identifierProperty(), false),
@@ -150,7 +156,7 @@ public final class DomainPatchDtoBinder implements TypedPatchBackend<MappingProp
   public @Nullable Object convertRelationship(
       TypedPatchProperty<MappingProperty, JavaType> property, RelationshipData data) {
     JavaType inner = property.declaredType().containedType(0);
-    return converter.convertRelationshipForPatchDto(property.token(), data, inner);
+    return converter.convertRelationshipForPatchDto(property.token(), data, inner, references);
   }
 
   @Override

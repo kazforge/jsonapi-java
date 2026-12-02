@@ -325,8 +325,9 @@ ResourceIdentifier author = articleView.author();
 `author` identifies resource type `people`, id `p1`. It does not contain Ada's name, even if
 the input document supplies the person in `included`.
 
-Built-in read targets include `ResourceIdentifier` and its optional/collection/array forms. Custom
-relationship targets need an [explicit linkage mapper](configuration.md#custom-relationship-linkage-targets);
+Built-in read targets include `ResourceIdentifier` and its optional/collection/array forms, as
+well as the typed references below. Application-owned linkage targets need an
+[explicit linkage mapper](configuration.md#custom-relationship-linkage-targets);
 mapping does not look up persisted people.
 Use [selection and policy](query-and-representation.md) to include author resources on writes.
 
@@ -335,6 +336,42 @@ Use [selection and policy](query-and-representation.md) to include author resour
     `"data": null`; an empty to-many value becomes `"data": []`. An empty optional is not a
     links-only relationship. Use the [document path](relationships-and-documents.md#links-only-and-meta-only-relationships)
     when relationship `data` must be absent.
+
+### Use typed resource references {#typed-resource-references}
+
+Use `ResourceReference<T, I>` when the same DTO needs to carry a related persistent ID or a
+resource already available to your application. Declare the mapped resource `T` and its mapped
+ID type `I` (boxed if primitive). A complete person DTO can keep its required `name`:
+
+```java
+import com.kazforge.jsonapi.mapping.ResourceReference;
+import java.util.List;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+
+@JsonApiResource(type = "people")
+public record Person(@JsonApiId UUID id, @JsonApiAttribute String name) {}
+
+@JsonApiResource(type = "articles")
+public record Article(
+    @JsonApiId String id,
+    @JsonApiRelationship @Nullable ResourceReference<Person, UUID> author,
+    @JsonApiRelationship List<ResourceReference<Person, UUID>> reviewers
+) {}
+```
+
+Where you previously had only an ID and would have needed a placeholder `Person`, use
+`ResourceReference.ofId(authorId)`. When you already have the complete DTO, use
+`ResourceReference.ofResource(person)`. Both emit the same linkage for the same ID. A collection
+may mix the variants in encounter order. Null to-one and empty to-many values still emit `null`
+and `[]`, respectively. No lookup is performed.
+
+Read and create bindings produce `ResourceReference.ById`, even when the document contains the
+related resource in `included`. Input DTOs can declare `ResourceReference.ById<Person, UUID>`
+directly to call `author().id()` without a variant check. References support `Optional` for
+to-one, and `List`, `Set`, and arrays for to-many. See
+[identifier metadata and local IDs](relationships-and-documents.md#typed-linkage) and
+[include behavior](query-and-representation.md#including-typed-references).
 
 ## Collections and shape
 

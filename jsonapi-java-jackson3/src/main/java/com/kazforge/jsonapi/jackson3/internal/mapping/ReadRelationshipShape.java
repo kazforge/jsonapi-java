@@ -1,5 +1,6 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping;
 
+import com.kazforge.jsonapi.core.model.ResourceIdentifier;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -24,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 sealed interface ReadRelationshipShape<T>
     permits ReadRelationshipShape.Direct,
         ReadRelationshipShape.Mapped,
+        ReadRelationshipShape.Reference,
         ReadRelationshipShape.Wrapped {
 
   /** Whether the declared relationship property is to-many. */
@@ -43,6 +45,15 @@ sealed interface ReadRelationshipShape<T>
    * null/empty short-circuit for this branch.
    */
   record Direct<T>(boolean toMany) implements ReadRelationshipShape<T> {}
+
+  /** Built-in typed identity target; the native binding applies once per occurrence. */
+  record Reference<T>(boolean toMany, ReferenceBinding binding)
+      implements ReadRelationshipShape<T> {}
+
+  @FunctionalInterface
+  interface ReferenceBinding {
+    Object bind(ResourceIdentifier identifier, int index, boolean wrapped);
+  }
 
   /**
    * Configured mapper target. {@code target} is the opaque mapping token the backend's linkage

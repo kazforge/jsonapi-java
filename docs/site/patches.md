@@ -231,6 +231,13 @@ public record ArticleRelationshipsPatch(
 ) {}
 ```
 
+For [typed resource references](resources.md#typed-resource-references), use
+`PatchPresence<ResourceReference.ById<Person, UUID>>` for a clearable author or
+`PatchPresence<List<ResourceReference<Person, UUID>>>` for reviewers. The same omitted, null, and
+empty states apply. Ordered built-in bindings can attribute paths such as `author.id` and
+`reviewers.0.id` to the supplied identifier; unordered or custom mappings can leave positions
+unresolved.
+
 Suppose article `"1"` currently links to author `"p1"` and reviewers `["p2", "p3"]`. Every supplied
 relationship in an update request must include `data`:
 

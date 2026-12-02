@@ -107,7 +107,24 @@ final class RelationshipLinkageBinder<T, P extends RelationshipBindingProperty> 
     if (shape instanceof ReadRelationshipShape.Direct<T>) {
       return copyDirectLinkage(data);
     }
+    if (shape instanceof ReadRelationshipShape.Reference<T> reference) {
+      return bindReferences(reference, data);
+    }
     return backend.mapLinkage(property, data, Objects.requireNonNull(shape.mappedTarget()));
+  }
+
+  private static Object bindReferences(
+      ReadRelationshipShape.Reference<?> reference, RelationshipData data) {
+    if (data instanceof RelationshipData.SingleLinkage(ResourceIdentifier identifier)) {
+      return reference.binding().bind(identifier, -1, false);
+    }
+    List<ResourceIdentifier> identifiers =
+        ((RelationshipData.IdentifierCollectionLinkage) data).identifiers();
+    List<Object> values = new ArrayList<>(identifiers.size());
+    for (int index = 0; index < identifiers.size(); index++) {
+      values.add(reference.binding().bind(identifiers.get(index), index, false));
+    }
+    return values;
   }
 
   private @Nullable Object bindWrapper(
@@ -123,7 +140,7 @@ final class RelationshipLinkageBinder<T, P extends RelationshipBindingProperty> 
     if (empty) {
       return null;
     }
-    Object target = mapWrapperTarget(property, wrapped.targetShape(), data);
+    Object target = mapWrapperTarget(property, wrapped.targetShape(), data, -1);
     if (target == null) {
       return null;
     }
@@ -146,7 +163,10 @@ final class RelationshipLinkageBinder<T, P extends RelationshipBindingProperty> 
       ResourceIdentifier identifier = identifiers.get(index);
       Object target =
           mapWrapperTarget(
-              property, wrapped.targetShape(), new RelationshipData.SingleLinkage(identifier));
+              property,
+              wrapped.targetShape(),
+              new RelationshipData.SingleLinkage(identifier),
+              index);
       if (target == null) {
         throw linkageMappingFailed(property, index);
       }
@@ -162,10 +182,13 @@ final class RelationshipLinkageBinder<T, P extends RelationshipBindingProperty> 
    * target delegates to the backend's configured mapper with the occurrence's own linkage.
    */
   private @Nullable Object mapWrapperTarget(
-      P property, ReadRelationshipShape<T> targetShape, RelationshipData data) {
+      P property, ReadRelationshipShape<T> targetShape, RelationshipData data, int index) {
     if (targetShape instanceof ReadRelationshipShape.Direct<T>) {
       ResourceIdentifier identifier = singleIdentifier(data);
       return identifier == null ? null : IdentifierMetaSupport.copyLinkageIdentifier(identifier);
+    }
+    if (targetShape instanceof ReadRelationshipShape.Reference<T> reference) {
+      return reference.binding().bind(Objects.requireNonNull(singleIdentifier(data)), index, true);
     }
     return backend.mapLinkage(property, data, Objects.requireNonNull(targetShape.mappedTarget()));
   }
