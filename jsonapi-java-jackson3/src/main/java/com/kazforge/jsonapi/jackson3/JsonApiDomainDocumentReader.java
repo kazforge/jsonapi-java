@@ -56,7 +56,7 @@ public final class JsonApiDomainDocumentReader {
       IdentifierConverter identifierConverter,
       Map<Class<?>, RelationshipLinkageMapper> linkageMappers) {
     this.documentReader = new JsonApiDocumentReader(base, context);
-    JsonMapper binderMapper = JsonApiJackson3Assembly.resourceMappingMapper(base);
+    JsonMapper binderMapper = JsonApiJackson3Assembly.resourceBindingMapper(base);
     MappingDefinitionCache metadataAuthority = new MappingDefinitionCache(binderMapper);
     DomainResourceBinder binder =
         new DomainResourceBinder(

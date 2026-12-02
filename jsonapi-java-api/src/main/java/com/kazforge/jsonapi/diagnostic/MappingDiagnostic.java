@@ -42,5 +42,13 @@ public enum MappingDiagnostic {
   INVALID_DECORATION_TARGET,
   INVALID_DECORATION_STATE,
   /** A create request supplied a primary persistent ID that the requested policy rejects. */
-  CLIENT_GENERATED_ID_NOT_ALLOWED
+  CLIENT_GENERATED_ID_NOT_ALLOWED,
+  /** A selected include encountered an identity-only reference. */
+  INCLUDED_RESOURCE_NOT_MATERIALIZED,
+  /** Supplied linkage has a local ID, which typed resource references cannot represent. */
+  UNSUPPORTED_REFERENCE_LOCAL_ID,
+  /**
+   * Supplied linkage has identifier meta but the reference is not wrapped in RelationshipLinkage.
+   */
+  UNSUPPORTED_REFERENCE_IDENTIFIER_META
 }

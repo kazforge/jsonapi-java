@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
  * @param <T> opaque backend-native type token
  */
 sealed interface RelationshipShape<T>
-    permits RelationshipShape.Ordinary, RelationshipShape.Wrapped {
+    permits RelationshipShape.Ordinary, RelationshipShape.Reference, RelationshipShape.Wrapped {
 
   /** Whether the relationship is declared to-many. */
   boolean toMany();
@@ -54,6 +54,9 @@ sealed interface RelationshipShape<T>
       return declaredTarget;
     }
   }
+
+  /** Opt-in reference shape with the declared reference type (including both type arguments). */
+  record Reference<T>(boolean toMany, T declaredReference) implements RelationshipShape<T> {}
 
   /** Shape of an ordinary to-one or to-many relationship over one declared target token. */
   static <T> RelationshipShape<T> ordinary(boolean toMany, @Nullable T declaredTarget) {

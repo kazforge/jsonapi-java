@@ -62,6 +62,7 @@ public final class DomainResourceBinder
   private final WholeMetaTarget wholeMetaTarget;
   private final FlatConstructionPaths constructionPaths;
   private final BasicResourceReader<JavaType, ReadMappingProperty> reader;
+  private final ResourceReferenceReader references;
 
   public DomainResourceBinder(
       JsonMapper mapper,
@@ -75,6 +76,7 @@ public final class DomainResourceBinder
     this.wholeMetaTarget = new WholeMetaTarget(mapper);
     this.constructionPaths = new FlatConstructionPaths(mapper);
     this.reader = new BasicResourceReader<>(this);
+    this.references = new ResourceReferenceReader(mapper, cache, identifierConverter);
   }
 
   /** Binds one resource object to the given target type. */
@@ -103,7 +105,7 @@ public final class DomainResourceBinder
     ReadResourceMapping mapping = cache.resolveCreateRead(targetType);
     ReadResourceDefinition<ReadMappingProperty> definition = mapping.readDefinition();
     T dto = resultType.cast(bind(resource, targetType, mapping, definition, idPolicy));
-    return new BindingSources(mapper, linkageMappers, null)
+    return new BindingSources(mapper, linkageMappers, references, null)
         .read(dto, resource, definition, targetType);
   }
 
@@ -152,7 +154,7 @@ public final class DomainResourceBinder
       ReadProperty<ReadMappingProperty> property) {
     ReadMappingProperty nativeProperty = property.token();
     return RelationshipLinkageSupport.readRelationshipShape(
-        nativeProperty.type(), nativeProperty, linkageMappers, mapper.getTypeFactory());
+        nativeProperty.type(), nativeProperty, linkageMappers, references);
   }
 
   @Override

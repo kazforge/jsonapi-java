@@ -96,6 +96,11 @@ final class PropertyScopedValueConverter {
     if (property == null) {
       return mapper.convertValue(rawValue, targetType);
     }
+    return convert(property, rawValue);
+  }
+
+  /** Converts through a known, fully-contextualized property without a type-only fallback. */
+  @Nullable Object convert(SettableBeanProperty property, @Nullable Object rawValue) {
     DeserializationContextExt context = mapper._deserializationContext();
     SerializationContextExt serializationContext = serializationMapper._serializationContext();
     try (TokenBuffer buffer = conversionBuffer(serializationContext)) {

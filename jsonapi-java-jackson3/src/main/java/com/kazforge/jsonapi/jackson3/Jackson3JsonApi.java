@@ -63,6 +63,7 @@ public final class Jackson3JsonApi implements JsonApi {
     Objects.requireNonNull(representationPolicy, "representationPolicy");
     JsonMapper documentMapper = JsonApiJackson3Assembly.documentMapper(baseMapper);
     JsonMapper mappingMapper = JsonApiJackson3Assembly.resourceMappingMapper(baseMapper);
+    JsonMapper binderMapper = JsonApiJackson3Assembly.resourceBindingMapper(baseMapper);
     JsonApiResourceMapper resourceMapper =
         new JsonApiResourceMapper(
             new DomainResourceWriter(
@@ -72,11 +73,11 @@ public final class Jackson3JsonApi implements JsonApi {
                 decorators));
     JsonApiResourceBinder resourceBinder =
         new JsonApiResourceBinder(
-            mappingMapper,
+            binderMapper,
             new DomainResourceBinder(
-                mappingMapper,
+                binderMapper,
                 identifierConverter,
-                new MappingDefinitionCache(mappingMapper),
+                new MappingDefinitionCache(binderMapper),
                 linkageMappers));
     JsonApiDocumentReader resourceReader =
         new JsonApiDocumentReader(baseMapper, DocumentReadContext.resourceDefaults());

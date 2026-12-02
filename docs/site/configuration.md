@@ -158,6 +158,11 @@ applies to mapped resource `id` and `lid` properties; reading relationship linka
 separate protocol roles with no fallback between them. Choose a format appropriate for every mapped
 domain identity on that runtime, not an article-only prefix on a runtime also used for people.
 
+[Typed resource references](resources.md#typed-resource-references) use the same converter to
+format either variant's persistent ID. Input binding checks the declared resource's wire type,
+then passes the parsed ID through that resource's configured Jackson ID-property deserializer
+or coercion. No linkage mapper registration is needed.
+
 ## Custom relationship linkage targets
 
 The `linkageMappers` registry is empty by default. Flat reads can use `ResourceIdentifier` and its

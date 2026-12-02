@@ -4,6 +4,7 @@ import com.kazforge.jsonapi.core.model.ResourceIdentifier;
 import com.kazforge.jsonapi.core.model.ResourceObject;
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
+import com.kazforge.jsonapi.diagnostic.MappingLocation;
 import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -41,6 +42,13 @@ public final class Jackson3InclusionBackend implements InclusionBackend<JavaType
   public JavaType relatedType(JavaType ownerType, String relationshipName, String dottedPath) {
     MappingProperty property = requireRelationship(ownerType, relationshipName);
     JavaType propertyType = property.accessor().getType();
+    JavaType referenceType = referenceType(property);
+    if (referenceType != null) {
+      MappingLocation location = ResolvedTypeSupport.location(property);
+      ResourceReferenceType reference = ResourceReferenceType.resolve(referenceType, location);
+      writer.referenceWireType(reference, location);
+      return reference.resource();
+    }
     JavaType relatedType = unwrapOptionalType(propertyType);
     if (MappingTypeSupport.isToManyType(relatedType)) {
       JavaType contentType = MappingTypeSupport.resolveContentType(relatedType);
@@ -71,6 +79,29 @@ public final class Jackson3InclusionBackend implements InclusionBackend<JavaType
   public boolean relationshipToMany(JavaType ownerType, String relationshipName) {
     MappingProperty property = requireRelationship(ownerType, relationshipName);
     return MappingTypeSupport.isToManyType(unwrapOptionalType(property.accessor().getType()));
+  }
+
+  @Override
+  public boolean referenceRelationship(JavaType ownerType, String relationshipName) {
+    return referenceType(requireRelationship(ownerType, relationshipName)) != null;
+  }
+
+  @Override
+  public ResourceIdentifier relatedIdentifier(
+      Object domain, JavaType effectiveType, JavaType ownerType, String relationshipName) {
+    MappingProperty property = requireRelationship(ownerType, relationshipName);
+    JavaType referenceType = referenceType(property);
+    if (referenceType == null) {
+      return identifier(domain, effectiveType);
+    }
+    MappingLocation location = ResolvedTypeSupport.location(property);
+    ResourceReferenceType reference = ResourceReferenceType.resolve(referenceType, location);
+    return writer.materializedReferenceIdentifier(
+        domain, effectiveType, reference, writer.referenceWireType(reference, location), location);
+  }
+
+  private static @Nullable JavaType referenceType(MappingProperty property) {
+    return MappingTypeSupport.referenceOccurrenceType(property.accessor().getType());
   }
 
   @Override

@@ -51,6 +51,17 @@ interface InclusionBackend<T> {
    */
   boolean relationshipToMany(T ownerType, String relationshipName);
 
+  /** Whether the declared relationship uses typed resource references. */
+  default boolean referenceRelationship(T ownerType, String relationshipName) {
+    return false;
+  }
+
+  /** Applies any declared reference constraints to a materialized occurrence's identity. */
+  default ResourceIdentifier relatedIdentifier(
+      Object domain, T effectiveType, T ownerType, String relationshipName) {
+    return identifier(domain, effectiveType);
+  }
+
   /** Resolves the effective runtime type while retaining backend-native generic information. */
   T effectiveType(Object domain, T declaredType);
 

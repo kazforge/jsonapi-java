@@ -56,15 +56,18 @@ final class BindingSources {
   private final JsonMapper mapper;
   private final EffectiveReadShapes shapes;
   private final Map<Class<?>, RelationshipLinkageMapper> linkageMappers;
+  private final ResourceReferenceReader references;
   private final @Nullable StructuredValueBinder structured;
 
   BindingSources(
       JsonMapper mapper,
       Map<Class<?>, RelationshipLinkageMapper> linkageMappers,
+      ResourceReferenceReader references,
       @Nullable StructuredValueBinder structured) {
     this.mapper = mapper;
     this.shapes = new EffectiveReadShapes(mapper);
     this.linkageMappers = linkageMappers;
+    this.references = references;
     this.structured = structured;
   }
 
@@ -186,15 +189,15 @@ final class BindingSources {
     }
     ReadRelationshipShape<JavaType> shape =
         RelationshipLinkageSupport.readRelationshipShape(
-            type, property, linkageMappers, mapper.getTypeFactory());
+            type, property, linkageMappers, references);
     if (shape instanceof ReadRelationshipShape.Mapped<JavaType>) {
       return present(location, false, Map.of());
     }
-    BeanDeserializer bean =
-        linkageBean(effective.getType(), effective.getValueDeserializer(), effective);
-    return bean == null
+    ValueDeserializer<?> deserializer =
+        linkageDeserializer(effective.getType(), effective.getValueDeserializer(), effective);
+    return deserializer == null
         ? present(location, false, Map.of())
-        : linkage(data, type, shape, bean, location);
+        : linkage(data, type, shape, deserializer, location);
   }
 
   private static Input input(ResourceObject resource, SemanticProperty property) {
@@ -409,23 +412,28 @@ final class BindingSources {
   }
 
   /** Final Jackson conversion must preserve the built-in linkage/occurrence structure too. */
-  private @Nullable BeanDeserializer linkageBean(
+  private @Nullable ValueDeserializer<?> linkageDeserializer(
       JavaType type,
       @Nullable ValueDeserializer<?> deserializer,
       @Nullable SettableBeanProperty property) {
     if (deserializer == null) {
       return null;
     }
+    if (ResourceReferenceType.isReference(type)) {
+      return deserializer instanceof ResourceReferenceModule.ReferenceDeserializer
+          ? deserializer
+          : null;
+    }
     if (WrapperCustomization.isPatchPresence(type)
         && deserializer instanceof PatchPresenceDeserializer) {
       JavaType inner = type.containedType(0);
-      return linkageBean(inner, rootDeserializer(inner), null);
+      return linkageDeserializer(inner, rootDeserializer(inner), null);
     }
     if (type.getRawClass() == Optional.class
         && type.containedTypeCount() == 1
         && deserializer.getClass() == Jdk8OptionalDeserializer.class) {
       JavaType inner = type.containedType(0);
-      return linkageBean(
+      return linkageDeserializer(
           inner,
           mapper._deserializationContext().findContextualValueDeserializer(inner, property),
           property);
@@ -435,7 +443,7 @@ final class BindingSources {
         return null;
       }
       JavaType content = type.getContentType();
-      return linkageBean(
+      return linkageDeserializer(
           content,
           ((ContainerDeserializerBase<?>) deserializer).getContentDeserializer(),
           property);
@@ -477,11 +485,11 @@ final class BindingSources {
       RelationshipData data,
       JavaType type,
       ReadRelationshipShape<JavaType> shape,
-      BeanDeserializer bean,
+      ValueDeserializer<?> deserializer,
       MappingLocation location) {
     Map<String, Node> children = new LinkedHashMap<>();
     if (data instanceof RelationshipData.SingleLinkage(ResourceIdentifier identifier)) {
-      return occurrence(identifier, type, shape, bean, location);
+      return occurrence(identifier, type, shape, deserializer, location);
     }
     if (data
         instanceof
@@ -494,7 +502,7 @@ final class BindingSources {
                 identifiers.get(index),
                 type.getContentType(),
                 shape,
-                bean,
+                deserializer,
                 location.append(segment)));
       }
     }
@@ -505,7 +513,7 @@ final class BindingSources {
       ResourceIdentifier identifier,
       JavaType type,
       ReadRelationshipShape<JavaType> shape,
-      BeanDeserializer bean,
+      ValueDeserializer<?> deserializer,
       MappingLocation location) {
     Map<String, Node> children = new LinkedHashMap<>();
     if (shape
@@ -514,7 +522,16 @@ final class BindingSources {
             boolean toMany,
             JavaType ignoredMeta,
             ReadRelationshipShape<JavaType> targetShape)) {
-      addWrapped(children, identifier, type, toMany, targetShape, bean, location);
+      addWrapped(
+          children,
+          identifier,
+          type,
+          toMany,
+          targetShape,
+          (BeanDeserializer) deserializer,
+          location);
+    } else if (shape instanceof ReadRelationshipShape.Reference<JavaType>) {
+      children.put("id", present(location.append("id"), false, Map.of()));
     } else {
       addDirectIdentifier(children, identifier, location);
     }
@@ -534,7 +551,7 @@ final class BindingSources {
       return;
     }
     Node targetNode = UNRESOLVED;
-    if (targetShape instanceof ReadRelationshipShape.Direct<JavaType>) {
+    if (!(targetShape instanceof ReadRelationshipShape.Mapped<JavaType>)) {
       JavaType targetType = MappingTypeSupport.linkageTargetType(type);
       SettableBeanProperty target =
           shapes.members(type, bean).stream()
@@ -542,9 +559,10 @@ final class BindingSources {
               .map(EffectiveReadShapes.Member::property)
               .findFirst()
               .orElseThrow();
-      BeanDeserializer targetBean = linkageBean(targetType, target.getValueDeserializer(), target);
-      if (targetBean != null) {
-        targetNode = occurrence(identifier, targetType, targetShape, targetBean, location);
+      ValueDeserializer<?> targetDeserializer =
+          linkageDeserializer(targetType, target.getValueDeserializer(), target);
+      if (targetDeserializer != null) {
+        targetNode = occurrence(identifier, targetType, targetShape, targetDeserializer, location);
       }
     }
     children.put(TARGET, targetNode);

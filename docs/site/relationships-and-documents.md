@@ -153,6 +153,18 @@ endpoint role.
 `api.relationships()` reads and writes data-only linkage documents; for top-level `links` or `meta`
 on a linkage document, use `api.documents()` below.
 
+### Typed linkage within resource DTOs {#typed-linkage}
+
+[Typed resource references](resources.md#typed-resource-references) support persistent IDs only.
+Binding rejects linkage with `lid`, even when `id` is also present. Writing a materialized
+reference whose resource carries a `lid` is also rejected.
+
+Declare `RelationshipLinkage<ResourceReference<Person, UUID>, AuthorMeta>` to keep per-identifier
+metadata, or use the same wrapper per element of a to-many relationship. Relationship-level
+`@JsonApiRelationshipMeta` is independent. A plain typed reference rejects supplied identifier
+meta. Use raw `ResourceIdentifier` for linkage that needs to retain local IDs or untyped
+identifier meta. The standalone relationship endpoint methods continue to use raw linkage.
+
 ## Preserve document state
 
 `api.resources()` reads bind a single resource object (`readOne`) or a resource array (`readMany`)

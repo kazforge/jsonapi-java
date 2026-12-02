@@ -11,6 +11,7 @@ import com.kazforge.jsonapi.jackson3.internal.mapping.DomainPatchDtoBinder;
 import com.kazforge.jsonapi.jackson3.internal.mapping.MappingDefinitionCache;
 import com.kazforge.jsonapi.jackson3.internal.mapping.MetaBindingModule;
 import com.kazforge.jsonapi.jackson3.internal.mapping.PatchPresenceModule;
+import com.kazforge.jsonapi.jackson3.internal.mapping.ResourceReferenceModule;
 import com.kazforge.jsonapi.jackson3.mapping.RelationshipLinkageMapper;
 import com.kazforge.jsonapi.mapping.BoundResource;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
@@ -63,6 +64,7 @@ public final class JsonApiPatchDtoReader {
         base.rebuild()
             .addModule(new PatchPresenceModule())
             .addModule(new MetaBindingModule())
+            .addModule(new ResourceReferenceModule())
             .build();
     this.binder =
         new DomainPatchDtoBinder(
