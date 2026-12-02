@@ -12,8 +12,11 @@ import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.EmployeeIdDeseria
 import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.EmployeePatch
 import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.GenericCreate
 import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.MaterializedOnly
+import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.Node
+import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.NodeArticle
 import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.Person
 import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.RawReference
+import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.RefNode
 import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.ReferenceContainers
 import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.WrongIdCreate
 import com.kazforge.jsonapi.mapping.IdentifierConverter
@@ -322,6 +325,63 @@ class ResourceReferenceSpec extends Specification {
 
     when:
     api.resources().writeOne(article, ResourceWriteOptions.defaults().withSelection(selection))
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.INCLUDED_RESOURCE_NOT_MATERIALIZED
+    failure.propertyPath() == "/relationships/manager/data"
+  }
+
+  def "duplicate identity cannot hide an unloaded manager with a #getter getter"() {
+    given:
+    def manager = person(ADA, "Ada")
+    List<Node> nodes = getter == "covariant"
+        ? [
+          new RefNode("n1", available(manager)),
+          new RefNode("n1", byId(ADA))
+        ]
+        : [
+          new Node("n1", manager),
+          new Node("n1", byId(ADA))
+        ]
+    assert !nodes[0].is(nodes[1]) && nodes[1].getManager() == byId(ADA)
+    def selection = RepresentationSelection.builder().include("nodes.manager")
+        .fields("articles").fields("nodes").build()
+
+    when:
+    api.resources().writeOne(new NodeArticle("1", nodes),
+        ResourceWriteOptions.defaults().withSelection(selection))
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.INCLUDED_RESOURCE_NOT_MATERIALIZED
+    failure.propertyPath() == "/relationships/manager/data"
+
+    where:
+    getter << ["covariant", "Object"]
+  }
+
+  def "a skipped legacy branch checks nested materialization without adding output"() {
+    given:
+    def selection = RepresentationSelection.builder().include("nodes.child.manager")
+        .fields("articles").fields("nodes").build()
+    def writeOptions = ResourceWriteOptions.defaults().withSelection(selection)
+    def first = new Node("n1", null, new Node("n2", person(ADA, "Ada")))
+
+    when:
+    def duplicate = new Node("n1", null, new Node("n3", person(BEA, "Bea")))
+    def document = parse(api.resources().writeOne(new NodeArticle("1", [first, duplicate]), writeOptions))
+
+    then:
+    document.included*.id == [
+      "n1",
+      first.getChild().getId(),
+      ADA.toString()
+    ]
+
+    when:
+    def unloaded = new Node("n1", null, new Node("n3", byId(BEA)))
+    api.resources().writeOne(new NodeArticle("1", [first, unloaded]), writeOptions)
 
     then:
     def failure = thrown(JsonApiMappingException)

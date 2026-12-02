@@ -245,7 +245,7 @@ public final class CompoundInclusionEngine<T> {
     private void walkPath(Object primaryDomain, T primaryType, IncludePath path, int pathIndex) {
       boolean checkOccurrences = referencePaths.getOrDefault(path, Set.of()).contains(primaryType);
       Queue<DomainAtSegment<T>> queue = new ArrayDeque<>();
-      queue.add(new DomainAtSegment<>(primaryDomain, primaryType, 0));
+      queue.add(new DomainAtSegment<>(primaryDomain, primaryType, 0, true));
       while (!queue.isEmpty()) {
         processSegment(queue.remove(), path, pathIndex, checkOccurrences, queue);
       }
@@ -257,14 +257,24 @@ public final class CompoundInclusionEngine<T> {
         int pathIndex,
         boolean checkOccurrences,
         Queue<DomainAtSegment<T>> queue) {
-      if (current.segmentIndex() >= path.segments().size()) {
+      Set<Object> occurrences = visitedOccurrences(current, pathIndex, checkOccurrences);
+      if (occurrences == null) {
         return;
       }
+      // Check distinct instances even when a legacy wire-identity visit already owns the output.
+      boolean include = current.include() && (checkOccurrences || occurrences.isEmpty());
+      if (occurrences.add(current.domain())) {
+        followRelationship(current, path, include, queue);
+      }
+    }
+
+    private void followRelationship(
+        DomainAtSegment<T> current,
+        IncludePath path,
+        boolean include,
+        Queue<DomainAtSegment<T>> queue) {
       Object domain = current.domain();
       T declaredType = current.declaredType();
-      if (!firstVisit(current, pathIndex, checkOccurrences)) {
-        return;
-      }
 
       String segment = path.segments().get(current.segmentIndex());
       String dottedThrough = path.dottedThrough(current.segmentIndex());
@@ -284,8 +294,12 @@ public final class CompoundInclusionEngine<T> {
               referenceRelationship,
               segment,
               dottedThrough);
-      T relatedType = backend.relatedType(declaredType, segment, dottedThrough);
       int nextSegment = current.segmentIndex() + 1;
+      boolean hasNext = nextSegment < path.segments().size();
+      if (!include && !hasNext) {
+        return;
+      }
+      T relatedType = backend.relatedType(declaredType, segment, dottedThrough);
       // When the owning resource's fieldset omits this segment, the traversed relationship is
       // absent from its wire representation while inclusion still follows it; resources reached
       // through such an edge legitimately lack inbound linkage in the produced document.
@@ -302,39 +316,41 @@ public final class CompoundInclusionEngine<T> {
                   + "'");
         }
         T effectiveType = backend.effectiveType(relatedDomain, relatedType);
-        ResourceIdentifier identifier =
-            referenceRelationship
-                ? backend.relatedIdentifier(relatedDomain, effectiveType, declaredType, segment)
-                : backend.identifier(relatedDomain, effectiveType);
-        includeRelated(
-            relatedDomain, effectiveType, identifier, edgeOmittedByFieldset, dottedThrough);
-        if (nextSegment < path.segments().size()) {
-          queue.add(new DomainAtSegment<>(relatedDomain, effectiveType, nextSegment));
+        if (include) {
+          ResourceIdentifier identifier =
+              referenceRelationship
+                  ? backend.relatedIdentifier(relatedDomain, effectiveType, declaredType, segment)
+                  : backend.identifier(relatedDomain, effectiveType);
+          includeRelated(
+              relatedDomain, effectiveType, identifier, edgeOmittedByFieldset, dottedThrough);
+        }
+        if (hasNext) {
+          queue.add(new DomainAtSegment<>(relatedDomain, effectiveType, nextSegment, include));
         }
       }
     }
 
-    private boolean firstVisit(
+    private @Nullable Set<Object> visitedOccurrences(
         DomainAtSegment<T> current, int pathIndex, boolean checkOccurrences) {
       Object domain = current.domain();
       T declaredType = current.declaredType();
       int segment = current.segmentIndex();
-      if (isLenientRoot(domain, declaredType, segment)) {
-        return true;
+      ResourceIdentity identity = null;
+      if (current.include()) {
+        if (isLenientRoot(domain, declaredType, segment)) {
+          return new HashSet<>();
+        }
+        identity = identityOf(domain, declaredType);
+        if (identity == null) {
+          return null;
+        }
       }
-      ResourceIdentity identity = identityOf(domain, declaredType);
-      if (identity == null) {
-        return false;
-      }
+      // A null key identity marks descendants scanned only for materialization; they cannot
+      // consume a later output visit, and do not need to resolve a wire identity.
       VisitKey<T> key =
           new VisitKey<>(identity, declaredType, pathIndex, segment, checkOccurrences);
-      if (!checkOccurrences) {
-        return visited.putIfAbsent(key, Set.of()) == null;
-      }
-      // DTO instances with the same wire identity (or equals result) can differ in materialization.
-      return visited
-          .computeIfAbsent(key, ignored -> Collections.newSetFromMap(new IdentityHashMap<>()))
-          .add(domain);
+      return visited.computeIfAbsent(
+          key, ignored -> Collections.newSetFromMap(new IdentityHashMap<>(1)));
     }
 
     private void includeRelated(
@@ -405,7 +421,7 @@ public final class CompoundInclusionEngine<T> {
     if (value instanceof RelationshipLinkage<?, ?>(Object target, Object ignored)) {
       value = target;
     }
-    if (!reference || value == null) {
+    if (value == null || (!reference && !(value instanceof ResourceReference.ById<?, ?>))) {
       return value;
     }
     if (value instanceof ResourceReference.Materialized<?, ?>(Object resource)) {
@@ -444,10 +460,11 @@ public final class CompoundInclusionEngine<T> {
     return value;
   }
 
-  private record DomainAtSegment<T>(Object domain, T declaredType, int segmentIndex) {}
+  private record DomainAtSegment<T>(
+      Object domain, T declaredType, int segmentIndex, boolean include) {}
 
   private record VisitKey<T>(
-      ResourceIdentity identity,
+      @Nullable ResourceIdentity identity,
       T declaredType,
       int pathIndex,
       int segmentIndex,

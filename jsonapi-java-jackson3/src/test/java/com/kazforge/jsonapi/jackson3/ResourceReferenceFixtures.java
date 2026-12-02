@@ -57,6 +57,57 @@ public final class ResourceReferenceFixtures {
       @JsonApiRelationship List<ResourceReference<Person, UUID>> reviewers) {}
 
   @JsonApiResource(type = "articles")
+  public record NodeArticle(@JsonApiId String id, @JsonApiRelationship List<Node> nodes) {}
+
+  @JsonApiResource(type = "nodes")
+  public static class Node {
+    private final String id;
+    private final @Nullable Object manager;
+    private final @Nullable Node child;
+
+    public Node(String id, @Nullable Object manager) {
+      this(id, manager, null);
+    }
+
+    public Node(String id, @Nullable Object manager, @Nullable Node child) {
+      this.id = id;
+      this.manager = manager;
+      this.child = child;
+    }
+
+    @JsonApiId
+    public String getId() {
+      return id;
+    }
+
+    @JsonApiRelationship
+    public @Nullable Object getManager() {
+      return manager;
+    }
+
+    @JsonApiRelationship
+    public @Nullable Node getChild() {
+      return child;
+    }
+  }
+
+  @JsonApiResource(type = "nodes")
+  public static final class RefNode extends Node {
+    private final ResourceReference<Person, UUID> manager;
+
+    public RefNode(String id, ResourceReference<Person, UUID> manager) {
+      super(id, null);
+      this.manager = manager;
+    }
+
+    @Override
+    @JsonApiRelationship
+    public ResourceReference<Person, UUID> getManager() {
+      return manager;
+    }
+  }
+
+  @JsonApiResource(type = "articles")
   @SuppressWarnings("ArrayRecordComponent") // Exercises the adapter's array relationship shape.
   public record ReferenceContainers(
       @JsonApiId String id,
