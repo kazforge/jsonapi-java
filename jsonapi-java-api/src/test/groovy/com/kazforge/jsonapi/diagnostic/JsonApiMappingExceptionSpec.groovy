@@ -15,6 +15,7 @@ class JsonApiMappingExceptionSpec extends Specification {
     then:
     e.diagnostic() == MappingDiagnostic.MISSING_IDENTIFIER
     e.resourceClass() == String
+    e.parameterName() == null
     e.location() == MappingLocation.parse("/id")
     e.propertyPath() == "/id"
     e.message == "message"
@@ -29,6 +30,24 @@ class JsonApiMappingExceptionSpec extends Specification {
     e.location() == null
     e.propertyPath() == null
     e.resourceClass() == String
+  }
+
+  def "selection parameters are decoded coordinates independent of document locations"() {
+    when:
+    def failure = JsonApiMappingException.forParameter(MappingDiagnostic.INVALID_FIELDSET_FIELD, String, "fields[articles]", "unknown field")
+
+    then:
+    failure.parameterName() == "fields[articles]"
+    failure.location() == null
+    failure.propertyPath() == null
+    failure.cause == null
+    failure.message == "unknown field"
+
+    when:
+    JsonApiMappingException.forParameter(MappingDiagnostic.INVALID_FIELDSET_FIELD, String, null, "unknown field")
+
+    then:
+    thrown(NullPointerException)
   }
 
   def "mapping exceptions retain their stable context and optional causes"() {
@@ -47,6 +66,7 @@ class JsonApiMappingExceptionSpec extends Specification {
     mapping.resourceClass() == String
     mapping.location() == location
     mapping.getCause().is(mappingCause)
+    mapping.parameterName() == null
     defaultMessage.message == "MISSING_IDENTIFIER"
   }
 }

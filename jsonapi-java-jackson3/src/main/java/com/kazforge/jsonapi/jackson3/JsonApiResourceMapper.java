@@ -81,6 +81,15 @@ public final class JsonApiResourceMapper {
     this.inclusionEngine = new CompoundInclusionEngine<>(new Jackson3InclusionBackend(writer));
   }
 
+  void validateRepresentation(
+      JavaType resourceType, RepresentationSelection selection, RepresentationPolicy policy) {
+    EffectiveRepresentation representation = effectiveRepresentation(selection, policy);
+    writer.validateDeclaredResource(resourceType, representation);
+    for (JavaType target : inclusionEngine.validateDeclaredPaths(resourceType, representation)) {
+      writer.validateDeclaredResource(target, representation);
+    }
+  }
+
   /** Maps a domain object using a Jackson type inferred from its concrete runtime class. */
   public ResourceObject toResource(Object resource) {
     return writer.toResource(resource, writer.inferredType(resource));
@@ -190,7 +199,7 @@ public final class JsonApiResourceMapper {
     if (resource != null) {
       return toMappedDocument(resource, resourceType, envelope, representation);
     }
-    writer.validateAbsentResource(resourceType, representation);
+    writer.validateDeclaredResource(resourceType, representation);
     IncludedResourcesResult includedResult =
         inclusionEngine.collectIncluded(
             List.of(), List.of(), List.of(), resourceType, representation);

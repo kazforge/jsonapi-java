@@ -2,6 +2,7 @@ package com.kazforge.jsonapi.api;
 
 import com.kazforge.jsonapi.core.validation.EndpointIdentity;
 import com.kazforge.jsonapi.mapping.BoundResource;
+import com.kazforge.jsonapi.representation.RepresentationSelection;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Type;
@@ -212,6 +213,27 @@ public interface JsonApiResources {
 
   /** Stream variant of {@link #readManyDocument(String, Class)}. The stream is not closed. */
   <T> ResourceCollectionDocument<T> readManyDocument(InputStream json, Class<T> type);
+
+  /**
+   * Validates a selection against the configured write mapping and policy without constructing or
+   * reading any resources. Supply the fully resolved declared response resource type (the element
+   * type for a collection, or the unwrapped type for a nullable response).
+   *
+   * <p>Checks the primary fieldset, include paths and fieldsets of declared mapped targets along
+   * those paths, even when a relationship is empty or omitted by a fieldset. Unreached types and
+   * terminal raw linkage have no target fieldset to validate. Use the same runtime and selection
+   * for the write; runtime subtypes, values, materialization, conflicts and counts can still cause
+   * a write to fail.
+   *
+   * @throws UnsupportedOperationException when this implementation does not support validation,
+   *     even for an empty selection
+   * @throws IllegalArgumentException when the supplied declaration is ambiguous or incomplete
+   * @throws com.kazforge.jsonapi.diagnostic.JsonApiMappingException for mapping or selection
+   *     failures
+   */
+  default void validateRepresentation(Type resourceType, RepresentationSelection selection) {
+    throw new UnsupportedOperationException("Representation validation is not supported");
+  }
 
   /** Writes one resource with default options and returns the JSON document. */
   String writeOne(Object resource);

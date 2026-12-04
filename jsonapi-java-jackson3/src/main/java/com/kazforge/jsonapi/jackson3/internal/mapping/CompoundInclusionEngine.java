@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -46,6 +47,7 @@ import org.jspecify.annotations.Nullable;
 public final class CompoundInclusionEngine<T> {
 
   private static final String INCLUDE_PATH_CONTEXT = " in include path '";
+  private static final String INCLUDE = "include";
 
   private final InclusionBackend<T> backend;
 
@@ -110,7 +112,7 @@ public final class CompoundInclusionEngine<T> {
             ? List.of(emptyPrimaryType)
             : primaryTypes;
     List<T> distinctTypes = distinctTypesInOrder(validationTypes);
-    Map<IncludePath, Set<T>> referencePaths = preValidate(distinctTypes, paths, representation);
+    Map<IncludePath, Set<T>> referencePaths = preValidate(distinctTypes, representation, null);
 
     return new Traversal(
             representation,
@@ -126,25 +128,38 @@ public final class CompoundInclusionEngine<T> {
     return primaryTypes.stream().distinct().collect(Collectors.toCollection(ArrayList::new));
   }
 
+  /** Checks the paths without instances and returns their distinct mapped target types in order. */
+  public Set<T> validateDeclaredPaths(T primaryType, EffectiveRepresentation representation) {
+    Set<T> targets = new LinkedHashSet<>();
+    preValidate(List.of(primaryType), representation, targets);
+    targets.remove(primaryType); // The caller has already checked the primary definition.
+    targets.removeIf(type -> {
+      Class<?> raw = backend.rawClass(type);
+      return raw == ResourceIdentifier.class || RelationshipData.class.isAssignableFrom(raw);
+    });
+    return targets;
+  }
+
   private Map<IncludePath, Set<T>> preValidate(
-      List<T> distinctTypes, List<IncludePath> paths, EffectiveRepresentation representation) {
+      List<T> distinctTypes, EffectiveRepresentation representation, @Nullable Set<T> targets) {
     Map<IncludePath, Set<T>> referencePaths = new HashMap<>();
-    for (IncludePath path : paths) {
+    for (IncludePath path : representation.selection().includePaths()) {
       if (path.segments().size() > representation.policy().maxIncludeDepth()) {
         Class<?> resourceClass =
             distinctTypes.isEmpty() ? null : backend.rawClass(distinctTypes.getFirst());
         // Include-path specification failures have no document member location; the dotted path
         // stays in the message per the mapping-location contract.
-        throw JsonApiMappingException.withoutLocation(
+        throw JsonApiMappingException.forParameter(
             MappingDiagnostic.INCLUDE_DEPTH_EXCEEDED,
             resourceClass,
+            INCLUDE,
             "Include path exceeds maxIncludeDepth "
                 + representation.policy().maxIncludeDepth()
                 + ": "
                 + path.dotted());
       }
       for (T resourceType : distinctTypes) {
-        if (validatePathAgainstType(path, resourceType, representation)) {
+        if (validatePathAgainstType(path, resourceType, representation, targets)) {
           referencePaths.computeIfAbsent(path, ignored -> new HashSet<>()).add(resourceType);
         }
       }
@@ -153,7 +168,10 @@ public final class CompoundInclusionEngine<T> {
   }
 
   private boolean validatePathAgainstType(
-      IncludePath path, T resourceType, EffectiveRepresentation representation) {
+      IncludePath path,
+      T resourceType,
+      EffectiveRepresentation representation,
+      @Nullable Set<T> targets) {
     T currentType = resourceType;
     IncludePolicy policy = representation.policy().includePolicy();
     boolean referencePath = false;
@@ -163,6 +181,9 @@ public final class CompoundInclusionEngine<T> {
       requireIncludableRelationship(currentType, segment, dottedThrough, policy, null);
       referencePath |= backend.referenceRelationship(currentType, segment);
       currentType = backend.relatedType(currentType, segment, dottedThrough);
+      if (targets != null) {
+        targets.add(currentType);
+      }
     }
     return referencePath;
   }
@@ -178,9 +199,10 @@ public final class CompoundInclusionEngine<T> {
       throw unknownRelationship(ownerType, wireType, segment, path);
     }
     if (!policy.allows(wireType, segment)) {
-      throw JsonApiMappingException.withoutLocation(
+      throw JsonApiMappingException.forParameter(
           MappingDiagnostic.DENIED_RELATIONSHIP_INCLUDE,
           domainClass == null ? backend.rawClass(ownerType) : domainClass,
+          INCLUDE,
           "Include denied for " + wireType + "." + segment + INCLUDE_PATH_CONTEXT + path + "'");
     }
     return wireType;
@@ -188,9 +210,10 @@ public final class CompoundInclusionEngine<T> {
 
   private JsonApiMappingException unknownRelationship(
       T ownerType, String resourceType, String segment, String dottedThrough) {
-    return JsonApiMappingException.withoutLocation(
+    return JsonApiMappingException.forParameter(
         MappingDiagnostic.INVALID_INCLUDE_PATH,
         backend.rawClass(ownerType),
+        INCLUDE,
         "Unknown relationship '"
             + segment
             + "' on "

@@ -15,6 +15,7 @@ class IncludePathSpec extends Specification {
     e.diagnostic() == MappingDiagnostic.INVALID_INCLUDE_PATH
     e.resourceClass() == null
     e.location() == null
+    e.parameterName() == "include"
     e.message.contains(input)
 
     where:

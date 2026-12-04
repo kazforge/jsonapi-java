@@ -126,6 +126,8 @@ class ResourceReferenceSpec extends Specification {
     def article = new AnnotatedArticle("1", [author], [visible: true])
 
     when:
+    api.resources().validateRepresentation(AnnotatedArticle, RepresentationSelection.builder()
+        .include("contributors.manager").fields("people", "name").build())
     def json = api.resources().writeOne(article, options("contributors"))
     def document = parse(json)
     def flat = api.resources().readOne(json, AnnotatedArticle)
@@ -306,12 +308,14 @@ class ResourceReferenceSpec extends Specification {
     def selection = RepresentationSelection.builder().include("author").include("reviewers").fields("articles", "author").build()
 
     when:
+    api.resources().validateRepresentation(Article, selection)
     api.resources().writeOne(article, ResourceWriteOptions.defaults().withSelection(selection))
 
     then:
     def failure = thrown(JsonApiMappingException)
     failure.diagnostic() == MappingDiagnostic.INCLUDED_RESOURCE_NOT_MATERIALIZED
     failure.propertyPath() == "/relationships/reviewers/data/1"
+    failure.parameterName() == null
   }
 
   def "nested selection fails when an equivalent resource occurrence hides an identity-only relationship"() {
