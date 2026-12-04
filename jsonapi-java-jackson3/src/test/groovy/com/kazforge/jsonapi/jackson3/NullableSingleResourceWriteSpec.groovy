@@ -200,6 +200,16 @@ class NullableSingleResourceWriteSpec extends Specification {
     then:
     def failure = thrown(JsonApiMappingException)
     failure.diagnostic() == diagnostic
+    failure.parameterName() == "include"
+
+    when:
+    configured.resources().validateRepresentation(Article, selection)
+
+    then:
+    def validation = thrown(JsonApiMappingException)
+    validation.diagnostic() == diagnostic
+    validation.parameterName() == failure.parameterName()
+    validation.location() == null
 
     where:
     selection | policy | diagnostic
@@ -244,6 +254,16 @@ class NullableSingleResourceWriteSpec extends Specification {
     then:
     def failure = thrown(JsonApiMappingException)
     failure.diagnostic() == diagnostic
+    failure.parameterName() == "fields[articles]"
+
+    when:
+    configured.resources().validateRepresentation(Article, selection)
+
+    then:
+    def validation = thrown(JsonApiMappingException)
+    validation.diagnostic() == diagnostic
+    validation.parameterName() == failure.parameterName()
+    validation.location() == null
 
     where:
     selection | policy | diagnostic

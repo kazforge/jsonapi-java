@@ -34,6 +34,7 @@ public final class JsonApiMappingException extends RuntimeException {
   private final MappingDiagnostic diagnostic;
   private final @Nullable Class<?> resourceClass;
   private final @Nullable MappingLocation location;
+  private final @Nullable String parameterName;
 
   public JsonApiMappingException(
       MappingDiagnostic diagnostic,
@@ -56,10 +57,21 @@ public final class JsonApiMappingException extends RuntimeException {
       @Nullable MappingLocation location,
       String message,
       @Nullable Throwable cause) {
+    this(diagnostic, resourceClass, location, message, cause, null);
+  }
+
+  private JsonApiMappingException(
+      MappingDiagnostic diagnostic,
+      @Nullable Class<?> resourceClass,
+      @Nullable MappingLocation location,
+      String message,
+      @Nullable Throwable cause,
+      @Nullable String parameterName) {
     super(message, cause);
     this.diagnostic = Objects.requireNonNull(diagnostic, "diagnostic");
     this.resourceClass = resourceClass;
     this.location = location;
+    this.parameterName = parameterName;
   }
 
   /** Convenience constructor for failures with neither a resource class nor a member location. */
@@ -76,12 +88,36 @@ public final class JsonApiMappingException extends RuntimeException {
     return new JsonApiMappingException(diagnostic, resourceClass, null, message);
   }
 
+  /** Creates a failure attributed to a decoded parameter name, with no document location. */
+  public static JsonApiMappingException forParameter(
+      MappingDiagnostic diagnostic,
+      @Nullable Class<?> resourceClass,
+      String parameterName,
+      String message) {
+    return new JsonApiMappingException(
+        diagnostic,
+        resourceClass,
+        null,
+        message,
+        null,
+        Objects.requireNonNull(parameterName, "parameterName"));
+  }
+
   public MappingDiagnostic diagnostic() {
     return diagnostic;
   }
 
   public @Nullable Class<?> resourceClass() {
     return resourceClass;
+  }
+
+  /**
+   * The decoded parameter name for a representation selection failure (for example {@code include}
+   * or {@code fields[articles]}), otherwise {@code null}. This coordinate is not a document pointer
+   * and does not imply that a request supplied the selection.
+   */
+  public @Nullable String parameterName() {
+    return parameterName;
   }
 
   /**

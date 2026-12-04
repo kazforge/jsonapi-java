@@ -91,15 +91,17 @@ final class BasicResourceWriter<T, P> {
       if (!mappedNames.contains(name)) {
         // Fieldset specification failures have no document member location; the offending field
         // name stays in the message per the mapping-location contract.
-        throw JsonApiMappingException.withoutLocation(
+        throw JsonApiMappingException.forParameter(
             MappingDiagnostic.INVALID_FIELDSET_FIELD,
             ownerClass,
+            "fields[" + definition.resourceType() + "]",
             "Unknown fieldset field '" + name + "' on " + definition.resourceType());
       }
       if (!fieldPolicy.allows(definition.resourceType(), name)) {
-        throw JsonApiMappingException.withoutLocation(
+        throw JsonApiMappingException.forParameter(
             MappingDiagnostic.DENIED_FIELDSET_FIELD,
             ownerClass,
+            "fields[" + definition.resourceType() + "]",
             "Fieldset field denied for " + definition.resourceType() + "." + name);
       }
     }

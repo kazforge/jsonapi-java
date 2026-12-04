@@ -93,11 +93,11 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
   }
 
   /**
-   * Validates the declared primary write definition and any present fieldset for an absent
-   * resource. Resolving the declared mapping rejects unknown or non-resource types; no property is
-   * read and no decorator is invoked.
+   * Validates a declared write definition and its fieldset without an instance. Resolving the
+   * declared mapping rejects unknown or non-resource types; no property is read and no decorator is
+   * invoked.
    */
-  public void validateAbsentResource(
+  public void validateDeclaredResource(
       JavaType declaredType, EffectiveRepresentation representation) {
     Objects.requireNonNull(declaredType, DECLARED_TYPE);
     Objects.requireNonNull(representation, REPRESENTATION);

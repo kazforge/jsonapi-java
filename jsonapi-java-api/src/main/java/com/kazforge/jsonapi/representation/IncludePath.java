@@ -17,9 +17,7 @@ public record IncludePath(List<String> segments) {
   public IncludePath {
     Objects.requireNonNull(segments, "segments");
     if (segments.isEmpty()) {
-      throw new JsonApiMappingException(
-          MappingDiagnostic.INVALID_INCLUDE_PATH,
-          "Include path must contain at least one relationship name");
+      throw invalidPath("Include path must contain at least one relationship name");
     }
     for (String segment : segments) {
       validateSegment(segment, String.join(".", segments));
@@ -36,8 +34,7 @@ public record IncludePath(List<String> segments) {
     String[] parts = path.split("\\.", -1);
     for (String part : parts) {
       if (part.isEmpty() || isWhitespaceOnly(part)) {
-        throw new JsonApiMappingException(
-            MappingDiagnostic.INVALID_INCLUDE_PATH, "Malformed include path: '" + path + "'");
+        throw invalidPath("Malformed include path: '" + path + "'");
       }
     }
     return new IncludePath(List.of(parts));
@@ -46,10 +43,14 @@ public record IncludePath(List<String> segments) {
   private static void validateSegment(String segment, String propertyPath) {
     Objects.requireNonNull(segment, "segment");
     if (segment.isEmpty() || isWhitespaceOnly(segment) || segment.indexOf('.') >= 0) {
-      throw new JsonApiMappingException(
-          MappingDiagnostic.INVALID_INCLUDE_PATH,
+      throw invalidPath(
           "Invalid include path segment: '" + segment + "' in '" + propertyPath + "'");
     }
+  }
+
+  private static JsonApiMappingException invalidPath(String message) {
+    return JsonApiMappingException.forParameter(
+        MappingDiagnostic.INVALID_INCLUDE_PATH, null, "include", message);
   }
 
   private static boolean isWhitespaceOnly(String segment) {

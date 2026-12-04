@@ -16,9 +16,14 @@ import com.kazforge.jsonapi.jackson3.internal.mapping.PrimaryDataShape;
 import com.kazforge.jsonapi.mapping.BoundResource;
 import com.kazforge.jsonapi.mapping.MappedDocument;
 import com.kazforge.jsonapi.representation.RepresentationPolicy;
+import com.kazforge.jsonapi.representation.RepresentationSelection;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.reflect.GenericArrayType;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -246,6 +251,38 @@ final class Jackson3JsonApiResources implements JsonApiResources {
     Objects.requireNonNull(json, "json");
     Objects.requireNonNull(type, "type");
     return documentCollection(resourceReader.readValue(json), type);
+  }
+
+  @Override
+  public void validateRepresentation(Type resourceType, RepresentationSelection selection) {
+    Objects.requireNonNull(resourceType, RESOURCE_TYPE);
+    Objects.requireNonNull(selection, "selection");
+    // Jackson resolves variables and wildcards to their bounds, losing the original ambiguity.
+    if (resourceType == Object.class || !fullyResolved(resourceType)) {
+      throw new IllegalArgumentException(
+          "Expected a fully resolved resource type: " + resourceType);
+    }
+    resourceMapper.validateRepresentation(
+        baseMapper.constructType(resourceType), selection, representationPolicy);
+  }
+
+  private static boolean fullyResolved(Type type) {
+    return switch (type) {
+      case Class<?> raw when raw.isArray() -> fullyResolved(raw.componentType());
+      case Class<?> raw ->
+          raw.getTypeParameters().length == 0 && resolvedOwner(raw, raw.getDeclaringClass());
+      case ParameterizedType parameterized
+          when parameterized.getRawType() instanceof Class<?> raw ->
+          resolvedOwner(raw, parameterized.getOwnerType())
+              && Arrays.stream(parameterized.getActualTypeArguments())
+                  .allMatch(Jackson3JsonApiResources::fullyResolved);
+      case GenericArrayType array -> fullyResolved(array.getGenericComponentType());
+      default -> false;
+    };
+  }
+
+  private static boolean resolvedOwner(Class<?> raw, @Nullable Type owner) {
+    return owner == null || Modifier.isStatic(raw.getModifiers()) || fullyResolved(owner);
   }
 
   @Override

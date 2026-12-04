@@ -11,6 +11,7 @@ import com.kazforge.jsonapi.representation.RepresentationSelection
 import spock.lang.Specification
 
 import java.lang.reflect.Type
+import java.lang.reflect.InvocationHandler
 
 class LevelOneApiContractSpec extends Specification {
 
@@ -187,6 +188,24 @@ class LevelOneApiContractSpec extends Specification {
     JsonApiPatches.getMethod("readCommand", String, Class) != null
     JsonApiPatches.getMethod("bindPatch", com.kazforge.jsonapi.core.model.JsonApiDocument, Class) != null
     JsonApiPatches.getMethod("bindCommand", com.kazforge.jsonapi.core.model.JsonApiDocument, Class) != null
+  }
+
+  def "custom implementations fail closed for explicit representation validation"() {
+    given:
+    def method = JsonApiResources.getMethod("validateRepresentation", Type, RepresentationSelection)
+    def legacy = [:] as JsonApiResources
+
+    when:
+    InvocationHandler.invokeDefault(legacy, method, String, selection)
+
+    then:
+    thrown(UnsupportedOperationException)
+
+    where:
+    selection << [
+      RepresentationSelection.none(),
+      RepresentationSelection.builder().include("comments").build()
+    ]
   }
 
   def "nullable single-resource writes are additive defaults for custom implementations"() {

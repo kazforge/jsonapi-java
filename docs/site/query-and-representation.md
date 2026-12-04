@@ -84,6 +84,28 @@ Runtime policy and per-write selection have separate scopes:
 - **`RepresentationSelection`** (`selected.selection()`) belongs to one write operation and is
   passed via `ResourceWriteOptions`.
 
+### Validate the selection before changing data
+
+Before a mutation, check the selection against the **declared response resource type**. Pass the
+element type for a collection or the unwrapped type for a nullable response, retaining any generic
+arguments. Use the same configured runtime and selection for the subsequent write.
+
+```java
+selectedApi.resources().validateRepresentation(ArticleWithAuthor.class, selected.selection());
+```
+
+This checks the primary fieldset, include paths and depth, then the fieldsets of every declared
+mapped type reached along those paths. It works without a DTO, including when a relationship will
+be null, empty, or hidden by a fieldset. Each reached mapping must accept the requested fields,
+even if two mappings share a wire type. Unreached fieldsets are ignored; terminal raw linkage
+supplies no target schema. Selection failures carry `include` or `fields[TYPE]` in
+`JsonApiMappingException.parameterName()`. A custom runtime without validation support throws
+`UnsupportedOperationException` even for an empty selection.
+
+Validation does not load relationships or predict runtime subtypes, values, missing materialized
+references, identity conflicts, or the actual included-resource count. Those checks remain with
+the write.
+
 ### Include a related resource
 
 Suppose your application has already loaded article `"1"` and its author `ada`. Pass

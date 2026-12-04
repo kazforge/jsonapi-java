@@ -11,13 +11,19 @@ import com.kazforge.jsonapi.core.model.RelationshipData
 import com.kazforge.jsonapi.core.model.ResourceIdentity
 import com.kazforge.jsonapi.core.validation.EndpointIdentity
 import com.kazforge.jsonapi.core.validation.JsonApiValidationException
+import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
+import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
 import com.kazforge.jsonapi.document.DocumentEnvelope
 import com.kazforge.jsonapi.document.DocumentReadContext
 import com.kazforge.jsonapi.document.PrimaryDataKind
 import com.kazforge.jsonapi.fixtures.contract.UuidArticle
 import com.kazforge.jsonapi.fixtures.domainread.FlatArticle
+import com.kazforge.jsonapi.fixtures.domainread.FlatRelationshipLinkageArticle
 import com.kazforge.jsonapi.fixtures.domainwrite.Article
 import com.kazforge.jsonapi.fixtures.domainwrite.Comment
+import com.kazforge.jsonapi.fixtures.domainwrite.RelationshipContainerFixtures.ArticleWithDirectLinkageData
+import com.kazforge.jsonapi.fixtures.domainwrite.WriteDiagnosticsFixtures.RenamedFailingAttrEntity
+import com.kazforge.jsonapi.fixtures.generic.ParameterizedBindingFixtures.GenericArticle
 import com.kazforge.jsonapi.fixtures.localid.LocalIdentityArticle
 import com.kazforge.jsonapi.jackson3.CloseTrackingFixtures.TrackingInputStream
 import com.kazforge.jsonapi.jackson3.CloseTrackingFixtures.TrackingOutputStream
@@ -25,6 +31,8 @@ import com.kazforge.jsonapi.jackson3.LinkageMapperFixtures.FlatAuthor
 import com.kazforge.jsonapi.jackson3.LinkageMapperFixtures.FlatMappedArticle
 import com.kazforge.jsonapi.fixtures.generic.ParameterizedBindingFixtures.GenericValue
 import com.kazforge.jsonapi.mapping.IdentifierConverter
+import com.kazforge.jsonapi.mapping.ResourceDecorator
+import com.kazforge.jsonapi.mapping.ResourceDecoratorRegistry
 import com.kazforge.jsonapi.representation.IncludePath
 import com.kazforge.jsonapi.representation.IncludePolicy
 import com.kazforge.jsonapi.representation.RepresentationPolicy
@@ -36,6 +44,9 @@ import tools.jackson.databind.JavaType
 import tools.jackson.databind.json.JsonMapper
 
 class Jackson3JsonApiResourcesSpec extends Specification {
+
+  private static final RepresentationPolicy ALLOW_INCLUDES =
+  RepresentationPolicy.defaults().withIncludePolicy(IncludePolicy.allowAll())
 
   @Shared
   Jackson3JsonApi jsonApi = JsonApiJackson3.jsonApi(JsonMapper.builder().build())
@@ -318,6 +329,7 @@ class Jackson3JsonApiResourcesSpec extends Specification {
         PrimaryDataKind.RESOURCE)
 
     when:
+    runtime.resources().validateRepresentation(Article, options.selection())
     def json = runtime.resources().writeOne(article, options)
     def roundTrip = runtime.documents().read(json, readContext)
 
@@ -327,5 +339,169 @@ class Jackson3JsonApiResourcesSpec extends Specification {
     roundTrip.included()[0].type() == "comments"
     !json.contains("Body text")
     json.contains("Hello")
+  }
+
+  def "preflight checks intermediate and terminal fieldsets even when no relationship is emitted"() {
+    given:
+    def resources = JsonApiJackson3.builder(JsonMapper.builder().build())
+        .representationPolicy(ALLOW_INCLUDES.withMaxIncludeDepth(2)).build().resources()
+    def selection = RepresentationSelection.builder().include("comments.author")
+        .fields("articles").fields("unreached", "unknown").fields(wireType, "unknown").build()
+    def options = ResourceWriteOptions.defaults().withSelection(selection)
+
+    expect: "legacy writes validate only emitted target fieldsets"
+    resources.writeNullableOne(null, Article, options).contains('"included":[]')
+    resources.writeOne(new Article("1", "T", "B", [], null), options).contains('"included":[]')
+
+    when:
+    resources.validateRepresentation(Article, selection)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.INVALID_FIELDSET_FIELD
+    failure.parameterName() == "fields[$wireType]"
+    failure.location() == null
+
+    where:
+    wireType << ["comments", "people"]
+  }
+
+  def "parameterized root uses configured names without reading a DTO or invoking write collaborators"() {
+    given:
+    def mapper = JsonMapper.builder().addMixIn(RenamedFailingAttrEntity,
+        ConfiguredResourceMetadataAuthoritySpec.ArticleTypeMixin).build()
+    def converter = Mock(IdentifierConverter)
+    def decorator = Mock(ResourceDecorator)
+    def resources = JsonApiJackson3.builder(mapper).representationPolicy(ALLOW_INCLUDES)
+        .identifierConverter(converter)
+        .decorators(ResourceDecoratorRegistry.builder().register(RenamedFailingAttrEntity, decorator).build())
+        .build().resources()
+    def type = new TypeReference<GenericArticle<RenamedFailingAttrEntity>>() {}.type
+    def selection = RepresentationSelection.builder().include("author")
+
+    when:
+    resources.validateRepresentation(type, selection.fields("mixin-articles", "body-text").build())
+
+    then:
+    0 * _
+
+    when:
+    resources.validateRepresentation(type, selection.fields("mixin-articles", "badAttr").build())
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.parameterName() == "fields[mixin-articles]"
+    failure.resourceClass() == RenamedFailingAttrEntity
+  }
+
+  def "each reached definition must accept a fieldset even when its wire type matches the primary"() {
+    given:
+    def resources = JsonApiJackson3.builder(JsonMapper.builder().build())
+        .representationPolicy(ALLOW_INCLUDES).build().resources()
+    def type = new TypeReference<GenericArticle<UuidArticle>>() {}.type
+
+    when:
+    resources.validateRepresentation(type, RepresentationSelection.builder()
+        .include("author").fields("articles", "author").build())
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.resourceClass() == UuidArticle
+    failure.parameterName() == "fields[articles]"
+  }
+
+  def "preflight checks the primary fieldset before paths and all paths before reached fieldsets"() {
+    given:
+    def resources = JsonApiJackson3.builder(JsonMapper.builder().build())
+        .representationPolicy(ALLOW_INCLUDES).build().resources()
+    def selection = RepresentationSelection.builder().include("comments").include("missing")
+        .fields("comments", "missing").fields("articles", primaryFields).build()
+
+    when:
+    resources.validateRepresentation(Article, selection)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.parameterName() == parameter
+    failure.diagnostic() == diagnostic
+
+    where:
+    primaryFields | parameter          | diagnostic
+    ["missing"]   | "fields[articles]" | MappingDiagnostic.INVALID_FIELDSET_FIELD
+    []            | "include"          | MappingDiagnostic.INVALID_INCLUDE_PATH
+  }
+
+  def "preflight ignores unreached fieldsets for absent and explicit empty includes"() {
+    when:
+    def builder = RepresentationSelection.builder().fields("articles").fields("comments", "unknown")
+    jsonApi.resources().validateRepresentation(Article, (explicit ? builder.includeRequested() : builder).build())
+
+    then:
+    noExceptionThrown()
+
+    where:
+    explicit << [false, true]
+  }
+
+  def "raw linkage can terminate an include but cannot certify a continuation"() {
+    given:
+    def resources = JsonApiJackson3.builder(JsonMapper.builder().build())
+        .representationPolicy(ALLOW_INCLUDES).build().resources()
+
+    when:
+    resources.validateRepresentation(type, RepresentationSelection.builder().include(path).fields("people", "unknown").build())
+
+    then:
+    noExceptionThrown()
+
+    when:
+    resources.validateRepresentation(type, RepresentationSelection.builder().include(path + ".manager").build())
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.MISSING_RESOURCE_ANNOTATION
+    failure.parameterName() == null
+
+    where:
+    type                      | path
+    FlatArticle               | "author"
+    FlatRelationshipLinkageArticle | "comments"
+    ArticleWithDirectLinkageData | "author"
+  }
+
+  def "dynamic selected targets and unmapped primary declarations fail as configuration errors"() {
+    given:
+    def resources = JsonApiJackson3.builder(JsonMapper.builder().build())
+        .representationPolicy(ALLOW_INCLUDES).build().resources()
+
+    when:
+    resources.validateRepresentation(type, selection)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.MISSING_RESOURCE_ANNOTATION
+    failure.parameterName() == null
+
+    where:
+    type                       | selection
+    String                     | RepresentationSelection.none()
+    ResourceReferenceFixtures.Node | RepresentationSelection.builder().include("manager").build()
+  }
+
+  def "preflight rejects incomplete declarations before Jackson erases their ambiguity"() {
+    when:
+    jsonApi.resources().validateRepresentation(type, RepresentationSelection.none())
+
+    then:
+    thrown(IllegalArgumentException)
+
+    where:
+    type << [
+      GenericArticle,
+      Object,
+      GenericArticle.typeParameters[0],
+      new TypeReference<GenericArticle<? extends Comment>>() {}.type,
+      new TypeReference<GenericArticle<List>>() {}.type
+    ]
   }
 }
