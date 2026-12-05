@@ -14,7 +14,7 @@ how the current modules compose; it is neither design history nor a proposal for
 | [`docs/adr/`](adr/README.md) | Consequential architectural rationale |
 | [`docs/conformance.md`](conformance.md) | Current JSON:API feature support by layer |
 | [`docs/vision.md`](vision.md) | Stable product direction, distinct from this snapshot |
-| [`CONTRIBUTING.md`](../CONTRIBUTING.md) | Contributor setup, verification commands, and dependency-verification maintenance |
+| [`CONTRIBUTING.md`](../CONTRIBUTING.md) | Contributor setup and verification commands |
 | [`AGENTS.md`](../AGENTS.md) | Optional repository onboarding for agents |
 
 Package responsibilities live in `package-info.java`; public API semantics live in Javadoc; tests
