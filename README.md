@@ -1,26 +1,20 @@
 # jsonapi-java
 
-Read and write [JSON:API 1.1](https://jsonapi.org/) documents in **Java 21+**. Map application DTOs,
-validate documents, and preserve PATCH presence with a native Jackson 3 runtime.
-Endpoints, persistence, authorization, query execution, and applying updates stay with your application.
-
-Available from Maven Central. Public API refinement is possible before 1.0: minor releases may
-break compatibility; patch releases do not.
+Read, write, and validate [JSON:API 1.1](https://jsonapi.org/format/1.1/) documents in Java 21 or later. Map application DTOs with Jackson 3 and distinguish omitted fields from explicit null in PATCH requests. For Spring MVC, use the [Spring companion](https://github.com/kazforge/jsonapi-java-spring).
 
 ## Get started
 
-Use `com.kazforge:jsonapi-java-jackson3`. Packages use `com.kazforge.jsonapi.*`.
+Add `com.kazforge:jsonapi-java-jackson3` from Maven Central. Packages use `com.kazforge.jsonapi.*`.
 
 <!-- x-release-please-start-version -->
-**[Install and run the first example](https://jsonapi.kazforge.com/core/0.10.0/getting-started/)**. The
-[user guide](https://jsonapi.kazforge.com/) owns user workflows; its
-[API-reference section](https://jsonapi.kazforge.com/core/0.10.0/getting-started/#api-reference-and-next-steps)
-links Javadoc.
+[Install Core and run the first example](https://jsonapi.kazforge.com/core/0.10.0/getting-started/) · [API reference](https://jsonapi.kazforge.com/core/0.10.0/getting-started/#api-reference-and-next-steps)
 <!-- x-release-please-end -->
+
+Before 1.0, minor releases may break compatibility; patch releases do not.
 
 ## Modules
 
-Five consumer artifacts are published together as one release train.
+The five modules share one version.
 
 | Module | Purpose |
 |--------|---------|
@@ -30,21 +24,10 @@ Five consumer artifacts are published together as one release train.
 | [`jsonapi-java-query`](jsonapi-java-query/README.md) | Neutral query-parameter parsing |
 | [`jsonapi-java-jackson3`](jsonapi-java-jackson3/README.md) | Native Jackson 3 runtime |
 
-Spring integration lives in the separate `kazforge/jsonapi-java-spring` companion repository,
-which has its own version and release train and consumes released public `jsonapi-java`
-contracts. It is not shipped here and is not part of the consumer artifact inventory.
+## Contribute
 
-## Project and development
-
-[Contributing](CONTRIBUTING.md) · [Security reporting](SECURITY.md) ·
-[Maintainer documentation](docs/README.md)
-
-With a local JDK 21 and the committed wrapper:
-
-```bash
-./gradlew clean build
-```
+[Build and contribute](CONTRIBUTING.md) · [Report a vulnerability](SECURITY.md) · [Maintainer docs](docs/README.md)
 
 ## License
 
-Apache License 2.0 — see [LICENSE](LICENSE).
+[Apache License 2.0](LICENSE).

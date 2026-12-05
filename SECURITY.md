@@ -1,9 +1,9 @@
 # Security
 
-## Report privately
+## Report a vulnerability
 
 Use [GitHub's private vulnerability report](https://github.com/kazforge/jsonapi-java/security/advisories/new).
-Include the affected version, impact, and reproduction steps. Do not open a public issue.
+Include the affected version, impact, and steps to reproduce it. Please do not open a public issue.
 
 ## Supported versions
 

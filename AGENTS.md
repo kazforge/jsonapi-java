@@ -46,8 +46,7 @@ The [documentation index](docs/README.md) distinguishes the user guide from repo
 ## Verify a change
 
 Install JDK 21 locally and use the committed Gradle wrapper; no toolchain download resolver is
-configured. [CONTRIBUTING](CONTRIBUTING.md) owns contributor commands and dependency-verification
-maintenance. For Java, Groovy, Kotlin, or Gradle Kotlin DSL changes, format before building:
+configured. [CONTRIBUTING](CONTRIBUTING.md) owns contributor commands. For Java, Groovy, Kotlin, or Gradle Kotlin DSL changes, format before building:
 
 ```bash
 ./gradlew spotlessApply
@@ -65,3 +64,8 @@ The normal build is token-free and enforces the
 [repository checks](docs/architecture.md#enforcement). Markdown-only changes need link,
 consistency, and section-order review, not a Gradle build. Applicable CI checks must pass;
 [Java CI](.github/workflows/build.yml) owns Sonar analysis.
+
+## Dependency updates
+
+Follow the [dependency verification procedure](CONTRIBUTING.md#dependency-verification) to generate
+checksums and preserve entries used only by IntelliJ or the dependency graph job.
