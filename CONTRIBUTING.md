@@ -18,7 +18,7 @@ For Markdown-only changes, check the rendered headings, links, and examples. All
 
 ## Open a pull request
 
-Target `main`. Keep the change focused, add tests where they matter, and say what you checked. Use [Conventional Commits](docs/adr/014-unified-release-train.md#conventional-commits--version-bumps) for PR titles and commit messages.
+Target `main`. Keep the change focused, add tests where they matter, and say what you checked. Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/#specification) for PR titles and commit messages.
 
 Use `fix` for Renovate vulnerability-alert updates so they trigger a patch release and appear in the release notes.
 
