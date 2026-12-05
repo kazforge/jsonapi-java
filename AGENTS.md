@@ -67,9 +67,5 @@ consistency, and section-order review, not a Gradle build. Applicable CI checks 
 
 ## Dependency updates
 
-If a dependency update requires new checksums, run both commands:
-
-```bash
-./gradlew --refresh-dependencies --write-verification-metadata sha256 clean spotlessCheck build cyclonedxBom
-./gradlew --write-verification-metadata sha256 :jsonapi-java-jackson3:test -PjacksonTestVersion=current
-```
+Follow the [dependency verification procedure](CONTRIBUTING.md#dependency-verification) to generate
+checksums and preserve entries used only by IntelliJ or the dependency graph job.
