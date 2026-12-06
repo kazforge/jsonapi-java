@@ -42,20 +42,19 @@ application-lifetime collaborators/policy; request selection and envelopes remai
 
 Only create reads (`readCreate` and `readCreateWithSources`) accept DTOs without an identity role.
 
-The resource-create and typed-PATCH facets implement the neutral opt-in `WithSources` operations.
-They capture immutable source metadata from the same configured binding, without a second conversion.
-The validated-document PATCH path does not parse or validate again. Binding failures retain their
-existing resource-relative diagnostics; successful source locations are document-relative.
+Create reads and typed PATCH support `WithSources` and capture sources without rebinding. The
+[`BoundResource` Javadoc](../jsonapi-java-api/src/main/java/com/kazforge/jsonapi/mapping/BoundResource.java) defines lookup, presence, and pointers.
+`bindPatchWithSources` reuses the validated document. Binding diagnostics use resource-relative
+locations. Successful source locations are document-relative.
 
-Source lookup follows effective bean properties, transparent `PatchPresence`/`Optional` wrappers,
-and stock index-preserving arrays and `List` implementations (`ArrayList`/`LinkedList`). It supports
-direct relationship identifiers and proven `RelationshipLinkage` occurrence/meta locations, not included
-resource hydration. A wrapper's identifier-meta object is attributed, but its descendants are
-unresolved because the bound meta value converts again inside the DTO. Descendants of maps,
-opaque/custom conversion, ambiguous nested spellings,
-null/omitted parents, and unproven polymorphic shapes are unresolved. Sets and merged/null-skipping
-containers do not establish positional correspondence. A caller may query an exact ancestor explicitly;
-the runtime never silently substitutes one. The neutral type Javadocs own the path/presence contract.
+Jackson follows the configured mapper's effective bean properties and supported `PatchPresence`
+and `Optional` wrappers. It tracks indices in stock, index-preserving arrays and lists (`ArrayList`,
+`LinkedList`). Set elements, indices in merged or null-skipping containers, and descendants of maps,
+opaque conversions, ambiguous nested names, or unproven polymorphic shapes remain unresolved.
+
+Jackson can locate direct relationship identifiers and supported `RelationshipLinkage` occurrences,
+including a wrapper's supplied and bound identifier `meta` object. Its children remain unresolved
+because the wrapper converts the value again.
 
 ## Advanced entry points
 
