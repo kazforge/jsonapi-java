@@ -23,8 +23,7 @@ Current release: **[0.10.0][current-release]**.
 <!-- x-release-please-end -->
 
 Find published artifacts on [Maven Central](https://central.sonatype.com/namespace/com.kazforge).
-The 0.x line is intended for real library use, but public API refinement remains possible before
-1.0: minor releases may break compatibility; patch releases do not.
+See the [compatibility policy](getting-started.md#compatibility).
 
 ## Choose a task
 

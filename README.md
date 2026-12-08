@@ -10,7 +10,7 @@ Add `com.kazforge:jsonapi-java-jackson3` from Maven Central. Packages use `com.k
 [Install Core and run the first example](https://jsonapi.kazforge.com/core/0.10.0/getting-started/) · [API reference](https://jsonapi.kazforge.com/core/0.10.0/getting-started/#api-reference-and-next-steps)
 <!-- x-release-please-end -->
 
-Before 1.0, minor releases may break compatibility; patch releases do not.
+Starting with 1.0, breaking changes to the documented public API require a major release.
 
 ## Modules
 

@@ -36,10 +36,8 @@ maintained in the
 The supported Jackson line is not a Spring Boot compatibility matrix.
 <!-- x-release-please-end -->
 
-Starting in `0.3.0`, `jsonapi-java` supports Jackson 3 (`tools.jackson.*`) only;
-`jsonapi-java-jackson2` and the separately published internal `jsonapi-java-mapping` artifact from
-`0.2.0` are discontinued. Historical `0.2.0` artifacts remain on Maven Central without ongoing
-support.
+Starting with 1.0, breaking changes to the documented public API require a major release.
+That includes raising the minimum supported Java or Jackson version.
 
 ## Dependency declarations
 
@@ -89,10 +87,6 @@ Verify public versions in [Maven Central](https://central.sonatype.com/namespace
 <!-- x-release-please-end -->
 
 Add `jsonapi-java-query` separately if you need [query parsing](query-and-representation.md).
-
-Before 1.0, a breaking change ships in a minor release, never a patch release. Review
-[release notes](https://github.com/kazforge/jsonapi-java/releases)
-when upgrading across minors. Raising a supported Java or Jackson minimum is a breaking change too.
 
 ## Configure a runtime
 
