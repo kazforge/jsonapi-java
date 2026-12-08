@@ -21,6 +21,10 @@ The [Release workflow](../.github/workflows/release.yml) runs on `main`:
 independently. These versions advance when the release PR merges, before Central publication is
 verified; the homepage current-release line is not confirmation of artifact availability.
 
+For an intentional version jump, add `Release-As: <version>` to the body of the squash commit
+on `main`. This requests a release PR; it does not publish artifacts. Review and merge the
+resulting release PR separately.
+
 ## Release PR review
 
 Release notes must reflect meaningful consumer-visible changes. Keep the PR open
@@ -34,11 +38,8 @@ Before merging:
   including dependency support changes, against ADR-014 and the release notes.
 - For Jackson baseline changes, check the documented
   [Jackson 3](../jsonapi-java-jackson3/README.md#jackson-support) support and run the checks below.
-- For `0.3.0`, confirm the breaking withdrawal of `jsonapi-java-jackson2` and the separately
-  published internal `jsonapi-java-mapping` artifact is in the release notes, and that neither
-  artifact or dependency appears in staged publications or release SBOMs. Historical `0.2.0`
-  artifacts remain immutable; check the five-artifact inventory against
-  [ADR-016](adr/016-jackson-3-only-product-scope.md) before releasing.
+- Check the five-artifact inventory against [ADR-016](adr/016-jackson-3-only-product-scope.md).
+  The retired Jackson 2 and standalone mapping artifacts must not reappear in the bundle.
 - Check every public guide Javadoc/class link and source fallback against the **proposed release version**, not the previously published version. Versioned docs must be tag-ready before merging the release PR; check relative links and assets under `/core/<version>/` and leave portal publication to the portal owner.
 - Confirm required PR checks pass.
 
