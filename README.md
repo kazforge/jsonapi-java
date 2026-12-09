@@ -11,6 +11,8 @@ Add `com.kazforge:jsonapi-java-jackson3` from Maven Central. Packages use `com.k
 · [API reference](https://jsonapi.kazforge.com/core/1.0.0/getting-started/#api-reference-and-next-steps)
 <!-- x-release-please-end -->
 
+[Documentation portal](https://jsonapi.kazforge.com/core/)
+
 Starting with 1.0, breaking changes to the documented public API require a major release.
 
 ## Modules
