@@ -378,14 +378,14 @@ final class StructuredValueBinder
       }
       if (wrapper == null) return actual;
       if (!wrapper.present() && actual instanceof PatchPresence.Omitted<?>) return null;
-      if (!wrapper.present() || !(actual instanceof PatchPresence.Present<?> present)) {
+      if (!wrapper.present() || !(actual instanceof PatchPresence.Present<?>(var value))) {
         throw new JsonApiMappingException(
             MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
             rawType,
             location,
             "Construction changed PATCH wrapper presence");
       }
-      Object inner = present.value();
+      Object inner = value;
       while (inner instanceof Optional<?> optional) inner = optional.orElse(null);
       return inner;
     }
