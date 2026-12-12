@@ -24,6 +24,7 @@ import tools.jackson.databind.JavaType;
 import tools.jackson.databind.SerializationConfig;
 import tools.jackson.databind.introspect.AnnotatedMember;
 import tools.jackson.databind.introspect.BeanPropertyDefinition;
+import tools.jackson.databind.type.PlaceholderForType;
 import tools.jackson.databind.type.TypeBindings;
 import tools.jackson.databind.type.TypeFactory;
 import tools.jackson.databind.util.ClassUtil;
@@ -106,8 +107,9 @@ record PresenceWrapper(Executable creator, Member flag, Member value, boolean fl
     boolean firstFlag = first.reader().hasAnnotation(Flag.class);
     var flag = firstFlag ? first : second;
     var value = firstFlag ? second : first;
-    if (!hasRoles(flag.reader(), value.reader(), type)
-        || !validSignature(creator, type, flag.index(), config.getTypeFactory())) return null;
+    var types = config.getTypeFactory();
+    if (!hasRoles(flag.reader(), value.reader(), type, types)
+        || !validSignature(creator, type, flag.index(), types)) return null;
     return new PresenceWrapper(
         creator, flag.reader().getMember(), value.reader().getMember(), flag.index() == 0);
   }
@@ -148,15 +150,23 @@ record PresenceWrapper(Executable creator, Member flag, Member value, boolean fl
     return false;
   }
 
-  private static boolean hasRoles(AnnotatedMember bit, AnnotatedMember payload, JavaType type) {
+  private static boolean hasRoles(
+      AnnotatedMember bit, AnnotatedMember payload, JavaType type, TypeFactory types) {
     if (!bit.hasAnnotation(Flag.class)
         || bit.hasAnnotation(Value.class)
         || bit.getRawType() != boolean.class) return false;
     if (!payload.hasAnnotation(Value.class) || payload.hasAnnotation(Flag.class)) return false;
-    return payload.getType().equals(type.containedType(0))
-        && type.getRawClass()
-            .getTypeParameters()[0]
-            .equals(ResolvedTypeSupport.genericMemberType(payload));
+    if (!payload.getType().equals(type.containedType(0))
+        || !(ResolvedTypeSupport.genericMemberType(payload) instanceof TypeVariable<?> variable)
+        || variable.getGenericDeclaration() != payload.getDeclaringClass()) return false;
+    if (payload.getDeclaringClass() == type.getRawClass()) return true;
+
+    // Resolve Base<X> symbolically so Wrapper<T> extends Base<T> forwards the parameter
+    // while Base<String> cannot pass just because this request uses Wrapper<String>.
+    var parameter = new PlaceholderForType(0);
+    var wrapper = types.constructParametricType(type.getRawClass(), parameter);
+    var base = wrapper.findSuperType(payload.getDeclaringClass());
+    return base != null && parameter.equals(base.getBindings().findBoundType(variable.getName()));
   }
 
   // Test the signature as declared too. Field<String> must not make a specialized factory

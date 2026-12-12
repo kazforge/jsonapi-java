@@ -41,6 +41,41 @@ final class PresenceClassFixtures {
     }
   }
 
+  static class Base<X> {
+    private final @Nullable X payload;
+
+    Base(@Nullable X payload) {
+      this.payload = payload;
+    }
+
+    @Value
+    public @Nullable X getPayload() {
+      return payload;
+    }
+  }
+
+  @JsonApiPatchPresence
+  static final class Inherited<T> extends Base<T> {
+    @Flag public final boolean set;
+
+    @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+    Inherited(@JsonProperty("set") boolean set, @JsonProperty("payload") @Nullable T payload) {
+      super(payload);
+      this.set = set;
+    }
+  }
+
+  @JsonApiPatchPresence
+  static final class Fixed<T> extends Base<String> {
+    @Flag public final boolean set;
+
+    @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+    Fixed(@JsonProperty("set") boolean set, @JsonProperty("payload") @Nullable T payload) {
+      super((String) payload);
+      this.set = set;
+    }
+  }
+
   @JsonApiPatchPresence
   static final class ViaFactory<T> {
     @Value public final @Nullable T payload;

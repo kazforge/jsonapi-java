@@ -5,7 +5,9 @@ import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
 import com.kazforge.jsonapi.jackson3.PresenceClassFixtures.Bounded
 import com.kazforge.jsonapi.jackson3.PresenceClassFixtures.Conflicting
 import com.kazforge.jsonapi.jackson3.PresenceClassFixtures.Delegating
+import com.kazforge.jsonapi.jackson3.PresenceClassFixtures.Fixed
 import com.kazforge.jsonapi.jackson3.PresenceClassFixtures.Generic
+import com.kazforge.jsonapi.jackson3.PresenceClassFixtures.Inherited
 import com.kazforge.jsonapi.jackson3.PresenceClassFixtures.Lossy
 import com.kazforge.jsonapi.jackson3.PresenceClassFixtures.MixedClasses
 import com.kazforge.jsonapi.jackson3.PresenceClassFixtures.Mutable
@@ -91,6 +93,18 @@ class PresenceWrapperSpec extends Specification {
     '"left":["0"],"right":["0"]' | true | [0] | Presence.PRESENT_VALUE
   }
 
+  def "an inherited value getter follows the wrapper type parameter"() {
+    given:
+    def type = new TypeReference<Property<Inherited<List<Integer>>>>() {}.type
+
+    expect:
+    !patches.readPatch(update(''), type).slot().set
+    def cleared = patches.readPatch(update('"slot":null'), type).slot()
+    cleared.set
+    cleared.getPayload() == null
+    patches.readPatch(update('"slot":["0"]'), type).slot().getPayload() == [0]
+  }
+
   def "a factory type variable can have the same recursive bound under a different name"() {
     given:
     def type = new TypeReference<Property<Bounded<Integer>>>() {}.type
@@ -133,6 +147,7 @@ class PresenceWrapperSpec extends Specification {
     where:
     type | attrs
     new TypeReference<Property<Conflicting<String>>>() {}.type | ''
+    new TypeReference<Property<Fixed<String>>>() {}.type | ''
     new TypeReference<Property<Specialized<String>>>() {}.type | ''
     new TypeReference<Property<Unmatched<String>>>() {}.type | ''
     new TypeReference<Property<Delegating<String>>>() {}.type | ''
