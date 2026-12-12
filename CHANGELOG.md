@@ -5,6 +5,14 @@ Consumer-visible changes for the unified release train shared by the
 [ADR-014](docs/adr/014-unified-release-train.md); release-please maintains future
 entries. Tags are named `v<version>`.
 
+## [1.1.0](https://github.com/kazforge/jsonapi-java/compare/v1.0.0...v1.1.0) (2026-12-12)
+
+
+### Features
+
+* **patch:** bind ordinary and mixed resource attributes ([fad949f](https://github.com/kazforge/jsonapi-java/commit/fad949f7d35ac59f722828f6f75b98f89d040c87))
+* **patch:** support application-defined presence wrappers ([ad78f2c](https://github.com/kazforge/jsonapi-java/commit/ad78f2c85971d5435ed40f913335722103f890c3))
+
 ## [1.0.0](https://github.com/kazforge/jsonapi-java/compare/v0.10.0...v1.0.0) (2026-12-08)
 
 
