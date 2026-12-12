@@ -3,12 +3,15 @@ package com.kazforge.jsonapi.jackson3.internal.mapping;
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
+import com.kazforge.jsonapi.jackson3.internal.mapping.StructuredShape.MemberReader;
 import com.kazforge.jsonapi.patch.PatchPresence;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.BeanDescription;
@@ -39,7 +42,8 @@ import tools.jackson.databind.json.JsonMapper;
  * cache. Nested shape declarations are validated lazily: an invalid nested shape is only rejected
  * when it is actually bound, so arbitrary type graphs are not traversed for declaration validation.
  */
-final class StructuredValueBinder implements StructuredShapeBackend<JavaType> {
+final class StructuredValueBinder
+    implements StructuredShapeBackend<JavaType>, TypedMemberValueBinder<JavaType> {
 
   private static final StructuredShape<JavaType> NO_SHAPE = new StructuredShape<>(List.of());
 
@@ -54,13 +58,14 @@ final class StructuredValueBinder implements StructuredShapeBackend<JavaType> {
     this.shared = new StructuredPatchBinder<>(this);
   }
 
-  /** Binds one supplied member value for the typed PATCH DTO path. */
-  @Nullable Object typedMemberValue(
+  @Override
+  public @Nullable Object typedMemberValue(
       @Nullable Object wire,
-      JavaType declaredPatchPresenceType,
+      JavaType type,
       MappingLocation pointer,
-      Class<?> rawType) {
-    return shared.typedMemberValue(wire, declaredPatchPresenceType, pointer, rawType);
+      Class<?> rawType,
+      Scope scope) {
+    return shared.typedMemberValue(wire, type, pointer, rawType, scope);
   }
 
   /**
@@ -227,9 +232,163 @@ final class StructuredValueBinder implements StructuredShapeBackend<JavaType> {
               WrapperCustomization.has(
                   mapper, memberType, serializationMember, deserializationMember),
               hasDeserializationCustomization(
-                  memberType, serializationMember, deserializationMember)));
+                  memberType, serializationMember, deserializationMember),
+              reader(serializationMember)));
     }
     return new StructuredShape<>(members);
+  }
+
+  @Override
+  public boolean ordinaryReference(JavaType type) {
+    Class<?> raw = type.getRawClass();
+    return !type.isPrimitive()
+        && !type.isReferenceType()
+        && !WrapperCustomization.isPresenceAttempt(type)
+        && raw != Optional.class
+        && raw != java.util.OptionalInt.class
+        && raw != java.util.OptionalLong.class
+        && raw != java.util.OptionalDouble.class;
+  }
+
+  @Override
+  public boolean containsPresence(JavaType type) {
+    return containsPresence(type, new HashSet<>());
+  }
+
+  // Inspect declarations only. Never turn an atomic replacement into a nested PATCH.
+  private boolean containsPresence(JavaType type, Set<JavaType> visited) {
+    if (!visited.add(type)) return false;
+    if (WrapperCustomization.isPresenceAttempt(type)) return true;
+    if (type.isContainerType() || type.isReferenceType()) {
+      return (type.getKeyType() != null && containsPresence(type.getKeyType(), visited))
+          || (type.getContentType() != null && containsPresence(type.getContentType(), visited));
+    }
+    StructuredShape<JavaType> shape = shapeOf(type);
+    return shape != null
+        && (shape.hasPresenceAttempt()
+            || shape.members().stream()
+                .anyMatch(member -> containsPresence(member.declaredType(), visited)));
+  }
+
+  // The same resolved shape that produced the synthetic input supplies its accessors.
+  private @Nullable MemberReader reader(@Nullable AnnotatedMember accessor) {
+    if (accessor == null) return null;
+    return bean -> {
+      if (mapper.serializationConfig().canOverrideAccessModifiers()) accessor.fixAccess(false);
+      return accessor.getValue(bean);
+    };
+  }
+
+  void verifyAttribute(
+      Object dto, MappingProperty attribute, @Nullable Object input, Class<?> rawType) {
+    var check =
+        presenceCheck(
+            attribute.type(),
+            input,
+            reader(attribute.accessor()),
+            MappingLocation.of("attributes", attribute.jsonapiName()));
+    if (check != null) check.verify(dto, rawType);
+  }
+
+  // Use the prepared tree and the original binding shape. Only paths to ordinary members need
+  // checks. A wrapped replacement or fully wrapped subtree requires no new accessor calls.
+  private @Nullable PresenceCheck presenceCheck(
+      JavaType type,
+      @Nullable Object input,
+      @Nullable MemberReader accessor,
+      MappingLocation location) {
+    PresenceMarker wrapper = input instanceof PresenceMarker marker ? marker : null;
+    Object expected = wrapper == null ? input : wrapper.value();
+    var children =
+        expected instanceof Map<?, ?> values
+            ? childChecks(type, values, location)
+            : List.<PresenceCheck>of();
+    if (wrapper != null
+        && children.isEmpty()
+        && (expected != null || !reachesOrdinaryMember(type, new HashSet<>()))) return null;
+    return new PresenceCheck(accessor, location, wrapper, expected != null, children);
+  }
+
+  // An omitted or null wrapper has no prepared children. Inspect only recursive PATCH shapes
+  // so a constructor cannot invent an ordinary update behind that wrapper.
+  private boolean reachesOrdinaryMember(JavaType type, Set<JavaType> visited) {
+    if (!visited.add(type)) return false;
+    var shape = shared.typedShape(type);
+    return shape != null
+        && (shape.mixedAttribute()
+            || shape.members().stream()
+                .anyMatch(child -> reachesOrdinaryMember(child.declaredType(), visited)));
+  }
+
+  private List<PresenceCheck> childChecks(
+      JavaType type, Map<?, ?> values, MappingLocation location) {
+    var shape = shared.typedShape(type);
+    if (shape == null) return List.of();
+    List<PresenceCheck> checks = new ArrayList<>();
+    for (var child : shape.members()) {
+      var check =
+          presenceCheck(
+              child.declaredType(),
+              values.get(child.wireName()),
+              child.reader(),
+              location.append(child.wireName()));
+      if (check != null) checks.add(check);
+    }
+    return checks;
+  }
+
+  private record PresenceCheck(
+      @Nullable MemberReader accessor,
+      MappingLocation location,
+      @Nullable PresenceMarker wrapper,
+      boolean supplied,
+      List<PresenceCheck> children) {
+    void verify(Object bean, Class<?> rawType) {
+      Object actual = read(bean, rawType);
+      if (!supplied && actual != null) {
+        throw new JsonApiMappingException(
+            MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
+            rawType,
+            location,
+            "Construction created a PATCH value for an omitted or null attribute");
+      }
+      if (supplied && actual == null) {
+        throw new JsonApiMappingException(
+            MappingDiagnostic.UNSUPPORTED_ATTRIBUTE_VALUE,
+            rawType,
+            location,
+            "A supplied PATCH attribute cannot become omission");
+      }
+      if (actual != null) {
+        for (var child : children) child.verify(actual, rawType);
+      }
+    }
+
+    private @Nullable Object read(Object bean, Class<?> rawType) {
+      Object actual;
+      try {
+        actual = Objects.requireNonNull(accessor).read(bean);
+      } catch (RuntimeException failure) {
+        throw new JsonApiMappingException(
+            MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
+            rawType,
+            location,
+            "Cannot read the bound PATCH attribute",
+            failure);
+      }
+      if (wrapper == null) return actual;
+      if (!wrapper.present() && actual instanceof PatchPresence.Omitted<?>) return null;
+      if (!wrapper.present() || !(actual instanceof PatchPresence.Present<?>(var value))) {
+        throw new JsonApiMappingException(
+            MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
+            rawType,
+            location,
+            "Construction changed PATCH wrapper presence");
+      }
+      Object inner = value;
+      while (inner instanceof Optional<?> optional) inner = optional.orElse(null);
+      return inner;
+    }
   }
 
   private static int configHash(DeserializationConfig config) {

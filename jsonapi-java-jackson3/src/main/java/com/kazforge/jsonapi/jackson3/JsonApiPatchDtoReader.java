@@ -28,10 +28,11 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>{@link #readValue} decodes and aggregate-validates through a factory-composed {@link
  * DocumentReadContext} ({@link PrimaryDataKind#RESOURCE} with {@link
- * DocumentUsage#UPDATE_REQUEST}), then binds the whole update into the PATCH DTO: patchable
- * attributes and relationships declared as {@link com.kazforge.jsonapi.patch.PatchPresence} receive
- * {@code omitted()}, {@code present(value)}, or {@code present(null)} (explicit JSON {@code null} /
- * null relationship linkage), and the identifier binds through {@link IdentifierConverter}. {@link
+ * DocumentUsage#UPDATE_REQUEST}), then binds the whole update into the PATCH DTO. Ordinary
+ * reference attributes reserve null for omission and reject explicit null. Attributes and
+ * relationships declared as {@link com.kazforge.jsonapi.patch.PatchPresence} receive {@code
+ * omitted()}, {@code present(value)}, or {@code present(null)} (explicit JSON {@code null} / null
+ * relationship linkage), and the identifier binds through {@link IdentifierConverter}. {@link
  * #fromDocument} binds without re-validation. Codec and aggregate failures stay {@link
  * com.kazforge.jsonapi.diagnostic.JsonApiDocumentReadException}; bind failures stay {@link
  * com.kazforge.jsonapi.diagnostic.JsonApiMappingException} with resource-relative pointers and are

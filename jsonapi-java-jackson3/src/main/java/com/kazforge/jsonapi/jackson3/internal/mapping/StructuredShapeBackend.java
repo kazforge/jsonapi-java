@@ -40,6 +40,12 @@ interface StructuredShapeBackend<T> {
   /** Returns the single type argument of an exact {@link java.util.Optional}{@code <T>}. */
   T optionalInner(T type);
 
+  /** Whether this type can preserve ordinary PATCH omission as a Java null. */
+  boolean ordinaryReference(T type);
+
+  /** Check newly supported replacement targets for unreachable nested presence declarations. */
+  boolean containsPresence(T type);
+
   /** True when {@code type} is a Java primitive. */
   boolean isPrimitive(T type);
 

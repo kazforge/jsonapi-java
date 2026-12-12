@@ -52,7 +52,8 @@ final class MappingFakeStructuredShapeBackend implements StructuredShapeBackend<
             || declaredType.startsWith("present:")
             || declaredType.startsWith("omitted:"),
         wrapperCustomization,
-        deserializationCustomization);
+        deserializationCustomization,
+        null);
   }
 
   @SafeVarargs
@@ -87,6 +88,16 @@ final class MappingFakeStructuredShapeBackend implements StructuredShapeBackend<
   @Override
   public String optionalInner(String type) {
     return type.substring("optional:".length());
+  }
+
+  @Override
+  public boolean ordinaryReference(String type) {
+    return !isPrimitive(type);
+  }
+
+  @Override
+  public boolean containsPresence(String type) {
+    return false;
   }
 
   @Override

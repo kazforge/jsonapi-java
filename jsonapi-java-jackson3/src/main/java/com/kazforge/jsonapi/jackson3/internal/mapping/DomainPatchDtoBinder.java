@@ -37,12 +37,12 @@ import tools.jackson.databind.json.JsonMapper;
  * adapter resolves the declared shape and configured mapper against the unwrapped {@code
  * PatchPresence} inner type.
  *
- * <p>Supplied atomic members retain their JSON-compatible wire values in a synthetic property map
- * as an internal {@link com.kazforge.jsonapi.jackson3.internal.mapping.PresenceMarker}; the marker
- * deserializer performs the sole inner-type conversion while the bean is constructed with a single
- * {@link JsonMapper#convertValue(Object, JavaType)}. Creators, deserializers, converters, and
- * configured modules therefore remain authoritative. Omitted members bind to {@code
- * PatchPresence.omitted()}. Document {@code included} is never read.
+ * <p>Ordinary attributes reserve null for omission. Wrapped attributes retain their JSON-compatible
+ * wire values inside an internal {@link PresenceMarker}. The marker deserializer performs the sole
+ * inner-type conversion while the bean is constructed with a single {@link
+ * JsonMapper#convertValue(Object, JavaType)}. Creators, deserializers, converters, and configured
+ * modules therefore remain authoritative. Omitted wrappers bind to {@code PatchPresence.omitted()}.
+ * Document {@code included} is never read.
  */
 public final class DomainPatchDtoBinder implements TypedPatchBackend<MappingProperty, JavaType> {
 
@@ -69,7 +69,7 @@ public final class DomainPatchDtoBinder implements TypedPatchBackend<MappingProp
     this.converter = new PatchMemberConverter(mapper, identifierConverter, linkageMappers);
     this.structuredBinder = new StructuredValueBinder(mapper);
     this.wholeMetaTarget = new WholeMetaTarget(mapper);
-    this.binder = new TypedPatchBinder<>(this, structuredBinder::typedMemberValue);
+    this.binder = new TypedPatchBinder<>(this, structuredBinder);
   }
 
   /** Binds one resource object into a PATCH DTO instance of {@code targetType}. */
@@ -148,6 +148,17 @@ public final class DomainPatchDtoBinder implements TypedPatchBackend<MappingProp
   }
 
   @Override
+  public boolean acceptsOrdinaryAttribute(
+      JavaType targetType, TypedPatchProperty<MappingProperty, JavaType> property) {
+    return structuredBinder.ordinaryReference(property.declaredType())
+        && cache.resolveRead(targetType).attributes().stream()
+            .anyMatch(p ->
+                p.externalName().equals(property.externalName())
+                    && p.deserializable()
+                    && p.type().equals(property.declaredType()));
+  }
+
+  @Override
   public Object parseIdentity(String wireIdentifier, Class<?> rawType) {
     return converter.parseIdentity(wireIdentifier, rawType);
   }
@@ -170,15 +181,21 @@ public final class DomainPatchDtoBinder implements TypedPatchBackend<MappingProp
         mapping.constructionStartsByJacksonName(ID_LOCATION, null);
     MappingProperty identifierProperty = identifier == null ? null : identifier.token();
     try {
-      return BeanConstruction.convertBean(
-          mapper,
-          properties,
-          targetType,
-          rawType,
-          (failure, ignored) ->
-              structuredBinder.translateConstructionPath(
-                  BeanConstruction.pathNames(failure), startsByJacksonName),
-          cache.creatorPropertyNames(targetType));
+      Object dto =
+          BeanConstruction.convertBean(
+              mapper,
+              properties,
+              targetType,
+              rawType,
+              (failure, ignored) ->
+                  structuredBinder.translateConstructionPath(
+                      BeanConstruction.pathNames(failure), startsByJacksonName),
+              cache.creatorPropertyNames(targetType));
+      for (MappingProperty attribute : mapping.attributes()) {
+        structuredBinder.verifyAttribute(
+            dto, attribute, properties.get(attribute.externalName()), rawType);
+      }
+      return dto;
     } catch (JsonApiMappingException e) {
       if (isIdentifierConstructionFailure(e, identifierProperty)) {
         Throwable cause = e.getCause() == null ? e : e.getCause();

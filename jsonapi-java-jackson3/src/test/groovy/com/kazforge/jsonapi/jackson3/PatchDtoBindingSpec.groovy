@@ -112,6 +112,7 @@ class PatchDtoBindingSpec extends Specification {
       ResourceIdentifier.of("comments", "c2")
     ]))
     "patch-dto-identity-only" | "identity-other-id" | ArticlePatch.class | new ArticlePatch("7", PatchPresence.omitted(), PatchPresence.omitted(), PatchPresence.omitted(), PatchPresence.omitted())
+    "patch-dto-ordinary-attribute" | "title-only" | NonPatchPresencePatch.class | new NonPatchPresencePatch("1", "T")
     "patch-dto-conventional-id" | "title-only" | ConventionalIdPatch.class | new ConventionalIdPatch("1", PatchPresence.present("T"))
     "patch-dto-nested-multi-level" | "address-street-and-geo-lat" | ArticleWithGeoPatch.class | new ArticleWithGeoPatch("1", PatchPresence.present(new AddressWithGeoPatch(PatchPresence.present("S"), PatchPresence.present(new GeoPatch(PatchPresence.present("1"), PatchPresence.omitted())))))
     "patch-dto-nested-optional-object" | "address-street" | ArticleWithOptionalAddressPatch.class | new ArticleWithOptionalAddressPatch("1", PatchPresence.present(Optional.of(new AddressPatch(PatchPresence.present("S"), PatchPresence.omitted()))))
@@ -121,7 +122,7 @@ class PatchDtoBindingSpec extends Specification {
     "patch-dto-nested-generic-javatype" | "box-numbers" | ArticleWithBoxPatch.class | new ArticleWithBoxPatch("1", PatchPresence.present(new BoxPatch<Integer>(PatchPresence.present([1, 2]))))
     "patch-dto-nested-container-atomic-set" | "address-street-aliases" | ArticleWithContainerAddressPatch.class | new ArticleWithContainerAddressPatch("1", PatchPresence.present(new AddressWithContainersPatch(PatchPresence.present("S"), PatchPresence.present(["a", "b"] as Set), PatchPresence.omitted(), PatchPresence.omitted())))
     "patch-dto-nested-container-atomic-map" | "address-street-scores" | ArticleWithContainerAddressPatch.class | new ArticleWithContainerAddressPatch("1", PatchPresence.present(new AddressWithContainersPatch(PatchPresence.present("S"), PatchPresence.omitted(), PatchPresence.omitted(), PatchPresence.present([x: 1, y: 2]))))
-    "patch-dto-nested-invalid-shape-omitted" | "identity-only" | ArticleWithMixedAddressPatch.class | new ArticleWithMixedAddressPatch("1", PatchPresence.omitted())
+    "patch-dto-nested-mixed-shape-omitted" | "identity-only" | ArticleWithMixedAddressPatch.class | new ArticleWithMixedAddressPatch("1", PatchPresence.omitted())
     "patch-dto-javabean-nested-partial" | "address-street" | MutableArticleWithAddressPatch.class | new MutableArticleWithAddressPatch("1", PatchPresence.present(new MutableAddressPatch(PatchPresence.present("S"), PatchPresence.omitted())))
     "patch-dto-meta-recursive-resource-and-relationship" | "meta-source-note-author-meta" | ArticleWithMetaPatch.class | new ArticleWithMetaPatch("1", PatchPresence.present("T"), PatchPresence.present(ResourceIdentifier.of("people", "p1")), PatchPresence.present(new ArticleMetaPatch(PatchPresence.present("cms"), PatchPresence.present("n"))), PatchPresence.present(new AuthorMeta("Alice")))
     "patch-dto-meta-atomic-map" | "meta-map-with-relationship" | ArticleWithMapMetaPatch.class | new ArticleWithMapMetaPatch("1", PatchPresence.present("T"), identifierPresence(ResourceIdentifier.of("people", "p1")), mapPresence(objectMap("source", "cms")), mapPresence(objectMap("displayName", "Alice")))
@@ -159,7 +160,6 @@ class PatchDtoBindingSpec extends Specification {
     "patch-dto-unknown-relationship" | "relationship-unknown-member" | ArticlePatch.class | MappingDiagnostic.UNKNOWN_PATCH_MEMBER | "/relationships/bogus"
     "patch-dto-identifier-conversion-failure" | "things-identifier-not-an-integer" | IntIdPatch.class | MappingDiagnostic.IDENTIFIER_CONVERSION_FAILED | "/id"
     "patch-dto-relationship-cardinality-mismatch" | "relationship-cardinality-mismatch" | ArticlePatch.class | MappingDiagnostic.RELATIONSHIP_CARDINALITY_MISMATCH | "/relationships/author/data"
-    "patch-dto-declaration-non-patch-presence" | "title-only" | NonPatchPresencePatch.class | MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE | "/attributes/title"
     "patch-dto-declaration-raw-patch-presence" | "title-only" | RawPatchPresencePatch.class | MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE | "/attributes/title"
     "patch-dto-declaration-direct-present" | "title-only" | DirectPresentPatch.class | MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE | "/attributes/title"
     "patch-dto-declaration-unannotated-member" | "note-attribute" | UnannotatedPatch.class | MappingDiagnostic.UNKNOWN_PATCH_MEMBER | "/attributes/note"
