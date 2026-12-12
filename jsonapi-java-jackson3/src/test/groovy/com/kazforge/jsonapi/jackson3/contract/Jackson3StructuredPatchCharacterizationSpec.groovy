@@ -20,6 +20,7 @@ import com.kazforge.jsonapi.fixtures.domainpatch.ArticleWithMapMeta
 import com.kazforge.jsonapi.fixtures.domainpatch.ArticleWithMapMetaPatch
 import com.kazforge.jsonapi.fixtures.domainpatch.ArticleWithMixedAddressPatch
 import com.kazforge.jsonapi.fixtures.domainpatch.ArticleWithOptionalAddress
+import com.kazforge.jsonapi.fixtures.domainpatch.MixedAddressPatch
 import com.kazforge.jsonapi.fixtures.domainpatch.PatchPresenceAddressPatchArticle
 import com.kazforge.jsonapi.patch.PatchChange
 import com.kazforge.jsonapi.patch.PatchPresence
@@ -132,16 +133,15 @@ class Jackson3StructuredPatchCharacterizationSpec extends Specification {
     ]
   }
 
-  def "rejects a mixed typed nested shape at the attribute pointer"() {
+  def "binds a mixed typed nested shape and keeps an omitted ordinary field null"() {
     when:
-    api().patches().readPatch(
+    def result = api().patches().readPatch(
         '{"data":{"type":"articles","id":"1","attributes":{"address":{"street":"S"}}}}',
         ArticleWithMixedAddressPatch)
 
     then:
-    def ex = thrown(JsonApiMappingException)
-    ex.diagnostic() == MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE
-    ex.propertyPath() == "/attributes/address"
+    result == new ArticleWithMixedAddressPatch("1",
+        PatchPresence.present(new MixedAddressPatch(PatchPresence.present("S"), null)))
   }
 
   def "rejects a low-level presence-aware nested shape at the attribute pointer"() {

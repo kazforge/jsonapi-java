@@ -18,9 +18,34 @@ application applies the update and handles authorization, business rules, and pe
 
 ## Typed update presence {#typed-update-presence}
 
-An ordinary Java field can be null whether the client omitted it or sent JSON `null`.
-Wrap each patchable member in `PatchPresence<T>` to tell the two cases apart.
-Leave the resource ID unwrapped.
+Choose presence per attribute. A nullable reference such as `Boolean`, `Integer`, or `String`
+represents two states. Java `null` means the client omitted the attribute. Apply any supplied
+value, including `false`, `0`, or an empty list. A supplied JSON `null` or a value converted to
+Java `null` fails with `UNSUPPORTED_ATTRIBUTE_VALUE` at the attribute path. Use
+`PatchPresence<T>` for attributes that also accept explicit null.
+
+```java
+@JsonApiResource(type = "items")
+record Item(@JsonApiId String id, @JsonApiAttribute Boolean checked,
+            @JsonApiAttribute PatchPresence<String> note) {}
+
+Item patch = api.patches().readPatch(
+    """
+    {"data":{"type":"items","id":"42","attributes":{"checked":false}}}
+    """, Item.class);
+// patch.checked() is false and patch.note().isOmitted() is true.
+```
+
+The same calls accept a DTO with only ordinary attributes. Use readable, writable properties
+with matching types, side-effect-free accessors and constructors that preserve nulls. Primitive
+attributes, ordinary `Optional` fields and property-level converters are unsupported. A default
+that turns an omitted attribute into a value fails with `INVALID_PATCH_PROPERTY_TYPE`.
+Application validation still sees omitted ordinary fields as null. When reusing a DTO with
+required fields, select appropriate validation groups.
+
+### Three states with PatchPresence
+
+Leave the resource ID unwrapped. Relationships and meta still require wrappers.
 
 ```java
 import com.kazforge.jsonapi.annotation.JsonApiAttribute;
@@ -170,9 +195,18 @@ be linked. Neither PATCH reader uses `included`.
 
 ## Structured attributes and containers {#structured-attributes-and-containers}
 
-JSON:API defines updates at the attribute level. Use a regular DTO for a whole-value replacement. For
-nested presence in structured attributes or resource-side `meta`, put `PatchPresence` on each nested
-member. Lists, sets, arrays, and maps remain whole-value replacements.
+JSON:API defines updates at the attribute level. An ordinary object is a whole-value replacement,
+even inside `PatchPresence<Address>`. Its children follow normal Jackson conversion and validation.
+Lists, sets, arrays and maps are also replacements.
+
+A structured attribute with a directly bindable `PatchPresence<T>` member opts into recursive
+binding. At that level the same two-state and three-state rules apply per member. For example,
+in `record Details(Boolean enabled, PatchPresence<String> note)`, `{"enabled":false}` leaves
+`note` omitted and `{"enabled":null}` fails. Adding the first wrapper changes the semantics of
+its siblings. Recursion stops at each ordinary replacement. Keep wrappers out of replacement
+contents, including container elements. Newly supported ordinary and mixed paths reject such
+declarations when binding a replacement. Recursive resource-side `meta` still requires wrappers
+on every nested member.
 
 ```java
 import com.kazforge.jsonapi.annotation.JsonApiAttribute;
@@ -289,7 +323,7 @@ while keeping containers atomic.
 ## Validation and mapping boundaries
 
 - Both readers require one resource object with `type` and `id`; `lid` alone is not enough.
-- Typed PATCH rejects unknown supplied members, wrapped IDs, and nested PATCH types that mix wrapped and unwrapped properties. Low-level commands skip unknown members but still fail if a mapped value cannot be converted.
+- Typed PATCH rejects unknown supplied members, wrapped IDs and malformed wrapper declarations. Low-level commands skip unknown members but still fail if a mapped value cannot be converted.
 - The configured Jackson mapper controls names and conversions. A property converter can make a bean-shaped attribute atomic. Object-valued `meta` and primitive nested targets cannot accept null.
 
 See [Diagnostics](diagnostics.md) for failure details.

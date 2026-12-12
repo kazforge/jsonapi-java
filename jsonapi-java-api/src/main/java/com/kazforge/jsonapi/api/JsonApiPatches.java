@@ -9,9 +9,10 @@ import java.lang.reflect.Type;
 /**
  * Level-1 presence-aware PATCH operations.
  *
- * <p>Typed {@code PatchPresence<T>} DTO binding ({@code readPatch} / {@code bindPatch}) is the
- * conventional path for ordinary callers: omitted members, explicit JSON {@code null} / null
- * linkage, and supplied values stay distinct in the bound DTO. {@link PatchCommand} ({@code
+ * <p>Typed DTO binding ({@code readPatch} / {@code bindPatch}) reserves Java null for omitted
+ * ordinary reference attributes and rejects explicit JSON null on them. Attributes may also use
+ * {@code PatchPresence<T>} to distinguish omission, explicit null and supplied values.
+ * Relationships and meta retain their wrapper requirements. {@link PatchCommand} ({@code
  * readCommand} / {@code bindCommand}) remains the explicit lower-level, generic, and infrastructure
  * projection of the same validated update document. Neither path depends on global resource-type
  * registration and neither reads {@code included}.

@@ -37,6 +37,9 @@ interface TypedPatchBackend<P, T> {
    */
   void validateRelationshipLinkageMeta(TypedPatchDefinition<P, T> definition, Class<?> rawType);
 
+  /** Whether an ordinary attribute has a matching, writable reference target. */
+  boolean acceptsOrdinaryAttribute(T targetType, TypedPatchProperty<P, T> property);
+
   /**
    * Parses one present wire identity string into the identifier property's construction value.
    * Failures surface as the backend's own {@code IDENTIFIER_CONVERSION_FAILED} diagnostic at {@code

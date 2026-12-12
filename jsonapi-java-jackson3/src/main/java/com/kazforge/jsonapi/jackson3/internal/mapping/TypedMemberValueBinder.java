@@ -5,8 +5,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Binds one supplied typed PATCH DTO member value into the JSON-compatible value placed inside a
- * {@link PresenceMarker}.
+ * Binds supplied typed PATCH values for attributes and whole meta.
  *
  * <p>Implemented by each adapter over its shared recursive structured-value engine, so the shared
  * typed PATCH orchestrator can assemble nested marker trees without depending on any Jackson
@@ -21,9 +20,19 @@ import org.jspecify.annotations.Nullable;
 @FunctionalInterface
 interface TypedMemberValueBinder<T> {
 
+  enum Scope {
+    META,
+    // A previously supported wrapper-only path retains its atomic Jackson conversion.
+    WRAPPED_ATTRIBUTES,
+    CHECK_REPLACEMENTS
+  }
+
   @Nullable Object typedMemberValue(
-      @Nullable Object wire,
-      T declaredPatchPresenceType,
-      MappingLocation pointer,
-      Class<?> rawType);
+      @Nullable Object wire, T type, MappingLocation pointer, Class<?> rawType, Scope scope);
+
+  /** Whole meta retains its all-wrapper recursion contract. */
+  default @Nullable Object typedMemberValue(
+      @Nullable Object wire, T type, MappingLocation pointer, Class<?> rawType) {
+    return typedMemberValue(wire, type, pointer, rawType, Scope.META);
+  }
 }
