@@ -3,6 +3,7 @@ package com.kazforge.jsonapi.jackson3.internal.mapping;
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
+import com.kazforge.jsonapi.jackson3.internal.mapping.StructuredShape.MemberReader;
 import com.kazforge.jsonapi.patch.PatchPresence;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -12,7 +13,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.DeserializationConfig;
@@ -271,7 +271,7 @@ final class StructuredValueBinder
   }
 
   // The same resolved shape that produced the synthetic input supplies its accessors.
-  private @Nullable Function<Object, @Nullable Object> reader(@Nullable AnnotatedMember accessor) {
+  private @Nullable MemberReader reader(@Nullable AnnotatedMember accessor) {
     if (accessor == null) return null;
     return bean -> {
       if (mapper.serializationConfig().canOverrideAccessModifiers()) accessor.fixAccess(false);
@@ -295,7 +295,7 @@ final class StructuredValueBinder
   private @Nullable PresenceCheck presenceCheck(
       JavaType type,
       @Nullable Object input,
-      @Nullable Function<Object, @Nullable Object> accessor,
+      @Nullable MemberReader accessor,
       MappingLocation location) {
     boolean wrapped = input instanceof PresenceMarker;
     Object expected = input instanceof PresenceMarker marker ? marker.value() : input;
@@ -325,7 +325,7 @@ final class StructuredValueBinder
   }
 
   private record PresenceCheck(
-      @Nullable Function<Object, @Nullable Object> accessor,
+      @Nullable MemberReader accessor,
       MappingLocation location,
       boolean wrapped,
       boolean supplied,
@@ -353,7 +353,7 @@ final class StructuredValueBinder
 
     private @Nullable Object read(Object bean, Class<?> rawType) {
       try {
-        Object actual = Objects.requireNonNull(accessor).apply(bean);
+        Object actual = Objects.requireNonNull(accessor).read(bean);
         if (!wrapped) return actual;
         Object inner = actual instanceof PatchPresence.Present<?>(var value) ? value : null;
         while (inner instanceof Optional<?> optional) inner = optional.orElse(null);

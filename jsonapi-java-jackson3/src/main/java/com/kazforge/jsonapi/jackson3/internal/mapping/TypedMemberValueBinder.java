@@ -1,7 +1,6 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping;
 
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -16,7 +15,6 @@ import org.jspecify.annotations.Nullable;
  *
  * @param <T> opaque backend-native type token
  */
-@NullMarked
 @FunctionalInterface
 interface TypedMemberValueBinder<T> {
 

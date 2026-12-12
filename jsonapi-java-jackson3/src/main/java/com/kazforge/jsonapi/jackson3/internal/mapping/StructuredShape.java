@@ -2,7 +2,6 @@ package com.kazforge.jsonapi.jackson3.internal.mapping;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -80,6 +79,12 @@ record StructuredShape<T>(List<Member<T>> members) {
     return true;
   }
 
+  /** Reads a possibly null result from a non-null constructed bean. */
+  @FunctionalInterface
+  interface MemberReader {
+    @Nullable Object read(Object bean);
+  }
+
   /**
    * One visible, bindable member of a structured shape with its native facts.
    *
@@ -93,7 +98,7 @@ record StructuredShape<T>(List<Member<T>> members) {
       boolean presenceAttempt,
       boolean wrapperCustomization,
       boolean deserializationCustomization,
-      @Nullable Function<Object, @Nullable Object> reader) {
+      @Nullable MemberReader reader) {
 
     public Member {
       Objects.requireNonNull(internalName, "internalName");

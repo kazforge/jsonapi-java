@@ -2,7 +2,17 @@ package com.kazforge.jsonapi.jackson3
 
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
-import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.*
+import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Address
+import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Bridge
+import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Details
+import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Hidden
+import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Initialized
+import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Mixed
+import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Plain
+import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Primitive
+import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Roles
+import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Unsupported
+import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Wrapped
 import com.kazforge.jsonapi.mapping.BindingSource.Presence
 import com.kazforge.jsonapi.patch.PatchPresence
 import spock.lang.Specification
