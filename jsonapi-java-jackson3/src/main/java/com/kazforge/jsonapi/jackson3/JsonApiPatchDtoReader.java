@@ -32,11 +32,12 @@ import tools.jackson.databind.json.JsonMapper;
  * reference attributes reserve null for omission and reject explicit null. Attributes and
  * relationships declared as {@link com.kazforge.jsonapi.patch.PatchPresence} receive {@code
  * omitted()}, {@code present(value)}, or {@code present(null)} (explicit JSON {@code null} / null
- * relationship linkage), and the identifier binds through {@link IdentifierConverter}. {@link
- * #fromDocument} binds without re-validation. Codec and aggregate failures stay {@link
- * com.kazforge.jsonapi.diagnostic.JsonApiDocumentReadException}; bind failures stay {@link
- * com.kazforge.jsonapi.diagnostic.JsonApiMappingException} with resource-relative pointers and are
- * never prefixed with {@code /data}.
+ * relationship linkage). A {@link com.kazforge.jsonapi.annotation.JsonApiPatchPresence} wrapper
+ * represents the same states using its annotated components. The identifier binds through {@link
+ * IdentifierConverter}. {@link #fromDocument} binds without re-validation. Codec and aggregate
+ * failures stay {@link com.kazforge.jsonapi.diagnostic.JsonApiDocumentReadException}; bind failures
+ * stay {@link com.kazforge.jsonapi.diagnostic.JsonApiMappingException} with resource-relative
+ * pointers and are never prefixed with {@code /data}.
  *
  * <p>Close/ownership rules match {@link JsonApiDocumentReader}: convenience overloads close parsers
  * they create; caller-owned streams and parsers stay open. Construct via {@link
@@ -63,7 +64,7 @@ public final class JsonApiPatchDtoReader {
     this.documentReader = new JsonApiDocumentReader(base, readContext);
     this.binderMapper =
         base.rebuild()
-            .addModule(new PatchPresenceModule())
+            .addModule(new PatchPresenceModule(base.serializationConfig()))
             .addModule(new MetaBindingModule())
             .addModule(new ResourceReferenceModule())
             .build();

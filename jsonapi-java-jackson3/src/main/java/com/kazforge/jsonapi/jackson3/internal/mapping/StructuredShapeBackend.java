@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
  * @param <T> opaque backend-native type token
  */
 @NullMarked
-interface StructuredShapeBackend<T> {
+interface StructuredShapeBackend<T> extends PresenceMarker.Factory<T> {
 
   /**
    * Resolves the structured shape of {@code type} when it is a traversable bean, or {@code null}
@@ -28,10 +28,10 @@ interface StructuredShapeBackend<T> {
    */
   @Nullable StructuredShape<T> shapeOf(T type);
 
-  /** True when {@code type} is exactly {@code PatchPresence<T>} with one type argument. */
+  /** True for a supported presence wrapper with one type argument. */
   boolean isPatchPresence(T type);
 
-  /** Returns the single type argument of an exact {@code PatchPresence<T>}. */
+  /** Returns the single type argument of a presence wrapper. */
   T patchPresenceInner(T type);
 
   /** True when {@code type} is exactly {@link java.util.Optional}{@code <T>}. */
@@ -44,7 +44,7 @@ interface StructuredShapeBackend<T> {
   boolean ordinaryReference(T type);
 
   /** Check newly supported replacement targets for unreachable nested presence declarations. */
-  boolean containsPresence(T type);
+  boolean invalidReplacement(T declared, T effective, TypedMemberValueBinder.Scope scope);
 
   /** True when {@code type} is a Java primitive. */
   boolean isPrimitive(T type);

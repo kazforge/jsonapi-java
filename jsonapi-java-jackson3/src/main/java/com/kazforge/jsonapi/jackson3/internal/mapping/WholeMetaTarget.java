@@ -20,9 +20,9 @@ import tools.jackson.databind.type.LogicalType;
  * <p>The mapping cache/resolver is deliberately kind-agnostic; each consuming entry point validates
  * its own role's wrapper chain against these rules. Read/write and low-level domain mappings allow
  * at most one {@link Optional} wrapper around a Bean / {@link Map} / {@link Object} target; typed
- * PATCH DTOs allow exactly one {@code PatchPresence<T>} wrapper and at most one {@link Optional}
- * inside it. Identifier meta on an opt-in {@code RelationshipLinkage<T, M>} follows the same
- * object-shape rule for {@code M}.
+ * PATCH DTOs allow exactly one presence wrapper and at most one {@link Optional} inside it.
+ * Identifier meta on an opt-in {@code RelationshipLinkage<T, M>} follows the same object-shape rule
+ * for {@code M}.
  *
  * <p>Whether an effective target is a legal whole-meta object target is decided by Jackson, not a
  * manually maintained scalar taxonomy: after rejecting primitives, containers, and the already
@@ -194,11 +194,11 @@ final class WholeMetaTarget {
   }
 
   /**
-   * Typed PATCH DTO rule: exactly one PatchPresence, at most one Optional inside, then
+   * Typed PATCH DTO rule: exactly one presence wrapper, at most one Optional inside, then
    * Bean/Map/Object.
    */
   boolean validTypedPatchTarget(JavaType declared) {
-    if (!isPatchPresence(declared)) {
+    if (!WrapperCustomization.isPatchPresence(declared)) {
       return false;
     }
     JavaType inner = declared.containedType(0);
@@ -245,10 +245,6 @@ final class WholeMetaTarget {
           ValueDeserializer<?> deserializer = context.findRootValueDeserializer(type);
           return deserializer != null && deserializer.logicalType() == LogicalType.POJO;
         });
-  }
-
-  private static boolean isPatchPresence(JavaType type) {
-    return type.getRawClass() == PatchPresence.class && type.containedTypeCount() == 1;
   }
 
   private static boolean isOptional(JavaType type) {

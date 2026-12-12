@@ -21,7 +21,7 @@ public interface BoundResource<T> {
    * resource at {@code /data}. Names are not dotted paths, JSON Pointers, or a validation-path
    * grammar; numeric names remain property names when traversing an object.
    *
-   * <p>{@code PatchPresence} and {@code Optional} wrappers are transparent and contribute no path
+   * <p>Supported presence and {@code Optional} wrappers are transparent and contribute no path
    * segment. Callers adapting a validation path remove wrapper-extraction nodes using the
    * validator's node/type information, never by blindly removing strings named {@code value}: real
    * properties with that name remain significant.

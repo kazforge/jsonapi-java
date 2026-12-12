@@ -13,8 +13,10 @@ package: [`@JsonApiResource`](src/main/java/com/kazforge/jsonapi/annotation/Json
 [`@JsonApiLocalId`](src/main/java/com/kazforge/jsonapi/annotation/JsonApiLocalId.java),
 [`@JsonApiAttribute`](src/main/java/com/kazforge/jsonapi/annotation/JsonApiAttribute.java),
 [`@JsonApiRelationship`](src/main/java/com/kazforge/jsonapi/annotation/JsonApiRelationship.java),
-[`@JsonApiMeta`](src/main/java/com/kazforge/jsonapi/annotation/JsonApiMeta.java), and
-[`@JsonApiRelationshipMeta`](src/main/java/com/kazforge/jsonapi/annotation/JsonApiRelationshipMeta.java).
+[`@JsonApiMeta`](src/main/java/com/kazforge/jsonapi/annotation/JsonApiMeta.java),
+[`@JsonApiRelationshipMeta`](src/main/java/com/kazforge/jsonapi/annotation/JsonApiRelationshipMeta.java), and
+[`@JsonApiPatchPresence`](src/main/java/com/kazforge/jsonapi/annotation/JsonApiPatchPresence.java)
+with its `@Flag` and `@Value` markers for record components, fields or getters.
 
 Annotations assign roles only. Configured Jackson owns property discovery, visibility, external
 names, mix-ins, creators, and conversion. `@JsonApiResource.type()` is JSON:API semantic data rather

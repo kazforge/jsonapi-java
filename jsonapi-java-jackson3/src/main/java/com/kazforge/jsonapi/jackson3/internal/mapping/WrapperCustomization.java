@@ -19,20 +19,40 @@ final class WrapperCustomization {
 
   private WrapperCustomization() {}
 
-  /** True when {@code type} is exactly {@code PatchPresence<T>} with one type argument. */
+  /** True for a parameterized built-in or application-owned presence wrapper. */
   static boolean isPatchPresence(JavaType type) {
-    return type.getRawClass() == PatchPresence.class && type.containedTypeCount() == 1;
+    return type.containedTypeCount() == 1
+        && (type.getRawClass() == PatchPresence.class || PresenceWrapper.marked(type));
+  }
+
+  static boolean invalidWrapper(
+      JsonMapper mapper, JavaType owner, JavaType type, @Nullable AnnotatedMember member) {
+    if (!PresenceWrapper.marked(type)) return false;
+    if (!isPatchPresence(type) || member == null || ResolvedTypeSupport.unresolved(owner, member)) {
+      return true;
+    }
+    JavaType payload = type.containedType(0);
+    return isPresenceAttempt(payload)
+        || ResolvedTypeSupport.isRawGeneric(payload)
+        || layout(mapper, type) == null;
+  }
+
+  static @Nullable PresenceWrapper layout(JsonMapper mapper, JavaType type) {
+    if (!PresenceWrapper.marked(type)) return null;
+    var deserializer = mapper._deserializationContext().findRootValueDeserializer(type);
+    return deserializer instanceof PatchPresenceDeserializer presence ? presence.layout() : null;
   }
 
   /**
    * True when {@code type} is a presence-aware attempt: {@code PatchPresence}, {@code
-   * PatchPresence.Present}, or {@code PatchPresence.Omitted}.
+   * PatchPresence.Present}, {@code PatchPresence.Omitted}, or a marked application type.
    */
   static boolean isPresenceAttempt(JavaType type) {
     Class<?> raw = type.getRawClass();
     return raw == PatchPresence.class
         || raw == PatchPresence.Present.class
-        || raw == PatchPresence.Omitted.class;
+        || raw == PatchPresence.Omitted.class
+        || PresenceWrapper.marked(type);
   }
 
   /**

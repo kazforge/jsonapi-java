@@ -70,6 +70,44 @@ public record ArticlePatch(
 For `PatchPresence<Optional<T>>`, JSON `null` becomes `Present(Optional.empty())`. An omitted member
 is still `Omitted`.
 
+### Use your own presence wrapper
+
+If your application already owns a generic presence wrapper, mark its two properties explicitly.
+The Jackson 3 PATCH reader accepts it alongside `PatchPresence` and ordinary attributes.
+
+```java
+import com.kazforge.jsonapi.annotation.JsonApiAttribute;
+import com.kazforge.jsonapi.annotation.JsonApiId;
+import com.kazforge.jsonapi.annotation.JsonApiPatchPresence;
+import com.kazforge.jsonapi.annotation.JsonApiResource;
+
+@JsonApiPatchPresence
+record Field<T>(@JsonApiPatchPresence.Flag boolean supplied,
+                @JsonApiPatchPresence.Value T content) {}
+
+@JsonApiResource(type = "articles")
+record Edit(@JsonApiId String id, @JsonApiAttribute Field<String> title) {}
+
+Edit edit = api.patches().readPatch(body, Edit.class);
+```
+
+An omitted title gives `Field(false, null)`, explicit null gives `Field(true, null)`, and
+`"New"` gives `Field(true, "New")`. Use one resolved type argument. The two components can have
+any names and either order. Records use the canonical constructor.
+
+For an immutable class, mark two Jackson-visible getters or final fields instead. Use final
+instance fields and one explicit `@JsonCreator(mode = JsonCreator.Mode.PROPERTIES)` constructor or static
+factory with two matching `@JsonProperty` parameters. A factory such as
+`static <U> Field<U> of(boolean supplied, U content)` must use the same type variable for
+the payload and result. Setters, builders and delegating creators are unsupported.
+
+Creators and accessors must preserve both states of the flag and accept a nullable payload.
+Jackson converts the payload once, including any configured null value. The same recursion
+and replacement rules apply to all wrappers.
+
+For Jakarta Validation constraints on `T`, register a `ValueExtractor` for your wrapper that
+emits the payload only when supplied, including explicit null.
+
 ### Three basic update requests
 
 The article starts with the title “Working with JSON:API” and the subtitle “A practical introduction.”
@@ -199,7 +237,7 @@ JSON:API defines updates at the attribute level. An ordinary object is a whole-v
 even inside `PatchPresence<Address>`. Its children follow normal Jackson conversion and validation.
 Lists, sets, arrays and maps are also replacements.
 
-A structured attribute with a directly bindable `PatchPresence<T>` member opts into recursive
+A structured attribute with a directly bindable presence wrapper opts into recursive
 binding. At that level the same two-state and three-state rules apply per member. For example,
 in `record Details(Boolean enabled, PatchPresence<String> note)`, `{"enabled":false}` leaves
 `note` omitted and `{"enabled":null}` fails. Adding the first wrapper changes the semantics of

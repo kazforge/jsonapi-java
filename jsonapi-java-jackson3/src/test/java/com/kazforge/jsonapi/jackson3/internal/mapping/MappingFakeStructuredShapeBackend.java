@@ -96,7 +96,8 @@ final class MappingFakeStructuredShapeBackend implements StructuredShapeBackend<
   }
 
   @Override
-  public boolean containsPresence(String type) {
+  public boolean invalidReplacement(
+      String declared, String effective, TypedMemberValueBinder.Scope scope) {
     return false;
   }
 
