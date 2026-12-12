@@ -1,7 +1,6 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping;
 
 import com.kazforge.jsonapi.mapping.RelationshipLinkage;
-import com.kazforge.jsonapi.patch.PatchPresence;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
@@ -109,7 +108,7 @@ final class MappingTypeSupport {
 
   static JavaType unwrapTransportWrappers(JavaType type) {
     JavaType current = type;
-    if (current.getRawClass() == PatchPresence.class && current.containedTypeCount() == 1) {
+    if (WrapperCustomization.isPatchPresence(current)) {
       current = current.containedType(0);
     }
     return unwrapOptionalType(current);

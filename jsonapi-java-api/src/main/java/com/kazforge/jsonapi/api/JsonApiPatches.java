@@ -11,11 +11,11 @@ import java.lang.reflect.Type;
  *
  * <p>Typed DTO binding ({@code readPatch} / {@code bindPatch}) reserves Java null for omitted
  * ordinary reference attributes and rejects explicit JSON null on them. Attributes may also use
- * {@code PatchPresence<T>} to distinguish omission, explicit null and supplied values.
- * Relationships and meta retain their wrapper requirements. {@link PatchCommand} ({@code
- * readCommand} / {@code bindCommand}) remains the explicit lower-level, generic, and infrastructure
- * projection of the same validated update document. Neither path depends on global resource-type
- * registration and neither reads {@code included}.
+ * {@code PatchPresence<T>} or an adapter-supported presence wrapper to distinguish omission,
+ * explicit null and supplied values. Relationships and meta retain their wrapper requirements.
+ * {@link PatchCommand} ({@code readCommand} / {@code bindCommand}) remains the explicit
+ * lower-level, generic, and infrastructure projection of the same validated update document.
+ * Neither path depends on global resource-type registration and neither reads {@code included}.
  *
  * <p>Both paths describe requested changes only. They do not authorize a request, load domain
  * state, resolve conflicts, or apply mutations; applications own those decisions.

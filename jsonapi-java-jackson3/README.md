@@ -47,8 +47,8 @@ Create reads and typed PATCH support `WithSources` and capture sources without r
 `bindPatchWithSources` reuses the validated document. Binding diagnostics use resource-relative
 locations. Successful source locations are document-relative.
 
-Jackson follows the configured mapper's effective bean properties and supported `PatchPresence`
-and `Optional` wrappers. It tracks indices in stock, index-preserving arrays and lists (`ArrayList`,
+Jackson follows the configured mapper's effective bean properties, `PatchPresence`,
+`@JsonApiPatchPresence` wrappers and supported `Optional` wrappers. It tracks indices in stock, index-preserving arrays and lists (`ArrayList`,
 `LinkedList`). Set elements, indices in merged or null-skipping containers, and descendants of maps,
 opaque conversions, ambiguous nested names, or unproven polymorphic shapes remain unresolved.
 

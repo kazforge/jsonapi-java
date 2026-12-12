@@ -8,7 +8,6 @@ import com.kazforge.jsonapi.diagnostic.MappingLocation;
 import com.kazforge.jsonapi.jackson3.mapping.RelationshipLinkageMapper;
 import com.kazforge.jsonapi.mapping.BoundResource;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
-import com.kazforge.jsonapi.patch.PatchPresence;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -96,6 +95,16 @@ public final class DomainPatchDtoBinder implements TypedPatchBackend<MappingProp
   }
 
   private TypedPatchDefinition<MappingProperty, JavaType> toDefinition(ResourceMapping mapping) {
+    for (var property : ResolvedTypeSupport.allProperties(mapping)) {
+      if (WrapperCustomization.invalidWrapper(
+          mapper, mapping.domainType(), property.type(), property.accessor())) {
+        throw new JsonApiMappingException(
+            MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
+            mapping.domainType().getRawClass(),
+            ResolvedTypeSupport.location(property),
+            "Expected a parameterized PATCH presence wrapper with one boolean flag and one value of type T");
+      }
+    }
     for (MappingProperty relationship : mapping.relationships()) {
       ResolvedTypeSupport.requireResolvedReference(
           mapping.domainType(), relationship, relationship.accessor());
@@ -128,14 +137,10 @@ public final class DomainPatchDtoBinder implements TypedPatchBackend<MappingProp
         property,
         property.metadata(),
         declared,
-        isPatchPresenceType(declared),
+        WrapperCustomization.isPatchPresence(declared),
         WrapperCustomization.has(
             mapper, declared, property.accessor(), property.definition().getMutator()),
         meta && wholeMetaTarget.validTypedPatchTarget(property.definition().getPrimaryType()));
-  }
-
-  private static boolean isPatchPresenceType(JavaType type) {
-    return type.getRawClass() == PatchPresence.class && type.containedTypeCount() == 1;
   }
 
   // ============================== TypedPatchBackend ==============================
@@ -191,9 +196,12 @@ public final class DomainPatchDtoBinder implements TypedPatchBackend<MappingProp
                   structuredBinder.translateConstructionPath(
                       BeanConstruction.pathNames(failure), startsByJacksonName),
               cache.creatorPropertyNames(targetType));
-      for (MappingProperty attribute : mapping.attributes()) {
-        structuredBinder.verifyAttribute(
-            dto, attribute, properties.get(attribute.externalName()), rawType);
+      for (MappingProperty property : ResolvedTypeSupport.allProperties(mapping)) {
+        if (properties.get(property.externalName()) instanceof PresenceMarker
+            || property.role() == PropertyRole.ATTRIBUTE) {
+          structuredBinder.verifyMember(
+              dto, property, properties.get(property.externalName()), rawType);
+        }
       }
       return dto;
     } catch (JsonApiMappingException e) {

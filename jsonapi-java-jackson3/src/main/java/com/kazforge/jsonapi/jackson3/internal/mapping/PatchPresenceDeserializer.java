@@ -11,8 +11,9 @@ import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.exc.InvalidDefinitionException;
 
 /**
- * Minimal contextual deserializer that reconstructs {@link PatchPresence} from an internal {@link
- * PresenceMarker} object.
+ * Reconstructs {@link PatchPresence} or an application wrapper from the same internal {@link
+ * PresenceMarker}. Only the final constructor differs. Jackson converts the resolved payload once,
+ * without binding or naming the wrapper components as JSON properties.
  *
  * <p>{@link #createContextual} captures the property's single {@code PatchPresence} type argument
  * as the inner {@link JavaType}. {@code present=false} yields {@link PatchPresence#omitted()};
@@ -23,22 +24,33 @@ import tools.jackson.databind.exc.InvalidDefinitionException;
  * configuration.
  *
  * <p>The marker shape is strictly enforced: any input that is not an internal marker object with a
- * boolean {@code present} member (and only the {@code present}/{@code value} members) fails loudly
- * instead of silently reconstructing {@code Omitted()}.
+ * boolean or embedded {@code present} member (and only the {@code present}/{@code value} members)
+ * fails loudly instead of silently reconstructing {@code Omitted()}.
  */
-final class PatchPresenceDeserializer extends ValueDeserializer<PatchPresence<?>> {
+final class PatchPresenceDeserializer extends ValueDeserializer<Object> {
 
+  private static final String INVALID_MARKER = "Invalid internal PatchPresence marker: ";
   private static final String PRESENT = "present";
   private static final String VALUE = "value";
 
   private final @Nullable JavaType inner;
+  private final @Nullable PresenceWrapper layout;
 
   PatchPresenceDeserializer() {
-    this.inner = null;
+    this(null, null);
   }
 
-  private PatchPresenceDeserializer(JavaType inner) {
+  PatchPresenceDeserializer(PresenceWrapper layout) {
+    this(null, layout);
+  }
+
+  private PatchPresenceDeserializer(@Nullable JavaType inner, @Nullable PresenceWrapper layout) {
+    this.layout = layout;
     this.inner = inner;
+  }
+
+  @Nullable PresenceWrapper layout() {
+    return layout;
   }
 
   @Override
@@ -48,20 +60,28 @@ final class PatchPresenceDeserializer extends ValueDeserializer<PatchPresence<?>
         contextualType != null && contextualType.containedTypeCount() == 1
             ? contextualType.containedType(0)
             : ctxt.constructType(Object.class);
-    return new PatchPresenceDeserializer(resolvedInner);
+    return new PatchPresenceDeserializer(resolvedInner, layout);
   }
 
   @Override
-  public PatchPresence<?> deserialize(JsonParser parser, DeserializationContext ctxt) {
+  public Object deserialize(JsonParser parser, DeserializationContext ctxt) {
     JavaType innerType = inner != null ? inner : ctxt.constructType(Object.class);
     MarkerFields fields = readMarker(parser, ctxt, innerType);
-    if (!fields.present()) {
-      return PatchPresence.omitted();
+    Object value =
+        fields.present() && !fields.sawValue() ? nullValue(ctxt, innerType) : fields.value();
+    if (layout == null) {
+      return fields.present() ? PatchPresence.present(value) : PatchPresence.omitted();
     }
-    if (!fields.sawValue()) {
-      return PatchPresence.present(nullValue(ctxt, innerType));
+    if (fields.conversion() == null) {
+      return ctxt.reportInputMismatch(innerType, "Expected an internal PATCH wrapper marker");
     }
-    return PatchPresence.present(fields.value());
+    Object payload = fields.present() ? value : null;
+    fields.conversion().converted(payload);
+    try {
+      return layout.construct(fields.present(), payload);
+    } catch (ReflectiveOperationException failure) {
+      return ctxt.handleInstantiationProblem(layout.creator().getDeclaringClass(), value, failure);
+    }
   }
 
   private static MarkerFields readMarker(
@@ -69,8 +89,7 @@ final class PatchPresenceDeserializer extends ValueDeserializer<PatchPresence<?>
     if (!parser.isExpectedStartObjectToken()) {
       invalidMarker(ctxt, innerType, "expected an internal presence marker object");
     }
-    boolean sawPresent = false;
-    boolean present = false;
+    PresenceMarker flag = null;
     boolean sawValue = false;
     Object rawValue = null;
     JsonToken token = parser.nextToken();
@@ -78,12 +97,7 @@ final class PatchPresenceDeserializer extends ValueDeserializer<PatchPresence<?>
       String name = parser.currentName();
       parser.nextToken();
       if (PRESENT.equals(name)) {
-        if (parser.currentToken() != JsonToken.VALUE_TRUE
-            && parser.currentToken() != JsonToken.VALUE_FALSE) {
-          invalidMarker(ctxt, innerType, "'present' must be a boolean");
-        }
-        present = parser.getBooleanValue();
-        sawPresent = true;
+        flag = readFlag(parser, ctxt, innerType);
       } else if (VALUE.equals(name)) {
         sawValue = true;
         rawValue = readValueMember(parser, ctxt, innerType);
@@ -92,10 +106,23 @@ final class PatchPresenceDeserializer extends ValueDeserializer<PatchPresence<?>
       }
       token = parser.nextToken();
     }
-    if (!sawPresent) {
-      invalidMarker(ctxt, innerType, "missing 'present' member");
+    if (flag == null) {
+      return ctxt.reportInputMismatch(innerType, INVALID_MARKER + "missing 'present' member");
     }
-    return new MarkerFields(present, sawValue, rawValue);
+    return new MarkerFields(flag.present(), sawValue, rawValue, flag.conversion());
+  }
+
+  private static PresenceMarker readFlag(
+      JsonParser parser, DeserializationContext ctxt, JavaType innerType) {
+    if (parser.hasToken(JsonToken.VALUE_EMBEDDED_OBJECT)
+        && parser.getEmbeddedObject() instanceof PresenceMarker marker) {
+      return marker;
+    }
+    if (parser.hasToken(JsonToken.VALUE_TRUE) || parser.hasToken(JsonToken.VALUE_FALSE)) {
+      return new PresenceMarker(parser.getBooleanValue(), null);
+    }
+    return ctxt.reportInputMismatch(
+        innerType, INVALID_MARKER + "'present' must be a boolean or a wrapper marker");
   }
 
   private static @Nullable Object readValueMember(
@@ -108,7 +135,7 @@ final class PatchPresenceDeserializer extends ValueDeserializer<PatchPresence<?>
 
   private static void invalidMarker(
       DeserializationContext context, JavaType innerType, String detail) {
-    context.reportInputMismatch(innerType, "Invalid internal PatchPresence marker: " + detail);
+    context.reportInputMismatch(innerType, INVALID_MARKER + detail);
   }
 
   private static @Nullable Object nullValue(DeserializationContext context, JavaType innerType) {
@@ -122,5 +149,9 @@ final class PatchPresenceDeserializer extends ValueDeserializer<PatchPresence<?>
     return deserializer.getNullValue(context);
   }
 
-  private record MarkerFields(boolean present, boolean sawValue, @Nullable Object value) {}
+  private record MarkerFields(
+      boolean present,
+      boolean sawValue,
+      @Nullable Object value,
+      PresenceMarker.@Nullable Conversion conversion) {}
 }

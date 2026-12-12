@@ -61,11 +61,7 @@ final class ResolvedTypeSupport {
     if (member == null || MappingTypeSupport.referenceOccurrenceType(property.type()) == null) {
       return;
     }
-    Type signature = genericMemberType(member);
-    JavaType declaringType = owner.findSuperType(member.getDeclaringClass());
-    if (signature != null
-        && (containsWildcard(signature)
-            || (declaringType != null && containsUnresolved(signature, declaringType)))) {
+    if (unresolved(owner, member)) {
       throw new JsonApiMappingException(
           MappingDiagnostic.UNRESOLVED_GENERIC_TYPE,
           owner.getRawClass(),
@@ -74,7 +70,15 @@ final class ResolvedTypeSupport {
     }
   }
 
-  private static Iterable<MappingProperty> allProperties(ResourceMapping mapping) {
+  static boolean unresolved(JavaType owner, AnnotatedMember member) {
+    Type signature = genericMemberType(member);
+    JavaType declaringType = owner.findSuperType(member.getDeclaringClass());
+    return signature != null
+        && (containsWildcard(signature)
+            || (declaringType != null && containsUnresolved(signature, declaringType)));
+  }
+
+  static Iterable<MappingProperty> allProperties(ResourceMapping mapping) {
     java.util.List<MappingProperty> properties = new java.util.ArrayList<>();
     if (mapping.identifierProperty() != null) {
       properties.add(mapping.identifierProperty());
@@ -103,7 +107,7 @@ final class ResolvedTypeSupport {
             && hasUnresolvedRelationshipTarget(property.accessor().getType(), memberType));
   }
 
-  private static @Nullable Type genericMemberType(AnnotatedMember annotated) {
+  static @Nullable Type genericMemberType(AnnotatedMember annotated) {
     Member member = annotated.getMember();
     if (annotated instanceof AnnotatedParameter parameter && member instanceof Executable owner) {
       return owner.getGenericParameterTypes()[parameter.getIndex()];
@@ -181,7 +185,7 @@ final class ResolvedTypeSupport {
     return containsWildcard(memberType);
   }
 
-  private static boolean isRawGeneric(JavaType type) {
+  static boolean isRawGeneric(JavaType type) {
     return type.getRawClass().getTypeParameters().length > 0 && type.getBindings().isEmpty();
   }
 

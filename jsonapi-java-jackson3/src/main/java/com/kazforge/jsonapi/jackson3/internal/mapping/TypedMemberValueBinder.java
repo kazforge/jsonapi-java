@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
  * @param <T> opaque backend-native type token
  */
 @FunctionalInterface
-interface TypedMemberValueBinder<T> {
+interface TypedMemberValueBinder<T> extends PresenceMarker.Factory<T> {
 
   enum Scope {
     META,

@@ -77,6 +77,27 @@ class AnnotationMetaContractSpec extends Specification {
     JsonApiRelationshipMeta.declaredMethods*.name as Set == (["relationship"] as Set)
   }
 
+  def "PATCH wrapper and property roles are runtime markers"() {
+    expect:
+    assertRuntimeDocumented(marker)
+    marker.getAnnotation(Target).value().toSet() == targets.toSet()
+    marker.declaredMethods.length == 0
+
+    where:
+    marker | targets
+    JsonApiPatchPresence | [ElementType.TYPE]
+    JsonApiPatchPresence.Flag | [
+      ElementType.RECORD_COMPONENT,
+      ElementType.FIELD,
+      ElementType.METHOD
+    ]
+    JsonApiPatchPresence.Value | [
+      ElementType.RECORD_COMPONENT,
+      ElementType.FIELD,
+      ElementType.METHOD
+    ]
+  }
+
   private static void assertRuntimeDocumented(Class<?> annotationType) {
     assert annotationType.getAnnotation(Retention).value() == RetentionPolicy.RUNTIME
     assert annotationType.getAnnotation(Documented) != null

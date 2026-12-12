@@ -106,7 +106,7 @@ final class TypedPatchBinder<P, T> {
           ID_LOCATION,
           "PATCH DTO identifier '"
               + identifier.logicalName()
-              + "' must not be declared as PatchPresence on "
+              + "' must not use a presence wrapper on "
               + rawType.getName());
     }
     for (TypedPatchProperty<P, T> property : definition.attributes()) {
@@ -118,7 +118,7 @@ final class TypedPatchBinder<P, T> {
             MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
             rawType,
             attributeLocation(property),
-            "Expected a writable reference attribute or PatchPresence<T>");
+            "Expected a writable reference attribute or a PATCH presence wrapper");
       }
     }
     for (TypedPatchProperty<P, T> property : definition.relationships()) {
@@ -144,7 +144,7 @@ final class TypedPatchBinder<P, T> {
           memberLocation,
           "PATCH DTO member '"
               + property.logicalName()
-              + "' must be declared exactly as PatchPresence<T> without wrapper-level "
+              + "' requires a PATCH presence wrapper without wrapper-level "
               + "@JsonDeserialize/@JsonSerialize customization on "
               + rawType.getName());
     }
@@ -152,9 +152,9 @@ final class TypedPatchBinder<P, T> {
 
   /**
    * Whole-meta member validation for the typed PATCH DTO role: the shared patchable member
-   * authority (exactly {@code PatchPresence<T>}, no wrapper-level customization) plus, after
-   * unwrapping one {@code PatchPresence} and at most one {@link java.util.Optional}, an effective
-   * Bean / Map / Object target.
+   * authority (one presence wrapper, no wrapper-level customization) plus, after unwrapping one
+   * {@code PatchPresence} and at most one {@link java.util.Optional}, an effective Bean / Map /
+   * Object target.
    */
   private void validatePatchableMetaProperty(
       TypedPatchProperty<P, T> property, Class<?> rawType, MappingLocation memberLocation) {
@@ -166,7 +166,7 @@ final class TypedPatchBinder<P, T> {
           memberLocation,
           "PATCH DTO meta member '"
               + property.logicalName()
-              + "' must be PatchPresence<Bean|Map|Object> (with at most one Optional inside) on "
+              + "' requires a presence wrapper around Bean, Map or Object (with at most one Optional inside) on "
               + rawType.getName());
     }
   }
@@ -221,7 +221,9 @@ final class TypedPatchBinder<P, T> {
               : null;
       properties.put(
           property.externalName(),
-          property.patchPresence() ? new PresenceMarker(present, value) : value);
+          property.patchPresence()
+              ? typedMemberBinder.marker(property.declaredType(), present, value)
+              : value);
     }
   }
 
@@ -248,11 +250,14 @@ final class TypedPatchBinder<P, T> {
       if (data == null) {
         // Omitted, or a supplied mapped relationship lacking data (only reachable on the
         // non-revalidating fromDocument path): bind as Omitted, mirroring the low-level skip.
-        properties.put(property.externalName(), new PresenceMarker(false, null));
+        properties.put(
+            property.externalName(),
+            typedMemberBinder.marker(property.declaredType(), false, null));
         continue;
       }
       Object value = backend.convertRelationship(property, data);
-      properties.put(property.externalName(), new PresenceMarker(true, value));
+      properties.put(
+          property.externalName(), typedMemberBinder.marker(property.declaredType(), true, value));
     }
   }
 
@@ -273,13 +278,15 @@ final class TypedPatchBinder<P, T> {
       return;
     }
     if (resource.meta() == null) {
-      properties.put(property.externalName(), new PresenceMarker(false, null));
+      properties.put(
+          property.externalName(), typedMemberBinder.marker(property.declaredType(), false, null));
       return;
     }
     Object value =
         typedMemberBinder.typedMemberValue(
             resource.meta().members(), property.declaredType(), resourceMetaLocation(), rawType);
-    properties.put(property.externalName(), new PresenceMarker(true, value));
+    properties.put(
+        property.externalName(), typedMemberBinder.marker(property.declaredType(), true, value));
   }
 
   /**
@@ -315,14 +322,17 @@ final class TypedPatchBinder<P, T> {
     for (TypedPatchProperty<P, T> property : definition.relationshipMetaProperties()) {
       Relationship relationship = supplied == null ? null : supplied.get(property.jsonapiName());
       if (relationship == null || relationship.data() == null || relationship.meta() == null) {
-        properties.put(property.externalName(), new PresenceMarker(false, null));
+        properties.put(
+            property.externalName(),
+            typedMemberBinder.marker(property.declaredType(), false, null));
         continue;
       }
       MappingLocation location = relationshipMetaLocation(property.jsonapiName());
       Object value =
           typedMemberBinder.typedMemberValue(
               relationship.meta().members(), property.declaredType(), location, rawType);
-      properties.put(property.externalName(), new PresenceMarker(true, value));
+      properties.put(
+          property.externalName(), typedMemberBinder.marker(property.declaredType(), true, value));
     }
   }
 

@@ -35,7 +35,8 @@ class StructuredValueBinderSpec extends Specification {
   private static final MappingLocation META = MappingLocation.parse("/meta")
 
   private static JsonMapper mapper() {
-    JsonMapper.builder().addModule(new PatchPresenceModule()).build()
+    def base = JsonMapper.builder().build()
+    base.rebuild().addModule(new PatchPresenceModule(base.serializationConfig())).build()
   }
 
   def "typed engine binds a presence-aware shape from a non-attribute pointer"() {

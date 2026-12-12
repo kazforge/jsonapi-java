@@ -69,9 +69,9 @@ final class StructuredPatchBinder<T> implements TypedMemberValueBinder<T> {
     }
     StructuredShape<T> shape = shapeOf(effective);
     if (shape == null || !shape.hasPresenceAttempt()) {
-      if (scope == Scope.CHECK_REPLACEMENTS && backend.containsPresence(effective)) {
+      if (backend.invalidReplacement(type, effective, scope)) {
         throw invalidPatchPropertyType(
-            rawType, pointer, "PatchPresence cannot be bound inside a whole replacement");
+            rawType, pointer, "A PATCH wrapper cannot be bound inside a whole replacement");
       }
       return wire;
     }
@@ -116,7 +116,9 @@ final class StructuredPatchBinder<T> implements TypedMemberValueBinder<T> {
               ? typedMemberValue(
                   wire.get(name), member.declaredType(), pointer.append(name), rawType, scope)
               : null;
-      values.put(name, member.patchPresence() ? new PresenceMarker(present, value) : value);
+      values.put(
+          name,
+          member.patchPresence() ? backend.marker(member.declaredType(), present, value) : value);
     }
     return values;
   }
@@ -129,7 +131,7 @@ final class StructuredPatchBinder<T> implements TypedMemberValueBinder<T> {
         throw invalidPatchPropertyType(
             rawType,
             pointer.append(member.wireName()),
-            "Expected a nullable reference or PatchPresence<T>");
+            "Expected a nullable reference or a PATCH presence wrapper");
       }
       if (member.wrapperCustomization()) {
         throw invalidPatchPropertyType(
@@ -137,7 +139,7 @@ final class StructuredPatchBinder<T> implements TypedMemberValueBinder<T> {
             pointer.append(member.wireName()),
             "nested PATCH member '"
                 + member.wireName()
-                + "' must not carry wrapper-level @JsonDeserialize/@JsonSerialize customization");
+                + "' requires a valid declaration without wrapper-level customization");
       }
     }
   }

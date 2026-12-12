@@ -9,8 +9,8 @@ import org.jspecify.annotations.NullMarked;
  * preflight needs.
  *
  * <p>{@code declaredType} is the member's declared native type token (typically {@code
- * PatchPresence<T>}); {@code patchPresence} is true only for an exact {@code PatchPresence<T>} with
- * one type argument, and {@code wrapperCustomization} is true when wrapper-level
+ * PatchPresence<T>}); {@code patchPresence} is true for a supported presence wrapper with one type
+ * argument, and {@code wrapperCustomization} is true when wrapper-level
  * {@code @JsonDeserialize}/{@code @JsonSerialize} customization is present. For whole-meta members,
  * {@code validMetaTarget} records the adapter's resolved Bean/Map/Object target verdict. All three
  * are native facts; the shared binder owns the policy that consumes them.

@@ -9,11 +9,10 @@ import org.jspecify.annotations.Nullable;
  * members that participate in structured PATCH traversal.
  *
  * <p>Each member carries only native facts discovered by the adapter's own introspection: the
- * internal and wire names, the member's declared type token, whether the declared type is exactly
- * {@code PatchPresence<T>}, whether it is a presence-aware attempt ({@code PatchPresence}, {@code
- * PatchPresence.Present}, or {@code PatchPresence.Omitted}), and whether wrapper-level
- * serialization/deserialization customization is present. The optional reader uses the same
- * resolved property to verify ordinary attributes after construction. The shared typed and
+ * internal and wire names, the member's declared type token, whether the property declares a
+ * presence wrapper, whether its type attempts to represent presence, and whether wrapper
+ * customization or an invalid application wrapper prevents binding. The optional reader uses the
+ * same resolved property to verify ordinary attributes after construction. The shared typed and
  * low-level traversal policy is derived from those facts by {@link StructuredPatchBinder}; the
  * adapter never decides atomic-versus-recursive behavior.
  *
@@ -40,17 +39,16 @@ record StructuredShape<T>(List<Member<T>> members) {
   }
 
   /**
-   * True when every visible member is declared exactly as {@code PatchPresence<T>} (at least one
-   * presence attempt, none other), so the shape is a deliberately presence-aware nested PATCH
-   * shape.
+   * True when every visible member declares a presence wrapper (at least one presence attempt, none
+   * other), so the shape is a deliberately presence-aware nested PATCH shape.
    */
   public boolean presenceAware() {
     return !members.isEmpty() && hasPresenceAttempt() && allExactlyPresence();
   }
 
   /**
-   * True when at least one member is a presence-aware attempt but not every member is exactly
-   * {@code PatchPresence<T>}; only attributes may combine valid wrappers and ordinary references.
+   * True when at least one member is a presence-aware attempt but not every member declares a
+   * presence wrapper; only attributes may combine valid wrappers and ordinary references.
    */
   public boolean mixed() {
     return hasPresenceAttempt() && !allExactlyPresence();
