@@ -297,14 +297,27 @@ final class StructuredValueBinder
       @Nullable Object input,
       @Nullable MemberReader accessor,
       MappingLocation location) {
-    boolean wrapped = input instanceof PresenceMarker;
-    Object expected = input instanceof PresenceMarker marker ? marker.value() : input;
+    PresenceMarker wrapper = input instanceof PresenceMarker marker ? marker : null;
+    Object expected = wrapper == null ? input : wrapper.value();
     var children =
         expected instanceof Map<?, ?> values
             ? childChecks(type, values, location)
             : List.<PresenceCheck>of();
-    if (wrapped && children.isEmpty()) return null;
-    return new PresenceCheck(accessor, location, wrapped, expected != null, children);
+    if (wrapper != null
+        && children.isEmpty()
+        && (expected != null || !reachesOrdinaryMember(type, new HashSet<>()))) return null;
+    return new PresenceCheck(accessor, location, wrapper, expected != null, children);
+  }
+
+  // An omitted or null wrapper has no prepared children. Inspect only recursive PATCH shapes
+  // so a constructor cannot invent an ordinary update behind that wrapper.
+  private boolean reachesOrdinaryMember(JavaType type, Set<JavaType> visited) {
+    if (!visited.add(type)) return false;
+    var shape = shared.typedShape(type);
+    return shape != null
+        && (shape.mixedAttribute()
+            || shape.members().stream()
+                .anyMatch(child -> reachesOrdinaryMember(child.declaredType(), visited)));
   }
 
   private List<PresenceCheck> childChecks(
@@ -327,7 +340,7 @@ final class StructuredValueBinder
   private record PresenceCheck(
       @Nullable MemberReader accessor,
       MappingLocation location,
-      boolean wrapped,
+      @Nullable PresenceMarker wrapper,
       boolean supplied,
       List<PresenceCheck> children) {
     void verify(Object bean, Class<?> rawType) {
@@ -337,7 +350,7 @@ final class StructuredValueBinder
             MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
             rawType,
             location,
-            "An omitted PATCH attribute must stay null");
+            "Construction created a PATCH value for an omitted or null attribute");
       }
       if (supplied && actual == null) {
         throw new JsonApiMappingException(
@@ -352,12 +365,9 @@ final class StructuredValueBinder
     }
 
     private @Nullable Object read(Object bean, Class<?> rawType) {
+      Object actual;
       try {
-        Object actual = Objects.requireNonNull(accessor).read(bean);
-        if (!wrapped) return actual;
-        Object inner = actual instanceof PatchPresence.Present<?>(var value) ? value : null;
-        while (inner instanceof Optional<?> optional) inner = optional.orElse(null);
-        return inner;
+        actual = Objects.requireNonNull(accessor).read(bean);
       } catch (RuntimeException failure) {
         throw new JsonApiMappingException(
             MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
@@ -366,6 +376,18 @@ final class StructuredValueBinder
             "Cannot read the bound PATCH attribute",
             failure);
       }
+      if (wrapper == null) return actual;
+      if (!wrapper.present() && actual instanceof PatchPresence.Omitted<?>) return null;
+      if (!wrapper.present() || !(actual instanceof PatchPresence.Present<?> present)) {
+        throw new JsonApiMappingException(
+            MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
+            rawType,
+            location,
+            "Construction changed PATCH wrapper presence");
+      }
+      Object inner = present.value();
+      while (inner instanceof Optional<?> optional) inner = optional.orElse(null);
+      return inner;
     }
   }
 

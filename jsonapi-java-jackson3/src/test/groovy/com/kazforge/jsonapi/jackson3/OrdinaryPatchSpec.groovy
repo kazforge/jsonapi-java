@@ -11,8 +11,10 @@ import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Mixed
 import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Plain
 import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Primitive
 import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Roles
+import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Synthesized
 import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Unsupported
 import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.Wrapped
+import com.kazforge.jsonapi.jackson3.OrdinaryPatchFixtures.WrapperOnly
 import com.kazforge.jsonapi.mapping.BindingSource.Presence
 import com.kazforge.jsonapi.patch.PatchPresence
 import spock.lang.Specification
@@ -51,6 +53,41 @@ class OrdinaryPatchSpec extends Specification {
     bound.source(["details", "zone"]).presence() == Presence.OMITTED
     bound.source(["bridge", "details", "note"]).presence() == Presence.PRESENT_NULL
     bound.source(["bridge", "details", "zone"]).location().pointer() == "/data/attributes/bridge/details/zone-id"
+  }
+
+  def "an omitted nested wrapper cannot introduce an ordinary update"() {
+    when:
+    patches.readPatch(update(attrs), Synthesized)
+
+    then:
+    def ex = thrown(JsonApiMappingException)
+    ex.diagnostic() == MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE
+    ex.propertyPath() == path
+
+    where:
+    attrs         | path
+    ''            | '/attributes/parent'
+    '"parent":{}' | '/attributes/parent/details'
+  }
+
+  def "recursive wrapper-only trees and replacements need no accessor reads"() {
+    expect:
+    patches.readPatch(update(attrs), WrapperOnly).reads() == 0
+
+    where:
+    attrs << [
+      '',
+      '"tree":null',
+      '"tree":{"next":{},"address":{"street":null}}'
+    ]
+  }
+
+  def "a supplied nested wrapper preserves explicit null and values"() {
+    expect:
+    patches.readPatch(update('"parent":{"details":null}'), Synthesized).parent().value().details() ==
+        PatchPresence.present(null)
+    patches.readPatch(update('"parent":{"details":{"zone-id":0}}'), Synthesized).parent().value().details() ==
+        PatchPresence.present(new Details(0, PatchPresence.omitted(), null))
   }
 
   def "ordinary objects stay whole replacements inside wrappers"() {

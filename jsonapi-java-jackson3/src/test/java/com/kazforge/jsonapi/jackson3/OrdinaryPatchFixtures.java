@@ -62,6 +62,47 @@ final class OrdinaryPatchFixtures {
       @JsonApiRelationship PatchPresence<ResourceIdentifier> owner,
       @JsonApiMeta PatchPresence<Details> meta) {}
 
+  record SynthesizingParent(PatchPresence<Details> details) {
+    SynthesizingParent {
+      if (details.isOmitted()) {
+        details = PatchPresence.present(new Details(99, PatchPresence.omitted(), null));
+      }
+    }
+  }
+
+  @JsonApiResource(type = "items")
+  record Synthesized(
+      @JsonApiId String id, @JsonApiAttribute PatchPresence<SynthesizingParent> parent) {
+    Synthesized {
+      if (parent.isOmitted()) {
+        parent = PatchPresence.present(new SynthesizingParent(PatchPresence.omitted()));
+      }
+    }
+  }
+
+  record Recursive(PatchPresence<Recursive> next, PatchPresence<Address> address) {}
+
+  @JsonApiResource(type = "items")
+  static final class WrapperOnly {
+    @JsonApiId public @Nullable String id;
+    private PatchPresence<Recursive> tree = PatchPresence.omitted();
+    private int reads;
+
+    @JsonApiAttribute
+    public PatchPresence<Recursive> getTree() {
+      reads++;
+      return tree;
+    }
+
+    public void setTree(PatchPresence<Recursive> tree) {
+      this.tree = tree;
+    }
+
+    int reads() {
+      return reads;
+    }
+  }
+
   record Replacement(Details child) {}
 
   record PrimitiveChild(int count, PatchPresence<String> note) {}
