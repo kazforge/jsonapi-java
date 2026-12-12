@@ -49,11 +49,19 @@ that linkage ([ADR-011](011-flat-whole-object-meta-mapping.md)).
 Backend-neutral orchestration is shared; native shape discovery, conversion, and DTO construction
 remain with each adapter ([ADR-015](015-responsibility-based-mapping-and-native-wire-codecs.md)).
 
+## Amendment for ordinary reference attributes
+
+Typed attributes may also be nullable references. Omission binds as null and supplied null is
+rejected during binding. A directly declared presence wrapper in a structured attribute enables
+recursive binding of that level, including ordinary siblings. An ordinary object or container
+remains a whole replacement. This extends the original wrapper-only declaration rules for
+attributes. Identity, relationships, meta and the low-level projection retain their contracts.
+
 ## Consequences
 
 - Omission, explicit null, supplied empty objects, and relationship replacement stay observable.
-- Typed PATCH DTOs are distinct from ordinary read/write DTOs; strict typed versus permissive
-  low-level unknown-member handling is deliberate.
+- Compatible ordinary DTOs can be reused. Typed binding remains strict about unknown members,
+  and the low-level projection skips them.
 - Value collections fit naturally as attributes; collections needing independently addressable
   members may be better modeled as relationships.
 - Applications authorize, validate business invariants, and apply either projection themselves.

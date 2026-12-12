@@ -12,9 +12,10 @@ import org.jspecify.annotations.Nullable;
  * internal and wire names, the member's declared type token, whether the declared type is exactly
  * {@code PatchPresence<T>}, whether it is a presence-aware attempt ({@code PatchPresence}, {@code
  * PatchPresence.Present}, or {@code PatchPresence.Omitted}), and whether wrapper-level
- * serialization/deserialization customization is present. The shared typed and low-level traversal
- * policy is derived from those facts by {@link StructuredPatchBinder}; the adapter never decides
- * atomic-versus-recursive behavior.
+ * serialization/deserialization customization is present. The optional reader uses the same
+ * resolved property to verify ordinary attributes after construction. The shared typed and
+ * low-level traversal policy is derived from those facts by {@link StructuredPatchBinder}; the
+ * adapter never decides atomic-versus-recursive behavior.
  *
  * <p>This type is unsupported implementation detail for backend cooperation, not consumer SPI, and
  * must not appear in supported backend public signatures.
@@ -49,13 +50,18 @@ record StructuredShape<T>(List<Member<T>> members) {
 
   /**
    * True when at least one member is a presence-aware attempt but not every member is exactly
-   * {@code PatchPresence<T>}; such a shape is invalid when used as a nested typed PATCH shape.
+   * {@code PatchPresence<T>}; only attributes may combine valid wrappers and ordinary references.
    */
   public boolean mixed() {
     return hasPresenceAttempt() && !allExactlyPresence();
   }
 
-  private boolean hasPresenceAttempt() {
+  /** A malformed wrapper attempt must never fall back to an ordinary reference. */
+  boolean mixedAttribute() {
+    return mixed() && members.stream().noneMatch(m -> m.presenceAttempt() && !m.patchPresence());
+  }
+
+  boolean hasPresenceAttempt() {
     for (Member<T> member : members) {
       if (member.presenceAttempt()) {
         return true;
@@ -73,6 +79,12 @@ record StructuredShape<T>(List<Member<T>> members) {
     return true;
   }
 
+  /** Reads a possibly null result from a non-null constructed bean. */
+  @FunctionalInterface
+  interface MemberReader {
+    @Nullable Object read(Object bean);
+  }
+
   /**
    * One visible, bindable member of a structured shape with its native facts.
    *
@@ -85,7 +97,8 @@ record StructuredShape<T>(List<Member<T>> members) {
       boolean patchPresence,
       boolean presenceAttempt,
       boolean wrapperCustomization,
-      boolean deserializationCustomization) {
+      boolean deserializationCustomization,
+      @Nullable MemberReader reader) {
 
     public Member {
       Objects.requireNonNull(internalName, "internalName");

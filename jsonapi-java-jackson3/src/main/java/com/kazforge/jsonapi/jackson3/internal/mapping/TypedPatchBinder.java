@@ -9,6 +9,7 @@ import com.kazforge.jsonapi.core.model.ResourceObject;
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
+import com.kazforge.jsonapi.jackson3.internal.mapping.TypedMemberValueBinder.Scope;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,8 +26,9 @@ import org.jspecify.annotations.Nullable;
  * relationship meta, then handoff to native DTO construction. The preflight covers the complete
  * typed declaration before identity is required or any supplied member is bound. Supplied unknown
  * members fail with {@link MappingDiagnostic#UNKNOWN_PATCH_MEMBER} at their escaped supplied wire
- * name; omitted members bind to {@code PatchPresence.omitted()}; relationship meta participates
- * only when the relationship carries {@code data}; document {@code included} is never read.
+ * name. Omitted attributes bind to null or {@code PatchPresence.omitted()}. Relationship meta
+ * participates only when the relationship carries {@code data}; document {@code included} is never
+ * read.
  *
  * <p>Native mechanics stay backend-owned and are reached through {@link TypedPatchBackend}:
  * declared relationship-linkage identifier-meta target validation, wire-identifier parsing,
@@ -69,7 +71,7 @@ final class TypedPatchBinder<P, T> {
     Objects.requireNonNull(targetType, "targetType");
     Objects.requireNonNull(rawType, "rawType");
     ResourceTypeMatch.requireMatching(definition.resourceType(), resource, rawType);
-    validatePatchDtoDeclaration(definition, rawType);
+    validatePatchDtoDeclaration(definition, rawType, targetType);
     Map<String, @Nullable Object> properties = new LinkedHashMap<>();
     bindIdentity(resource, definition, properties, rawType);
     bindAttributes(resource, definition, properties, rawType);
@@ -91,12 +93,11 @@ final class TypedPatchBinder<P, T> {
   }
 
   /**
-   * PATCH DTO declaration check: every mapped attribute and relationship member must be exactly
-   * {@code PatchPresence<T>} and must not carry wrapper-level Jackson customization. Unannotated
-   * ordinary properties do not participate and are not declaration-checked.
+   * Attributes also accept writable, nullable references. Relationships and meta retain their
+   * strict wrapper requirements. Unannotated properties do not participate.
    */
   private void validatePatchDtoDeclaration(
-      TypedPatchDefinition<P, T> definition, Class<?> rawType) {
+      TypedPatchDefinition<P, T> definition, Class<?> rawType, T targetType) {
     TypedPatchProperty<P, T> identifier = definition.identifier();
     if (identifier != null && identifier.patchPresence()) {
       throw new JsonApiMappingException(
@@ -109,7 +110,16 @@ final class TypedPatchBinder<P, T> {
               + rawType.getName());
     }
     for (TypedPatchProperty<P, T> property : definition.attributes()) {
-      validatePatchableProperty(property, rawType, attributeLocation(property));
+      if (property.patchPresence()) {
+        validatePatchableProperty(property, rawType, attributeLocation(property));
+      } else if (property.wrapperCustomization()
+          || !backend.acceptsOrdinaryAttribute(targetType, property)) {
+        throw new JsonApiMappingException(
+            MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
+            rawType,
+            attributeLocation(property),
+            "Expected a writable reference attribute or PatchPresence<T>");
+      }
     }
     for (TypedPatchProperty<P, T> property : definition.relationships()) {
       validatePatchableProperty(property, rawType, relationshipLocation(property));
@@ -184,27 +194,34 @@ final class TypedPatchBinder<P, T> {
       Map<String, @Nullable Object> properties,
       Class<?> rawType) {
     Attributes attributes = resource.attributes();
-    Map<String, @Nullable Object> supplied = attributes == null ? null : attributes.attributes();
+    Map<String, @Nullable Object> supplied =
+        attributes == null ? Map.of() : attributes.attributes();
     Map<String, TypedPatchProperty<P, T>> byJsonapiName = byJsonapiName(definition.attributes());
-    if (supplied != null) {
-      for (String name : supplied.keySet()) {
-        if (!byJsonapiName.containsKey(name)) {
-          throw unknownPatchMember(rawType, ATTRIBUTES_LOCATION.append(name), "attribute", name);
-        }
+    for (String name : supplied.keySet()) {
+      if (!byJsonapiName.containsKey(name)) {
+        throw unknownPatchMember(rawType, ATTRIBUTES_LOCATION.append(name), "attribute", name);
       }
     }
+    // The scope only controls validation of wrappers behind an atomic boundary.
+    // Presence semantics are always selected per property.
+    Scope scope =
+        definition.attributes().stream().allMatch(TypedPatchProperty::patchPresence)
+            ? Scope.WRAPPED_ATTRIBUTES
+            : Scope.CHECK_REPLACEMENTS;
     for (TypedPatchProperty<P, T> property : definition.attributes()) {
-      if (supplied != null && supplied.containsKey(property.jsonapiName())) {
-        Object value =
-            typedMemberBinder.typedMemberValue(
-                supplied.get(property.jsonapiName()),
-                property.declaredType(),
-                attributeLocation(property),
-                rawType);
-        properties.put(property.externalName(), new PresenceMarker(true, value));
-      } else {
-        properties.put(property.externalName(), new PresenceMarker(false, null));
-      }
+      boolean present = supplied.containsKey(property.jsonapiName());
+      Object value =
+          present
+              ? typedMemberBinder.typedMemberValue(
+                  supplied.get(property.jsonapiName()),
+                  property.declaredType(),
+                  attributeLocation(property),
+                  rawType,
+                  scope)
+              : null;
+      properties.put(
+          property.externalName(),
+          property.patchPresence() ? new PresenceMarker(present, value) : value);
     }
   }
 

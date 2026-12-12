@@ -26,12 +26,12 @@ import org.jspecify.annotations.Nullable;
  * policy.
  *
  * <p>The typed entry point recurses only through deliberately presence-aware nested PATCH shapes
- * (every visible member exactly {@code PatchPresence<T>}, no wrapper-level customization); the
- * low-level entry points derive supplied-only nested changes from ordinary structured domain value
- * types under the traversable-bean + object-wire boundary, with {@link java.util.Optional} as a
- * transparent qualification wrapper and a single {@code PatchPresence} wrapper unwrap.
- * Presence-aware PATCH shapes are a typed-path concept: on the low-level path a {@code
- * PatchPresence<T>} member whose inner type is a presence-aware shape fails loudly with {@link
+ * (direct wrapper members for attributes, exclusively wrappers for meta). The low-level entry
+ * points derive supplied-only nested changes from ordinary structured domain value types under the
+ * traversable-bean + object-wire boundary, with {@link java.util.Optional} as a transparent
+ * qualification wrapper and a single {@code PatchPresence} wrapper unwrap. Presence-aware PATCH
+ * shapes are a typed-path concept: on the low-level path a {@code PatchPresence<T>} member whose
+ * inner type is a presence-aware shape fails loudly with {@link
  * MappingDiagnostic#INVALID_PATCH_PROPERTY_TYPE} at the accumulated pointer.
  *
  * <p>This type is unsupported implementation detail for backend cooperation, not consumer SPI, and
@@ -39,7 +39,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param <T> opaque backend-native type token
  */
-final class StructuredPatchBinder<T> {
+final class StructuredPatchBinder<T> implements TypedMemberValueBinder<T> {
 
   /** Low-level traversal decision for one member. */
   public enum LowLevelKind {
@@ -57,58 +57,49 @@ final class StructuredPatchBinder<T> {
 
   // ============================== TYPED MODE ==============================
 
-  /**
-   * Binds one supplied member value for the typed PATCH DTO path.
-   *
-   * <p>{@code declaredPatchPresenceType} must be exactly {@code PatchPresence<T>} (top-level
-   * members are validated eagerly by the typed binder; nested members by the engine on shape
-   * entry). Returns the value to place inside an internal {@link PresenceMarker} with {@code
-   * present=true}: the original JSON-compatible atomic value, {@code null}, or a nested marker map
-   * that the single whole-tree {@code convertValue} reads through the inner type (preserving the
-   * strict marker invariant).
-   */
+  @Override
   public @Nullable Object typedMemberValue(
-      @Nullable Object wire,
-      T declaredPatchPresenceType,
-      MappingLocation pointer,
-      Class<?> rawType) {
-    T inner = backend.patchPresenceInner(declaredPatchPresenceType);
-    T effective = unwrapOptional(inner);
+      @Nullable Object wire, T type, MappingLocation pointer, Class<?> rawType, Scope scope) {
+    T effective = unwrapOptional(unwrapPatchPresence(type));
     if (wire == null) {
-      if (backend.isPrimitive(effective)) {
-        throw unsupported(
-            rawType,
-            pointer,
-            "Explicit null is not supported for a primitive nested PATCH member at '"
-                + pointer
-                + "'");
+      if (!backend.isPatchPresence(type) || backend.isPrimitive(effective)) {
+        throw unsupported(rawType, pointer, "Explicit null is unsupported for this PATCH member");
       }
       return null;
     }
     StructuredShape<T> shape = shapeOf(effective);
-    if (shape == null) {
-      return wire;
-    }
-    if (shape.presenceAware()) {
-      if (wire instanceof Map<?, ?> map) {
-        return bindTypedShape(map, shape, pointer, rawType);
+    if (shape == null || !shape.hasPresenceAttempt()) {
+      if (scope == Scope.CHECK_REPLACEMENTS && backend.containsPresence(effective)) {
+        throw invalidPatchPropertyType(
+            rawType, pointer, "PatchPresence cannot be bound inside a whole replacement");
       }
       return wire;
     }
-    if (shape.mixed()) {
-      throw invalidPatchPropertyType(
-          rawType,
-          pointer,
-          "mixed nested PATCH shape: every visible member of "
-              + backend.typeName(effective)
-              + " must be declared exactly as PatchPresence<T> when the shape is used as a nested "
-              + "PATCH shape");
+    Scope nested = nestedScope(shape, scope, pointer, rawType);
+    if (wire instanceof Map<?, ?> map) {
+      return bindTypedShape(map, shape, pointer, rawType, nested);
+    }
+    if (nested == Scope.CHECK_REPLACEMENTS) {
+      throw unsupported(rawType, pointer, "Expected a structured PATCH object");
     }
     return wire;
   }
 
-  private Map<String, Object> bindTypedShape(
-      Map<?, ?> wire, StructuredShape<T> shape, MappingLocation pointer, Class<?> rawType) {
+  private static Scope nestedScope(
+      StructuredShape<?> shape, Scope scope, MappingLocation pointer, Class<?> rawType) {
+    if (shape.presenceAware()) return scope;
+    if (scope == Scope.META || !shape.mixedAttribute()) {
+      throw invalidPatchPropertyType(rawType, pointer, "Invalid nested PATCH wrapper declaration");
+    }
+    return Scope.CHECK_REPLACEMENTS;
+  }
+
+  private Map<String, @Nullable Object> bindTypedShape(
+      Map<?, ?> wire,
+      StructuredShape<T> shape,
+      MappingLocation pointer,
+      Class<?> rawType,
+      Scope scope) {
     validateTypedShape(shape, pointer, rawType);
     for (Object key : wire.keySet()) {
       String name = key instanceof String string ? string : String.valueOf(key);
@@ -116,27 +107,30 @@ final class StructuredPatchBinder<T> {
         throw unknownPatchMember(rawType, pointer.append(name), name);
       }
     }
-    Map<String, Object> markerMap = LinkedHashMap.newLinkedHashMap(shape.members().size());
+    Map<String, @Nullable Object> values = LinkedHashMap.newLinkedHashMap(shape.members().size());
     for (StructuredShape.Member<T> member : shape.members()) {
-      String wireName = member.wireName();
-      if (wire.containsKey(wireName)) {
-        markerMap.put(
-            wireName,
-            new PresenceMarker(
-                true,
-                typedMemberValue(
-                    wire.get(wireName), member.declaredType(), pointer.append(wireName), rawType)));
-      } else {
-        markerMap.put(wireName, new PresenceMarker(false, null));
-      }
+      String name = member.wireName();
+      boolean present = wire.containsKey(name);
+      Object value =
+          present
+              ? typedMemberValue(
+                  wire.get(name), member.declaredType(), pointer.append(name), rawType, scope)
+              : null;
+      values.put(name, member.patchPresence() ? new PresenceMarker(present, value) : value);
     }
-    return markerMap;
+    return values;
   }
 
-  /** On shape entry, every visible member must satisfy the strict presence-aware contract. */
+  /** Check ordinary references and wrapper declarations on entry to a recursive level. */
   private void validateTypedShape(
       StructuredShape<T> shape, MappingLocation pointer, Class<?> rawType) {
     for (StructuredShape.Member<T> member : shape.members()) {
+      if (!member.patchPresence() && !backend.ordinaryReference(member.declaredType())) {
+        throw invalidPatchPropertyType(
+            rawType,
+            pointer.append(member.wireName()),
+            "Expected a nullable reference or PatchPresence<T>");
+      }
       if (member.wrapperCustomization()) {
         throw invalidPatchPropertyType(
             rawType,
@@ -262,7 +256,7 @@ final class StructuredPatchBinder<T> {
    */
   public @Nullable StructuredShape<T> typedShape(T type) {
     StructuredShape<T> shape = shapeOf(unwrapOptional(unwrapPatchPresence(type)));
-    if (shape == null || !shape.presenceAware()) {
+    if (shape == null || (!shape.presenceAware() && !shape.mixedAttribute())) {
       return null;
     }
     return shape;

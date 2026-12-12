@@ -9,6 +9,7 @@ import com.kazforge.jsonapi.core.model.ResourceIdentifier
 import com.kazforge.jsonapi.core.model.ResourceObject
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
+import com.kazforge.jsonapi.diagnostic.MappingLocation
 import spock.lang.Specification
 
 /**
@@ -23,7 +24,7 @@ class MappingTypedPatchBinderSpec extends Specification {
 
   def setup() {
     backend = new FakeTypedBackend()
-    binder = new TypedPatchBinder<>(backend, { wire, declared, pointer, rawType -> wire } as TypedMemberValueBinder)
+    binder = new TypedPatchBinder<>(backend, backend)
   }
 
   def "runs the phase order and assembles presence markers"() {
@@ -249,9 +250,19 @@ class MappingTypedPatchBinderSpec extends Specification {
     return new ResourceObject(type, id, null, attributes, relationships, null, meta, Map.of())
   }
 
-  static class FakeTypedBackend implements TypedPatchBackend<String, String> {
-
+  static class FakeTypedBackend implements TypedPatchBackend<String, String>, TypedMemberValueBinder<String> {
     final List<String> callOrder = []
+
+    @Override
+    Object typedMemberValue(Object wire, String type, MappingLocation location, Class<?> rawType, TypedMemberValueBinder.Scope scope) {
+      wire
+    }
+
+    @Override
+    boolean acceptsOrdinaryAttribute(String type, TypedPatchProperty<String, String> property) {
+      false
+    }
+
     Map<String, Object> constructedProperties
 
     @Override
