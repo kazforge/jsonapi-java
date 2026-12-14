@@ -31,6 +31,17 @@
       "matchManagers": ["gradle"],
       "matchJsonata": ["sharedVariableName = 'jackson3.current'"],
       "allowedVersions": "/^3\\./"
+    },
+    {
+      "description": "Regenerate verification metadata for the Jackson current test leg, which the default Gradle graph does not resolve.",
+      "matchManagers": ["gradle"],
+      "postUpgradeTasks": {
+        "commands": [
+          "./gradlew --refresh-dependencies --write-verification-metadata sha256 :jsonapi-java-jackson3:dependencies --configuration testRuntimeClasspath -PjacksonTestVersion=current"
+        ],
+        "fileFilters": ["gradle/verification-metadata.xml"],
+        "executionMode": "branch"
+      }
     }
   ],
   "vulnerabilityAlerts": {"semanticCommitType": "fix"}
