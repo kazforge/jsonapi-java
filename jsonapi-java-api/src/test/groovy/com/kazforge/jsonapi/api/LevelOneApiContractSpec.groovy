@@ -15,6 +15,11 @@ import java.lang.reflect.InvocationHandler
 
 class LevelOneApiContractSpec extends Specification {
 
+  def "the JSON:API media type has no parameters"() {
+    expect:
+    JsonApi.MEDIA_TYPE == "application/vnd.api+json"
+  }
+
   def "write options defaults compose empty envelope and empty selection"() {
     when:
     def options = ResourceWriteOptions.defaults()

@@ -17,6 +17,9 @@ package com.kazforge.jsonapi.api;
  */
 public interface JsonApi {
 
+  /** The JSON:API media type without parameters. */
+  String MEDIA_TYPE = "application/vnd.api+json";
+
   /** Ordinary resource reads, writes, and create/update authoring. */
   JsonApiResources resources();
 
