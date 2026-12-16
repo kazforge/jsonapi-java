@@ -116,11 +116,11 @@ class PresenceWrapperSpec extends Specification {
   def "classes mix with ordinary, record and built-in members through the configured mapper"() {
     given:
     def reader = new LabelReader()
-    def api = JsonApiJackson3.jsonApi(JsonMapper.builder().addModule(new SimpleModule().addDeserializer(Label,reader)).build())
+    def api = JsonApiJackson3.jsonApi(JsonMapper.builder().addModule(new SimpleModule().addDeserializer(Label, reader)).build())
 
     when:
     def result = api.patches().readPatchWithSources(update(
-        '"details":{"numbers":["2"],"label":null,"enabled":false},"title":"X","count":0'), MixedClasses)
+            '"details":{"numbers":["2"],"label":null,"enabled":false},"title":"X","count":0'), MixedClasses)
     def details = result.resource().details().read()
 
     then:
@@ -175,8 +175,8 @@ class PresenceWrapperSpec extends Specification {
 
   def "an unmarked record with conventional names stays an ordinary replacement"() {
     expect:
-    patches.readPatch(update(''),Lookalike).note() == null
-    patches.readPatch(update('"note":{"present":true,"value":"x"}'),Lookalike).note() == new Ordinary(true,"x")
+    patches.readPatch(update(''), Lookalike).note() == null
+    patches.readPatch(update('"note":{"present":true,"value":"x"}'), Lookalike).note() == new Ordinary(true,"x")
   }
 
   def "self-referential records terminate at omitted and null edges"() {
@@ -197,7 +197,7 @@ class PresenceWrapperSpec extends Specification {
     dto.addresses() == new Field(true, [new Address(null)])
     dto.numbers() == new Field(true, [0] as Set)
     dto.array().content().length == 0
-    dto.map() == new Field(true, [home:new Address("Bonn")])
+    dto.map() == new Field(true, [home: new Address("Bonn")])
     dto.address() == new Field(true, new Address(null))
   }
 
@@ -229,7 +229,7 @@ class PresenceWrapperSpec extends Specification {
   def "configured deserializer converts the payload once and caller mapper stays ordinary"() {
     given:
     def reader = new LabelReader()
-    def base = JsonMapper.builder().addModule(new SimpleModule().addDeserializer(Label,reader)).build()
+    def base = JsonMapper.builder().addModule(new SimpleModule().addDeserializer(Label, reader)).build()
 
     when:
     def bound = JsonApiJackson3.jsonApi(base).patches().readPatchWithSources(update('"label":"x"'), Converted)
@@ -243,7 +243,7 @@ class PresenceWrapperSpec extends Specification {
   def "configured null providers determine the payload while sources describe the wire"() {
     given:
     def reader = new LabelReader()
-    def base = JsonMapper.builder().addModule(new SimpleModule().addDeserializer(Label,reader)).build()
+    def base = JsonMapper.builder().addModule(new SimpleModule().addDeserializer(Label, reader)).build()
 
     when:
     def api = JsonApiJackson3.jsonApi(base)

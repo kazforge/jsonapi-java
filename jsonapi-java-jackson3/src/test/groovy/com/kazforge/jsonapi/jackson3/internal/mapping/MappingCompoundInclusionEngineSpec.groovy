@@ -596,7 +596,9 @@ class MappingCompoundInclusionEngineSpec extends Specification {
       int maxIncluded = 100) {
     def builder = RepresentationSelection.builder()
     includes.each { String path -> builder.include(path) }
-    fieldsets.each { String type, List<String> fields -> builder.fields(type, fields) }
+    fieldsets.each { String type, List<String> fields ->
+      builder.fields(type, fields)
+    }
     def policy = RepresentationPolicy.defaults()
         .withIncludePolicy(includePolicy)
         .withMaxIncludeDepth(maxDepth)

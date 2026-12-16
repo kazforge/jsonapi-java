@@ -312,9 +312,9 @@ class MappingWriteMetaSpec extends Specification {
     backend.relationshipShape(
         'author',
         RelationshipShape.wrapper(
-        false,
-        'authorMeta',
-        RelationshipShape.ordinary(false, 'people')))
+            false,
+            'authorMeta',
+            RelationshipShape.ordinary(false, 'people')))
   }
 
   private Map<String, Object> domain(Map<String, Object> propertyValues) {

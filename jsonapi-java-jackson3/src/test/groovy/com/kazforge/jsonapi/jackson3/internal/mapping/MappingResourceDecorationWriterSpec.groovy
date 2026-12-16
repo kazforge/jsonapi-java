@@ -39,7 +39,9 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "adds resource links while preserving identity, attributes, relationships, meta, and members"() {
     given:
-    def registry = registry(String, { s -> ResourceDecoration.ofLinks(RESOURCE_LINKS) })
+    def registry = registry(String, { s ->
+      ResourceDecoration.ofLinks(RESOURCE_LINKS)
+    })
     def base = baseResource()
 
     when:
@@ -125,7 +127,9 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "returns the base resource when no decorator matches the effective class"() {
     given:
-    def registry = registry(Integer, { i -> ResourceDecoration.ofLinks(RESOURCE_LINKS) })
+    def registry = registry(Integer, { i ->
+      ResourceDecoration.ofLinks(RESOURCE_LINKS)
+    })
     def base = baseResource()
 
     expect:
@@ -134,7 +138,9 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "looks up the effective class exactly rather than by assignability"() {
     given:
-    def registry = registry(CharSequence, { c -> ResourceDecoration.ofLinks(RESOURCE_LINKS) })
+    def registry = registry(CharSequence, { c ->
+      ResourceDecoration.ofLinks(RESOURCE_LINKS)
+    })
     def base = baseResource()
 
     expect:
@@ -228,7 +234,9 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "fails a decorator that throws and retains the cause"() {
     given:
-    def registry = registry(String, { s -> throw new IllegalStateException('boom') })
+    def registry = registry(String, { s ->
+      throw new IllegalStateException('boom')
+    })
 
     when:
     decorate(baseResource(), registry)
@@ -276,18 +284,18 @@ class MappingResourceDecorationWriterSpec extends Specification {
         Attributes.ofAttributes([title: 'T']),
         Relationships.ofRelationships([
           author: new Relationship(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', 'p1')),
-          null,
-          Meta.of([role: 'author']),
-          [ext: 'kept']),
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', 'p1')),
+              null,
+              Meta.of([role: 'author']),
+              [ext: 'kept']),
           comments: new Relationship(
-          new RelationshipData.IdentifierCollectionLinkage(
-          [
-            ResourceIdentifier.of('comments', 'c1')
-          ]),
-          null,
-          Meta.of([note: 'n']),
-          [extra: 'e'])
+              new RelationshipData.IdentifierCollectionLinkage(
+                  [
+                    ResourceIdentifier.of('comments', 'c1')
+                  ]),
+              null,
+              Meta.of([note: 'n']),
+              [extra: 'e'])
         ]),
         null,
         Meta.of([source: 'cms']),
@@ -302,13 +310,13 @@ class MappingResourceDecorationWriterSpec extends Specification {
         Attributes.ofAttributes([title: 'T']),
         Relationships.ofRelationships([
           comments: new Relationship(
-          new RelationshipData.IdentifierCollectionLinkage(
-          [
-            ResourceIdentifier.of('comments', 'c1')
-          ]),
-          null,
-          null,
-          [:])
+              new RelationshipData.IdentifierCollectionLinkage(
+                  [
+                    ResourceIdentifier.of('comments', 'c1')
+                  ]),
+              null,
+              null,
+              [:])
         ]),
         null,
         null,

@@ -55,7 +55,9 @@ class DomainResourceWriterDiagnosticsSpec extends Specification {
     new WriteDiagnosticsFixtures.FailingAttrEntity("1", "anything") | MappingDiagnostic.UNSUPPORTED_ATTRIBUTE_VALUE | "/attributes/badAttr"
     new WriteDiagnosticsFixtures.RenamedFailingAttrEntity("1", "anything") | MappingDiagnostic.UNSUPPORTED_ATTRIBUTE_VALUE | "/attributes/body-text"
     new WriteDiagnosticsFixtures.FailingIdEntity("1") | MappingDiagnostic.MISSING_IDENTIFIER | "/id"
-    new WriteDiagnosticsFixtures.MissingAccessorEntity("1").tap { setSecret("hidden") } | MappingDiagnostic.MISSING_ACCESSOR | "/attributes/secret"
+    new WriteDiagnosticsFixtures.MissingAccessorEntity("1").tap {
+      setSecret("hidden")
+    } | MappingDiagnostic.MISSING_ACCESSOR | "/attributes/secret"
     new WriteDiagnosticsFixtures.RenamedArrayRelEntity("1", [1L, 2L] as long[]) | MappingDiagnostic.UNSUPPORTED_RELATIONSHIP_VALUE | "/relationships/ext-values/data"
     new WriteDiagnosticsFixtures.RenamedMixedRelEntity("1", List.of(ResourceIdentifier.of("comments", "1"), new Object())) | MappingDiagnostic.UNSUPPORTED_RELATIONSHIP_VALUE | "/relationships/ext-items/data"
     new WriteDiagnosticsFixtures.RenamedBagRelEntity("1", new WriteDiagnosticsFixtures.RawBag(new Object())) | MappingDiagnostic.UNSUPPORTED_RELATIONSHIP_COLLECTION_TYPE | "/relationships/ext-bag/data"
@@ -63,9 +65,9 @@ class DomainResourceWriterDiagnosticsSpec extends Specification {
     new WriteDiagnosticsFixtures.NestedRelationshipLinkageEntity(
         "1",
         new RelationshipLinkage<RelationshipLinkage<ResourceIdentifier, AuthorIdMeta>, AuthorIdMeta>(
-        new RelationshipLinkage<ResourceIdentifier, AuthorIdMeta>(
-        ResourceIdentifier.of("people", "p1"), new AuthorIdMeta("editor")),
-        new AuthorIdMeta("editor"))) | MappingDiagnostic.INVALID_IDENTIFIER_META_TARGET | "/relationships/author/data/meta"
+            new RelationshipLinkage<ResourceIdentifier, AuthorIdMeta>(
+                ResourceIdentifier.of("people", "p1"), new AuthorIdMeta("editor")),
+            new AuthorIdMeta("editor"))) | MappingDiagnostic.INVALID_IDENTIFIER_META_TARGET | "/relationships/author/data/meta"
     new WriteDiagnosticsFixtures.ScalarMetaRelationshipLinkageEntity("1", new RelationshipLinkage<>(ResourceIdentifier.of("people", "p1"), "editor")) | MappingDiagnostic.INVALID_IDENTIFIER_META_TARGET | "/relationships/author/data/meta"
     new WriteDiagnosticsFixtures.ListMetaRelationshipLinkageEntity("1", new RelationshipLinkage<>(ResourceIdentifier.of("people", "p1"), List.of(new AuthorIdMeta("editor")))) | MappingDiagnostic.INVALID_IDENTIFIER_META_TARGET | "/relationships/author/data/meta"
     new WriteDiagnosticsFixtures.EmptyOptionalIdEntity(Optional.empty(), "Title") | MappingDiagnostic.MISSING_IDENTIFIER | "/id"

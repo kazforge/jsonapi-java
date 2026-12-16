@@ -47,8 +47,8 @@ class OrdinaryPatchSpec extends Specification {
     dto.label() == PatchPresence.present(null)
     dto.details() == new Details(null, PatchPresence.omitted(), null)
     dto.bridge() == PatchPresence.present(new Bridge(
-        PatchPresence.present(new Details(0, PatchPresence.present(null), new Address(null, null))),
-        PatchPresence.omitted()))
+            PatchPresence.present(new Details(0, PatchPresence.present(null), new Address(null, null))),
+            PatchPresence.omitted()))
     dto.addresses() == [new Address("Bonn", null)]
     bound.source(["details", "zone"]).presence() == Presence.OMITTED
     bound.source(["bridge", "details", "note"]).presence() == Presence.PRESENT_NULL

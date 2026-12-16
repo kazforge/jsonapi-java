@@ -48,7 +48,7 @@ class Jackson3AdvancedLinkageCharacterizationSpec extends Specification {
     given:
     def json = api().resources().writeOne(
         new RelationshipContainerFixtures.ArticleWithIdentifierRelationship(
-        "1", "T", ResourceIdentifier.of("people", "p1")))
+            "1", "T", ResourceIdentifier.of("people", "p1")))
     def document = parse(json)
 
     expect:
@@ -59,7 +59,7 @@ class Jackson3AdvancedLinkageCharacterizationSpec extends Specification {
     given:
     def json = api().resources().writeOne(
         new RelationshipContainerFixtures.ArticleWithNullableIdentifierList(
-        "1", List.of(ResourceIdentifier.of("comments", "c1"), ResourceIdentifier.of("comments", "c2"))))
+            "1", List.of(ResourceIdentifier.of("comments", "c1"), ResourceIdentifier.of("comments", "c2"))))
     def document = parse(json)
 
     expect:
@@ -94,11 +94,11 @@ class Jackson3AdvancedLinkageCharacterizationSpec extends Specification {
     given:
     def json = api().resources().writeOne(
         new WrappedLinkageArticle(
-        "1",
-        null,
-        List.of(
-        new RelationshipLinkage<>(new Comment("c1", "Nice", null), null),
-        new RelationshipLinkage<>(new Comment("c2", null, null), null))))
+            "1",
+            null,
+            List.of(
+                new RelationshipLinkage<>(new Comment("c1", "Nice", null), null),
+                new RelationshipLinkage<>(new Comment("c2", null, null), null))))
     def document = parse(json)
 
     expect:
@@ -125,8 +125,8 @@ class Jackson3AdvancedLinkageCharacterizationSpec extends Specification {
         "1",
         null,
         List.of(
-        new LocalIdOnlyComment("local-1", "First"),
-        new LocalIdOnlyComment("local-2", "Second")),
+            new LocalIdOnlyComment("local-1", "First"),
+            new LocalIdOnlyComment("local-2", "Second")),
         null)
     def resource = mapResource(article)
 
@@ -152,7 +152,7 @@ class Jackson3AdvancedLinkageCharacterizationSpec extends Specification {
     given:
     def json = api().resources().writeOne(
         new LocalIdentityRelationshipArticle(
-        "1", null, List.of(), new IdentifiedComment("99", "local-99", "Identified")))
+            "1", null, List.of(), new IdentifiedComment("99", "local-99", "Identified")))
     def document = parse(json)
 
     expect:
@@ -163,15 +163,15 @@ class Jackson3AdvancedLinkageCharacterizationSpec extends Specification {
   def "writes present and empty Optional to-one relationships as their linkage states"() {
     when:
     def present = parse(api().resources().writeOne(
-        new RelationshipContainerFixtures.ArticleWithOptionalRelationship(
-        "1", Optional.of(new Comment("c1", "Nice", null)))))
+            new RelationshipContainerFixtures.ArticleWithOptionalRelationship(
+                "1", Optional.of(new Comment("c1", "Nice", null)))))
 
     then:
     present.data.relationships.comment.data == ["type": "comments", "id": "c1"]
 
     when:
     def empty = parse(api().resources().writeOne(
-        new RelationshipContainerFixtures.ArticleWithOptionalRelationship("1", Optional.empty())))
+            new RelationshipContainerFixtures.ArticleWithOptionalRelationship("1", Optional.empty())))
 
     then:
     empty.data.relationships.comment.data == null
@@ -181,10 +181,10 @@ class Jackson3AdvancedLinkageCharacterizationSpec extends Specification {
     given:
     def json = api().resources().writeOne(
         new RelationshipContainerFixtures.ArticleWithCommentArray(
-        "1", "T", [
-          new Comment("c1", "Nice", null),
-          new Comment("c2", null, null)
-        ] as Comment[]))
+            "1", "T", [
+              new Comment("c1", "Nice", null),
+              new Comment("c2", null, null)
+            ] as Comment[]))
     def document = parse(json)
 
     expect:

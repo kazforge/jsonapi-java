@@ -300,16 +300,18 @@ class MappingAdvancedRelationshipDataSpec extends Specification {
         commentsProperty(),
         shape,
         nullableList(
-        new RelationshipLinkage<>(first, 'meta-1'),
-        null,
-        new RelationshipLinkage<>(second, null)))
+            new RelationshipLinkage<>(first, 'meta-1'),
+            null,
+            new RelationshipLinkage<>(second, null)))
 
     then:
     collectionIdentifiers(linkage) == [
       new ResourceIdentifier('comments', 'c1', null, Meta.of(['observed:commentMeta': 'meta-1']), [:]),
       ResourceIdentifier.of('comments', 'c2')
     ]
-    backend.identifierMetaObservations.collect { it.declaredMetaToken } == ['commentMeta']
+    backend.identifierMetaObservations.collect {
+      it.declaredMetaToken
+    } == ['commentMeta']
     backend.targetResolutions.collect { it.location.pointer() } ==
     [
       '/relationships/comments/data'

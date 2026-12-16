@@ -13,7 +13,9 @@ class ResourceObjectSpec extends Specification {
         Relationships.ofRelationships([author: Relationship.metaOnly(Meta.of([role: "author"]))]),
         Links.ofLinks([self: null]), Meta.of([source: "import", missing: null]),
         ["ext:source": "legacy", "@missing": null])
-    def originalValues = ResourceObject.recordComponents.collect { it.accessor.invoke(base) }
+    def originalValues = ResourceObject.recordComponents.collect {
+      it.accessor.invoke(base)
+    }
     def expectedValues = new ArrayList(originalValues)
     expectedValues[index] = replacement
     def clearedValues = new ArrayList(originalValues)
@@ -26,7 +28,9 @@ class ResourceObjectSpec extends Specification {
     then:
     changed == new ResourceObject(*expectedValues)
     !changed.is(base)
-    ResourceObject.recordComponents.collect { it.accessor.invoke(base) } == originalValues
+    ResourceObject.recordComponents.collect {
+      it.accessor.invoke(base)
+    } == originalValues
     changed.id() == "1"
     changed.lid() == (method == "withLid" ? replacement : "local-1")
     changed.additionalMembers().containsKey("@missing") || method == "withAdditionalMembers"
@@ -200,7 +204,9 @@ class ResourceObjectSpec extends Specification {
     component | construct
     "kind"    | { new ResourceIdentity(null, "articles", "1") }
     "type"    | { new ResourceIdentity(ResourceIdentity.Kind.ID, null, "1") }
-    "value"   | { new ResourceIdentity(ResourceIdentity.Kind.ID, "articles", null) }
+    "value"   | {
+      new ResourceIdentity(ResourceIdentity.Kind.ID, "articles", null)
+    }
   }
 
   def "invalid resource type fails with stable code"() {

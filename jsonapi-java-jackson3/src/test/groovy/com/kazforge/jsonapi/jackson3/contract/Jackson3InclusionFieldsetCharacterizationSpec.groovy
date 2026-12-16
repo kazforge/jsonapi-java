@@ -100,7 +100,7 @@ class Jackson3InclusionFieldsetCharacterizationSpec extends Specification {
 
     when:
     def document = parse(api().resources().writeOne(
-        article, ResourceWriteOptions.defaults().withSelection(selection)))
+            article, ResourceWriteOptions.defaults().withSelection(selection)))
 
     then:
     document.included*.type == ["people", "comments"]
@@ -113,8 +113,8 @@ class Jackson3InclusionFieldsetCharacterizationSpec extends Specification {
 
     when:
     def document = parse(api().resources().writeOne(
-        new ArticleWithRenamedAuthor("1", "T", new Person("p1", "Ann")),
-        ResourceWriteOptions.defaults().withSelection(selection)))
+            new ArticleWithRenamedAuthor("1", "T", new Person("p1", "Ann")),
+            ResourceWriteOptions.defaults().withSelection(selection)))
 
     then:
     document.data.relationships.keySet() == ["written-by"] as Set
@@ -164,8 +164,8 @@ class Jackson3InclusionFieldsetCharacterizationSpec extends Specification {
 
     when:
     def document = parse(api().resources().writeOne(
-        new Article("1", "T", "B", comments(), new Person("p1", "Ann")),
-        ResourceWriteOptions.defaults().withSelection(selection)))
+            new Article("1", "T", "B", comments(), new Person("p1", "Ann")),
+            ResourceWriteOptions.defaults().withSelection(selection)))
 
     then:
     document.data.type == "articles"
@@ -222,8 +222,8 @@ class Jackson3InclusionFieldsetCharacterizationSpec extends Specification {
 
     when:
     def document = parse(api().resources().writeOne(
-        new Article("1", "T", "B", linkedComments, null),
-        ResourceWriteOptions.defaults().withSelection(selection)))
+            new Article("1", "T", "B", linkedComments, null),
+            ResourceWriteOptions.defaults().withSelection(selection)))
     def included = document.included as List
 
     then:

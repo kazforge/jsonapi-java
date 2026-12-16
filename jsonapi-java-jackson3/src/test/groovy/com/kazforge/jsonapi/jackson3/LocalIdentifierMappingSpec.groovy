@@ -58,8 +58,8 @@ class LocalIdentifierMappingSpec extends Specification {
         new LidLinkageArticle(
         "1",
         new RelationshipLinkage<>(
-        new ResourceIdentifier(PEOPLE, null, "local-person-1", null, Map.of()),
-        new AuthorMeta("editor")))
+            new ResourceIdentifier(PEOPLE, null, "local-person-1", null, Map.of()),
+            new AuthorMeta("editor")))
 
     when:
     def resource = mapper.toResource(article)
@@ -68,11 +68,11 @@ class LocalIdentifierMappingSpec extends Specification {
     resource.relationships().relationships().author.data() ==
         new RelationshipData.SingleLinkage(
         new ResourceIdentifier(
-        PEOPLE,
-        null,
-        "local-person-1",
-        Meta.of(Map.of("role", "editor")),
-        Map.of()))
+            PEOPLE,
+            null,
+            "local-person-1",
+            Meta.of(Map.of("role", "editor")),
+            Map.of()))
   }
 
   def "built-in read linkage conversion preserves ResourceIdentifier lid"() {
@@ -194,13 +194,13 @@ class LocalIdentifierMappingSpec extends Specification {
         "tmp-123",
         null,
         Relationships.ofRelationships(Map.of(
-        "author",
-        new Relationship(
-        new RelationshipData.SingleLinkage(
-        new ResourceIdentifier(PEOPLE, "42", "tmp-123", null, Map.of())),
-        null,
-        null,
-        Map.of()))),
+            "author",
+            new Relationship(
+                new RelationshipData.SingleLinkage(
+                    new ResourceIdentifier(PEOPLE, "42", "tmp-123", null, Map.of())),
+                null,
+                null,
+                Map.of()))),
         null,
         null,
         Map.of())

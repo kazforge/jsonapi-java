@@ -419,7 +419,7 @@ class BindingSourcesSpec extends Specification {
         }
     def runtime = JsonApiJackson3.jsonApi(mapper)
     def document = new JsonApiDocument(new DocumentData.SingleResource(
-        ResourceObject.of("source-things", "1")), null, null, null, null, null, [:])
+            ResourceObject.of("source-things", "1")), null, null, null, null, null, [:])
 
     expect:
     runtime.patches().bindPatchWithSources(document, Patch).resource() ==

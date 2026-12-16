@@ -64,8 +64,8 @@ class JsonApiWireWriterSpec extends Specification {
     def relationship = new Relationship(
         new RelationshipData.SingleLinkage(authorIdentifier),
         Links.of(
-        [self: objectLink, related: new Link.StringLink('/articles/1/author')] as Map<String, Link>,
-        ['@relationship-link-note': 'relationship-link'] as Map<String, Object>),
+            [self: objectLink, related: new Link.StringLink('/articles/1/author')] as Map<String, Link>,
+            ['@relationship-link-note': 'relationship-link'] as Map<String, Object>),
         Meta.of([relationshipNote: 'relationship']),
         ['@relationship-note': 'relationship'])
     def resource = new ResourceObject(
@@ -75,8 +75,8 @@ class JsonApiWireWriterSpec extends Specification {
         attributes,
         Relationships.of([author: relationship], ['@relationships-note': 'relationships']),
         Links.of(
-        [self: objectLink],
-        ['@resource-link-note': 'resource-link']),
+            [self: objectLink],
+            ['@resource-link-note': 'resource-link']),
         Meta.of([resourceNote: 'resource']),
         ['@resource-note': 'resource'])
     def document = new JsonApiDocument(
@@ -84,16 +84,16 @@ class JsonApiWireWriterSpec extends Specification {
         null,
         Meta.of([documentNote: 'document']),
         new JsonApiObject(
-        '1.1',
-        ['https://example.test/ext'],
-        [
-          'https://example.test/profile'
-        ],
-        Meta.of([jsonapiNote: 'jsonapi']),
-        ['@jsonapi-note': 'jsonapi']),
+            '1.1',
+            ['https://example.test/ext'],
+            [
+              'https://example.test/profile'
+            ],
+            Meta.of([jsonapiNote: 'jsonapi']),
+            ['@jsonapi-note': 'jsonapi']),
         Links.of(
-        [self: new Link.StringLink('/articles'), describedby: null] as Map<String, Link>,
-        ['@document-link-note': 'document-link']),
+            [self: new Link.StringLink('/articles'), describedby: null] as Map<String, Link>,
+            ['@document-link-note': 'document-link']),
         [
           ResourceObject.of('people', 'p1')
         ],
@@ -145,11 +145,11 @@ class JsonApiWireWriterSpec extends Specification {
         Map.of())
     def links = Links.ofLinks([
       'string-description': new Link.ObjectLink(
-      'https://example.test/articles/1', null, stringDescription, null, null, null, null, Map.of()),
+          'https://example.test/articles/1', null, stringDescription, null, null, null, null, Map.of()),
       'object-description': new Link.ObjectLink(
-      'https://example.test/articles/2', null, nestedDescription, null, null, null, null, Map.of()),
+          'https://example.test/articles/2', null, nestedDescription, null, null, null, null, Map.of()),
       'no-description': new Link.ObjectLink(
-      'https://example.test/articles/3', null, null, null, null, null, null, Map.of())
+          'https://example.test/articles/3', null, null, null, null, null, null, Map.of())
     ])
 
     when:
@@ -174,17 +174,17 @@ class JsonApiWireWriterSpec extends Specification {
     def error = new ErrorObject(
         'error-1',
         Links.of(
-        [about: new Link.StringLink('https://example.test/errors/1')] as Map<String, Link>,
-        ['@error-link-note': 'error-link']),
+            [about: new Link.StringLink('https://example.test/errors/1')] as Map<String, Link>,
+            ['@error-link-note': 'error-link']),
         '422',
         'invalid-attribute',
         'Invalid attribute',
         'The title is invalid',
         new ErrorSource(
-        '/data/attributes/title',
-        'filter[title]',
-        'X-Request-ID',
-        ['@source-note': 'source']),
+            '/data/attributes/title',
+            'filter[title]',
+            'X-Request-ID',
+            ['@source-note': 'source']),
         Meta.of([errorNote: 'error']),
         ['@error-note': 'error'])
     def document = new JsonApiDocument(
@@ -250,8 +250,12 @@ class JsonApiWireWriterSpec extends Specification {
 
   def "writes nullable resource and error collections as empty arrays"() {
     expect:
-    writeDirect { JsonGenerator generator -> JsonApiWireWriter.writeResourceObjects(null, generator) } == '[]'
-    writeDirect { JsonGenerator generator -> JsonApiWireWriter.writeErrorObjects(null, generator) } == '[]'
+    writeDirect { JsonGenerator generator ->
+      JsonApiWireWriter.writeResourceObjects(null, generator)
+    } == '[]'
+    writeDirect { JsonGenerator generator ->
+      JsonApiWireWriter.writeErrorObjects(null, generator)
+    } == '[]'
   }
 
   def "writes a number implementation outside the core JSON number set as text"() {
@@ -263,7 +267,9 @@ class JsonApiWireWriterSpec extends Specification {
 
   def "rejects unsupported open JSON values"() {
     when:
-    writeDirect { JsonGenerator generator -> JsonApiWireWriter.writeOpenValue(new Object(), generator) }
+    writeDirect { JsonGenerator generator ->
+      JsonApiWireWriter.writeOpenValue(new Object(), generator)
+    }
 
     then:
     def exception = thrown(IllegalArgumentException)

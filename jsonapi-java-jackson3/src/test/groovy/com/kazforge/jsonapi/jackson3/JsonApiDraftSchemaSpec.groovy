@@ -77,7 +77,9 @@ class JsonApiDraftSchemaSpec extends Specification {
 
     expect:
     checksums.keySet() == SCHEMA_FILES.toSet()
-    SCHEMA_FILES.every { file -> digest(TestFixtureResources.readSchemaBytes(file)) == checksums[file] }
+    SCHEMA_FILES.every { file ->
+      digest(TestFixtureResources.readSchemaBytes(file)) == checksums[file]
+    }
   }
 
   def "vendored schemas declare the Draft 2020-12 dialect and draft URI"() {
@@ -173,7 +175,9 @@ class JsonApiDraftSchemaSpec extends Specification {
     given:
     def json = JsonApiJackson3.writer(mapper, context).writeValueAsString(document)
     def errors = schemas[schemaKind].validate(mapper.readTree(json))
-    def observed = errors.collect { [keyword: it.keyword, path: it.instanceLocation.toString()] }
+    def observed = errors.collect {
+      [keyword: it.keyword, path: it.instanceLocation.toString()]
+    }
 
     expect:
     expected.every { expectedError ->
@@ -202,7 +206,9 @@ class JsonApiDraftSchemaSpec extends Specification {
     def errors = schemas[kind].validate(json)
 
     expect:
-    errors.any { it.keyword == keyword && it.instanceLocation.toString() == path }
+    errors.any {
+      it.keyword == keyword && it.instanceLocation.toString() == path
+    }
 
     where:
     file                                       | kind               | keyword  | path
@@ -239,7 +245,9 @@ class JsonApiDraftSchemaSpec extends Specification {
   }
 
   private static String digest(byte[] bytes) {
-    MessageDigest.getInstance("SHA-256").digest(bytes).collect { String.format("%02x", it) }.join()
+    MessageDigest.getInstance("SHA-256").digest(bytes).collect {
+      String.format("%02x", it)
+    }.join()
   }
 
   private static ValidationContext extContext() {
@@ -311,7 +319,7 @@ class JsonApiDraftSchemaSpec extends Specification {
     relationships.put(
         "author",
         Relationship.withData(
-        new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9"))))
+            new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9"))))
     def resourceLinks = new LinkedHashMap<String, Link>()
     resourceLinks.put("self", self)
     def article = new ResourceObject(

@@ -104,14 +104,14 @@ class Jackson3TypedEnvelopeCharacterizationSpec extends Specification {
     when:
     bind(
         new JsonApiDocument(
-        new DocumentData.SingleResource(
-        throwingArticle("1", "boom")),
-        null,
-        null,
-        null,
-        null,
-        null,
-        Map.of()),
+            new DocumentData.SingleResource(
+                throwingArticle("1", "boom")),
+            null,
+            null,
+            null,
+            null,
+            null,
+            Map.of()),
         registry)
 
     then:
@@ -146,11 +146,11 @@ class Jackson3TypedEnvelopeCharacterizationSpec extends Specification {
     envelope.data() ==
         new DomainData.SingleResource(
         new FlatArticle(
-        "1", "JSON:API paints my bikeshed!", "Content",
-        ResourceIdentifier.of("people", "p1"),
-        [
-          ResourceIdentifier.of("comments", "c1")
-        ]))
+            "1", "JSON:API paints my bikeshed!", "Content",
+            ResourceIdentifier.of("people", "p1"),
+            [
+              ResourceIdentifier.of("comments", "c1")
+            ]))
     envelope.included() == null
   }
 
@@ -196,7 +196,7 @@ class Jackson3TypedEnvelopeCharacterizationSpec extends Specification {
     def envelope =
         bind(
         api().documents().read(
-        corpus("documents/single-identifier.json"), DocumentReadContext.identifierDefaults()),
+            corpus("documents/single-identifier.json"), DocumentReadContext.identifierDefaults()),
         ResourceTypeRegistry.builder().build())
 
     then:
@@ -209,7 +209,7 @@ class Jackson3TypedEnvelopeCharacterizationSpec extends Specification {
     def envelope =
         bind(
         api().documents().read(
-        corpus("documents/identifier-collection.json"), DocumentReadContext.identifierDefaults()),
+            corpus("documents/identifier-collection.json"), DocumentReadContext.identifierDefaults()),
         ResourceTypeRegistry.builder().build())
 
     then:
@@ -241,14 +241,14 @@ class Jackson3TypedEnvelopeCharacterizationSpec extends Specification {
         null,
         [
           new ResourceObject(
-          "people",
-          "9",
-          "tmp-9",
-          Attributes.ofAttributes([name: "Dan"]),
-          null,
-          null,
-          null,
-          Map.of())
+              "people",
+              "9",
+              "tmp-9",
+              Attributes.ofAttributes([name: "Dan"]),
+              null,
+              null,
+              null,
+              Map.of())
         ],
         Map.of())
 
@@ -270,32 +270,32 @@ class Jackson3TypedEnvelopeCharacterizationSpec extends Specification {
     def document =
         new JsonApiDocument(
         new DocumentData.SingleResource(
-        new ResourceObject(
-        "articles",
-        "1",
-        null,
-        null,
-        Relationships.ofRelationships([
-          author: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")))
-        ]),
-        null,
-        null,
-        Map.of())),
+            new ResourceObject(
+                "articles",
+                "1",
+                null,
+                null,
+                Relationships.ofRelationships([
+                  author: Relationship.withData(
+                      new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")))
+                ]),
+                null,
+                null,
+                Map.of())),
         null,
         null,
         null,
         null,
         [
           new ResourceObject(
-          "people",
-          "99",
-          null,
-          Attributes.ofAttributes([name: "Other"]),
-          null,
-          null,
-          null,
-          Map.of())
+              "people",
+              "99",
+              null,
+              Attributes.ofAttributes([name: "Other"]),
+              null,
+              null,
+              null,
+              Map.of())
         ],
         Map.of())
 
@@ -448,13 +448,13 @@ class Jackson3TypedEnvelopeCharacterizationSpec extends Specification {
     when:
     bind(
         new JsonApiDocument(
-        new DocumentData.SingleResource(ResourceObject.of("throwing-articles", "1")),
-        null,
-        null,
-        null,
-        null,
-        [throwingArticle("2", "boom")],
-        Map.of()),
+            new DocumentData.SingleResource(ResourceObject.of("throwing-articles", "1")),
+            null,
+            null,
+            null,
+            null,
+            [throwingArticle("2", "boom")],
+            Map.of()),
         types(FlatThrowingArticle))
 
     then:

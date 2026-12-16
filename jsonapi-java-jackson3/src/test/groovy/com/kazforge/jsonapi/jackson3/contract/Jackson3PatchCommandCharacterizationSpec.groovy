@@ -254,8 +254,8 @@ class Jackson3PatchCommandCharacterizationSpec extends Specification {
       "author",
       "author",
       new RelationshipLinkage<>(
-      new ResourceIdentifier("people", "p1", null, Meta.of([role: "editor"]), [:]),
-      new AuthorIdMeta("editor")))
+          new ResourceIdentifier("people", "p1", null, Meta.of([role: "editor"]), [:]),
+          new AuthorIdMeta("editor")))
     ]
     toMany.changes() == [
       new PatchChange.RelationshipChange(
@@ -263,8 +263,8 @@ class Jackson3PatchCommandCharacterizationSpec extends Specification {
       "comments",
       [
         new RelationshipLinkage<>(
-        new ResourceIdentifier("comments", "c1", null, Meta.of([pinned: true]), [:]),
-        new CommentIdMeta(true))
+            new ResourceIdentifier("comments", "c1", null, Meta.of([pinned: true]), [:]),
+            new CommentIdMeta(true))
       ])
     ]
   }
@@ -424,6 +424,6 @@ class Jackson3PatchCommandCharacterizationSpec extends Specification {
       Relationships relationships) {
     JsonApiDocument.withData(
         new DocumentData.SingleResource(
-        new ResourceObject(type, id, lid, attributes, relationships, null, null, Map.of())))
+            new ResourceObject(type, id, lid, attributes, relationships, null, null, Map.of())))
   }
 }

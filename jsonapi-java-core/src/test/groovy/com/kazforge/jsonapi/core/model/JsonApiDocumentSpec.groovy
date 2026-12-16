@@ -145,7 +145,7 @@ class JsonApiDocumentSpec extends Specification {
         "articles", "1", null, null,
         Relationships.ofRelationships([
           comments: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("comments", "1")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("comments", "1")))
         ]),
         null, null, [:])
     def data = new DocumentData.SingleResource(article)

@@ -114,7 +114,7 @@ class Jackson3JsonApiResourcesSpec extends Specification {
     def explicit = runtime.resources().writeOne(article, RecordConstructionExamples.explicitEmptyJsonApiOptions())
     def inherited = runtime.resources().writeOne(article, RecordConstructionExamples.metadataOptions())
     def cleared = runtime.resources().writeOne(article, ResourceWriteOptions.defaults().withEnvelope(
-        DocumentEnvelope.ofJsonApi(JsonApiObject.empty()).withJsonApi(null)))
+            DocumentEnvelope.ofJsonApi(JsonApiObject.empty()).withJsonApi(null)))
 
     then:
     runtime.documents().read(explicit, DocumentReadContext.resourceDefaults()).jsonapi() == JsonApiObject.empty()
@@ -325,7 +325,7 @@ class Jackson3JsonApiResourcesSpec extends Specification {
     ], null)
     def readContext = DocumentReadContext.of(
         ValidationContext.defaults().withSparseFieldsetLinkageExemptions(
-        Set.of(ResourceIdentity.ofId("comments", "c1"))),
+            Set.of(ResourceIdentity.ofId("comments", "c1"))),
         PrimaryDataKind.RESOURCE)
 
     when:

@@ -346,7 +346,7 @@ class DocumentReaderSpec extends Specification {
     given:
     def json = readCorpusText('negative/unrelated-lid-linkage.json')
     def reader = JsonApiJackson3.reader(mapper, DocumentReadContext.of(
-        createContext(), PrimaryDataKind.RESOURCE))
+            createContext(), PrimaryDataKind.RESOURCE))
 
     when:
     reader.readValue(json)
@@ -362,7 +362,7 @@ class DocumentReaderSpec extends Specification {
     given:
     def json = readCorpusText('negative/create-included-without-identity.json')
     def reader = JsonApiJackson3.reader(mapper, DocumentReadContext.of(
-        createContext(), PrimaryDataKind.RESOURCE))
+            createContext(), PrimaryDataKind.RESOURCE))
 
     when:
     reader.readValue(json)
@@ -378,7 +378,7 @@ class DocumentReaderSpec extends Specification {
     given:
     def json = readCorpusText('negative/relationship-resource-object.json')
     def reader = JsonApiJackson3.reader(mapper, DocumentReadContext.of(
-        relationshipContext(), PrimaryDataKind.RESOURCE))
+            relationshipContext(), PrimaryDataKind.RESOURCE))
 
     when:
     reader.readValue(json)
@@ -394,7 +394,7 @@ class DocumentReaderSpec extends Specification {
     given:
     def parser = mapper.createParser(readCorpusText('negative/relationship-identifier-with-links.json'))
     def reader = JsonApiJackson3.reader(mapper, DocumentReadContext.of(
-        relationshipContext(), PrimaryDataKind.RESOURCE_IDENTIFIER))
+            relationshipContext(), PrimaryDataKind.RESOURCE_IDENTIFIER))
 
     when:
     reader.readValue(parser)
@@ -471,7 +471,7 @@ class DocumentReaderSpec extends Specification {
     def ex = thrown(JsonApiDocumentReadException)
     ex.sourceLocation().isKnown()
     ex.sourceLocation().lineNumber() == 4
-    ex.sourceLocation().charOffset() < json.length() - 1
+    ex.sourceLocation().charOffset() <json.length() - 1
   }
 
   def "preserves JSON null elements inside open-value arrays"() {
@@ -785,7 +785,7 @@ class DocumentReaderSpec extends Specification {
   private static JsonApiDocument identifierCollectionDocument() {
     return JsonApiDocument.withData(
         new DocumentData.IdentifierCollection(
-        List.of(ResourceIdentifier.of('articles', '1'), ResourceIdentifier.of('articles', '2'))))
+            List.of(ResourceIdentifier.of('articles', '1'), ResourceIdentifier.of('articles', '2'))))
   }
 
   private static JsonApiDocument nullDataDocument() {
@@ -834,7 +834,7 @@ class DocumentReaderSpec extends Specification {
     relationships.put(
         'comments',
         new Relationship(
-        RelationshipData.IdentifierCollectionLinkage.empty(), null, null, Map.of()))
+            RelationshipData.IdentifierCollectionLinkage.empty(), null, null, Map.of()))
     def article = resourceWithRelationships('articles', '1', Relationships.ofRelationships(relationships))
     return JsonApiDocument.withData(new DocumentData.SingleResource(article))
   }
@@ -931,10 +931,10 @@ class DocumentReaderSpec extends Specification {
     relationships.put(
         'author',
         new Relationship(
-        new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', '9')),
-        null,
-        null,
-        Map.of()))
+            new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', '9')),
+            null,
+            null,
+            Map.of()))
     def article = resourceWithRelationships('articles', '1', Relationships.ofRelationships(relationships))
     Map<String, Object> includedAttributes = new LinkedHashMap<>()
     includedAttributes.put('name', 'Dan')
@@ -948,28 +948,28 @@ class DocumentReaderSpec extends Specification {
     articleRelationships.put(
         'author',
         new Relationship(
-        new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', '9')),
-        null,
-        null,
-        Map.of()))
+            new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', '9')),
+            null,
+            null,
+            Map.of()))
     articleRelationships.put(
         'comments',
         new Relationship(
-        new RelationshipData.IdentifierCollectionLinkage(
-        List.of(ResourceIdentifier.of('comments', '5'), ResourceIdentifier.of('comments', '12'))),
-        null,
-        null,
-        Map.of()))
+            new RelationshipData.IdentifierCollectionLinkage(
+                List.of(ResourceIdentifier.of('comments', '5'), ResourceIdentifier.of('comments', '12'))),
+            null,
+            null,
+            Map.of()))
     def article = resourceWithRelationships('articles', '1', Relationships.ofRelationships(articleRelationships))
 
     Map<String, Relationship> comment5Relationships = new LinkedHashMap<>()
     comment5Relationships.put(
         'author',
         new Relationship(
-        new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', '2')),
-        null,
-        null,
-        Map.of()))
+            new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', '2')),
+            null,
+            null,
+            Map.of()))
     def comment5 = resourceWithAttributesAndRelationships(
         'comments', '5', Attributes.ofAttributes(attribute('body', 'First!')),
         Relationships.ofRelationships(comment5Relationships))
@@ -979,10 +979,10 @@ class DocumentReaderSpec extends Specification {
     comment12Relationships.put(
         'author',
         new Relationship(
-        new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', '9')),
-        null,
-        null,
-        Map.of()))
+            new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', '9')),
+            null,
+            null,
+            Map.of()))
     def comment12 = resourceWithAttributesAndRelationships(
         'comments', '12', Attributes.ofAttributes(attribute('body', 'I like XML better')),
         Relationships.ofRelationships(comment12Relationships))
@@ -1019,10 +1019,10 @@ class DocumentReaderSpec extends Specification {
     relationships.put(
         'author',
         new Relationship(
-        new RelationshipData.SingleLinkage(ResourceIdentifier.withLid('articles', 'temp-1')),
-        null,
-        null,
-        Map.of()))
+            new RelationshipData.SingleLinkage(ResourceIdentifier.withLid('articles', 'temp-1')),
+            null,
+            null,
+            Map.of()))
     def article = new ResourceObject(
         'articles', null, 'temp-1', null, Relationships.ofRelationships(relationships), null, null, Map.of())
     return JsonApiDocument.withData(new DocumentData.SingleResource(article))
@@ -1057,10 +1057,10 @@ class DocumentReaderSpec extends Specification {
     relationships.put(
         'author',
         new Relationship(
-        new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', '9')),
-        null,
-        null,
-        Map.of()))
+            new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', '9')),
+            null,
+            null,
+            Map.of()))
     Map<String, Link> resourceLinks = new LinkedHashMap<>()
     resourceLinks.put('self', self)
     Map<String, Object> resourceMeta = new LinkedHashMap<>()
@@ -1130,10 +1130,10 @@ class DocumentReaderSpec extends Specification {
     relationships.put(
         'author',
         new Relationship(
-        new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', '9')),
-        null,
-        null,
-        Map.of()))
+            new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', '9')),
+            null,
+            null,
+            Map.of()))
     return Relationships.ofRelationships(relationships)
   }
 

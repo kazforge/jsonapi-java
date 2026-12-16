@@ -124,7 +124,7 @@ class AttributesRelationshipsSpec extends Specification {
         "articles", "1", null,
         Attributes.ofAttributes([author: "a"]),
         Relationships.ofRelationships([author: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")))]),
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")))]),
         null, null, [:])
 
     then:

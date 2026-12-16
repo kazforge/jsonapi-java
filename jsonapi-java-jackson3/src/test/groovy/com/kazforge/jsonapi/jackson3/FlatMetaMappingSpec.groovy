@@ -80,9 +80,9 @@ class FlatMetaMappingSpec extends Specification {
       new PatchChange.ResourceMetaChange(
       "meta", "meta",
       new StructuredPatch(
-      [
-        new StructuredMember("value", "value", new StructuredMemberState.Atomic(42))
-      ]))
+          [
+            new StructuredMember("value", "value", new StructuredMemberState.Atomic(42))
+          ]))
     ]
   }
 
@@ -109,9 +109,9 @@ class FlatMetaMappingSpec extends Specification {
       new PatchChange.ResourceMetaChange(
       "meta", "meta",
       new StructuredPatch(
-      [
-        new StructuredMember("city", "city", new StructuredMemberState.Atomic(""))
-      ]))
+          [
+            new StructuredMember("city", "city", new StructuredMemberState.Atomic(""))
+          ]))
     ]
   }
 
@@ -128,12 +128,12 @@ class FlatMetaMappingSpec extends Specification {
       new PatchChange.ResourceMetaChange(
       "meta", "meta",
       new StructuredPatch(
-      [
-        new StructuredMember(
-        "contact",
-        "contact",
-        new StructuredMemberState.Atomic(new EmailContact("a@b.c")))
-      ]))
+          [
+            new StructuredMember(
+                "contact",
+                "contact",
+                new StructuredMemberState.Atomic(new EmailContact("a@b.c")))
+          ]))
     ]
   }
 
@@ -267,7 +267,7 @@ class FlatMetaMappingSpec extends Specification {
         null,
         suppliedAttrs == null ? null : Attributes.ofAttributes(suppliedAttrs),
         Relationships.ofRelationships(
-        [author: Relationship.metaOnly(Meta.of([displayName: "Alice"]))]),
+            [author: Relationship.metaOnly(Meta.of([displayName: "Alice"]))]),
         null,
         null,
         [:])

@@ -231,7 +231,9 @@ class PatchDtoBindingSpec extends Specification {
     given:
     def mapper = { RelationshipData data, JavaType target ->
       if (data instanceof RelationshipData.IdentifierCollectionLinkage) {
-        return data.identifiers().collect { id -> new AuthorId(id.type(), id.id()) }
+        return data.identifiers().collect { id ->
+          new AuthorId(id.type(), id.id())
+        }
       }
       return null
     } as RelationshipLinkageMapper
@@ -726,16 +728,16 @@ class PatchDtoBindingSpec extends Specification {
     def reader = JsonApiJackson3.patchDtoReader(JsonMapper.builder().build())
     def document = new JsonApiDocument(
         new DocumentData.SingleResource(
-        new ResourceObject(
-        "articles",
-        "1",
-        null,
-        null,
-        Relationships.ofRelationships(
-        [author: new Relationship(null, null, Meta.of([note: "x"]), Map.of())]),
-        null,
-        null,
-        Map.of())),
+            new ResourceObject(
+                "articles",
+                "1",
+                null,
+                null,
+                Relationships.ofRelationships(
+                    [author: new Relationship(null, null, Meta.of([note: "x"]), Map.of())]),
+                null,
+                null,
+                Map.of())),
         null, null, null, null, null, Map.of())
 
     when:
@@ -928,8 +930,8 @@ class PatchDtoBindingSpec extends Specification {
         omittedString(),
         omittedAuthorLinkage(),
         commentLinkages(
-        commentLinkage(commentIdentifierWithMeta(), new CommentIdMeta(true)),
-        commentLinkage(ResourceIdentifier.of("comments", "c2"), null)))
+            commentLinkage(commentIdentifierWithMeta(), new CommentIdMeta(true)),
+            commentLinkage(ResourceIdentifier.of("comments", "c2"), null)))
   }
 
   private static ResourceIdentifier authorIdentifierWithMeta() {
@@ -960,8 +962,8 @@ class PatchDtoBindingSpec extends Specification {
     return JsonApiJackson3.reader(
         JsonMapper.builder().build(),
         DocumentReadContext.of(
-        ValidationContext.defaults().withDocumentUsage(DocumentUsage.UPDATE_REQUEST),
-        PrimaryDataKind.RESOURCE))
+            ValidationContext.defaults().withDocumentUsage(DocumentUsage.UPDATE_REQUEST),
+            PrimaryDataKind.RESOURCE))
         .readValue(json)
   }
 

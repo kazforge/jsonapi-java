@@ -47,9 +47,12 @@ class BindingSourceSpec extends Specification {
   def "new facet operations are default unsupported rather than fabricated attribution"() {
     given:
     def implementation = Proxy.newProxyInstance(
-        facet.classLoader, [facet] as Class[],
-        { proxy, method, args -> InvocationHandler.invokeDefault(proxy, method, args) } as InvocationHandler)
-    def methods = facet.declaredMethods.findAll { it.name.endsWith("WithSources") }
+        facet.classLoader, [facet] as Class[], { proxy, method, args ->
+          InvocationHandler.invokeDefault(proxy, method, args)
+        } as InvocationHandler)
+    def methods = facet.declaredMethods.findAll {
+      it.name.endsWith("WithSources")
+    }
 
     expect:
     !methods.empty

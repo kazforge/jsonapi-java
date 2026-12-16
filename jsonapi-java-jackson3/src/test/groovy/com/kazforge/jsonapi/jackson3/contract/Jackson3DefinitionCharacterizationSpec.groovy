@@ -101,12 +101,12 @@ class Jackson3DefinitionCharacterizationSpec extends Specification {
     def document =
         new JsonSlurper().parseText(
         api().resources().writeOne(
-        new WholeMetaTargetFixtures.RenamedRelationshipMetaArticle(
-        "1",
-        "T",
-        ResourceIdentifier.of("people", "p1"),
-        new ArticleMeta("cms", "n"),
-        new AuthorMeta("Alice")))) as Map<String, Object>
+            new WholeMetaTargetFixtures.RenamedRelationshipMetaArticle(
+                "1",
+                "T",
+                ResourceIdentifier.of("people", "p1"),
+                new ArticleMeta("cms", "n"),
+                new AuthorMeta("Alice")))) as Map<String, Object>
 
     then:
     document.data.relationships.author.data == [type: "people", id: "p1"]

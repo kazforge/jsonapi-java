@@ -51,10 +51,10 @@ class MappingPatchCommandBinderSpec extends Specification {
         Attributes.ofAttributes([a2: "v2", a1: "v1"]),
         Relationships.ofRelationships([
           r2: relationship(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "p2")),
-          Meta.of([rm: 2])),
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "p2")),
+              Meta.of([rm: 2])),
           r1: relationship(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "p1")), null)
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "p1")), null)
         ]),
         Meta.of([m: 1]))
 
@@ -199,15 +199,15 @@ class MappingPatchCommandBinderSpec extends Specification {
     def command =
         bind(
         resource(
-        "articles",
-        "1",
-        null,
-        Relationships.ofRelationships([
-          r1: relationship(new RelationshipData.NullLinkage(), null),
-          r2: relationship(
-          new RelationshipData.IdentifierCollectionLinkage(List.of()), null)
-        ]),
-        null))
+            "articles",
+            "1",
+            null,
+            Relationships.ofRelationships([
+              r1: relationship(new RelationshipData.NullLinkage(), null),
+              r2: relationship(
+                  new RelationshipData.IdentifierCollectionLinkage(List.of()), null)
+            ]),
+            null))
 
     then:
     command.changes() == [
@@ -260,11 +260,11 @@ class MappingPatchCommandBinderSpec extends Specification {
         null,
         Relationships.ofRelationships([
           r1: relationship(
-          new RelationshipData.IdentifierCollectionLinkage([
-            new ResourceIdentifier("people", "p1", null, Meta.of([x: 1]), [:]),
-            ResourceIdentifier.of("people", "p2")
-          ]),
-          null)
+              new RelationshipData.IdentifierCollectionLinkage([
+                new ResourceIdentifier("people", "p1", null, Meta.of([x: 1]), [:]),
+                ResourceIdentifier.of("people", "p2")
+              ]),
+              null)
         ]),
         null)
 
@@ -294,7 +294,7 @@ class MappingPatchCommandBinderSpec extends Specification {
         Attributes.ofAttributes([unknownAttr: "v"]),
         Relationships.ofRelationships([
           unknownRel: relationship(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "p1")), null)
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "p1")), null)
         ]),
         null)
 

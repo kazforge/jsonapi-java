@@ -117,20 +117,20 @@ class MappingTypedEnvelopeBinderSpec extends Specification {
         new DomainData.SingleResource("articles:1")
     binder.bind(
         JsonApiDocument.withData(
-        new DocumentData.ResourceCollection([
-          ResourceObject.of("articles", "1"),
-          ResourceObject.of("articles", "2")
-        ]))).data() ==
+            new DocumentData.ResourceCollection([
+              ResourceObject.of("articles", "1"),
+              ResourceObject.of("articles", "2")
+            ]))).data() ==
         new DomainData.ResourceCollection(["articles:1", "articles:2"])
     binder.bind(
         JsonApiDocument.withData(
-        new DocumentData.SingleIdentifier(ResourceIdentifier.of("articles", "1")))).data() ==
+            new DocumentData.SingleIdentifier(ResourceIdentifier.of("articles", "1")))).data() ==
         new DomainData.SingleIdentifier(ResourceIdentifier.of("articles", "1"))
     binder.bind(
         JsonApiDocument.withData(
-        new DocumentData.IdentifierCollection([
-          ResourceIdentifier.of("articles", "1")
-        ]))).data() ==
+            new DocumentData.IdentifierCollection([
+              ResourceIdentifier.of("articles", "1")
+            ]))).data() ==
         new DomainData.IdentifierCollection([
           ResourceIdentifier.of("articles", "1")
         ])
@@ -156,15 +156,15 @@ class MappingTypedEnvelopeBinderSpec extends Specification {
     def included =
         binder.bind(
         new JsonApiDocument(
-        new DocumentData.SingleResource(ResourceObject.of("articles", "1")),
-        null,
-        null,
-        null,
-        null,
-        [
-          new ResourceObject("people", "9", "tmp-9", null, null, null, null, Map.of())
-        ],
-        Map.of())).included()
+            new DocumentData.SingleResource(ResourceObject.of("articles", "1")),
+            null,
+            null,
+            null,
+            null,
+            [
+              new ResourceObject("people", "9", "tmp-9", null, null, null, null, Map.of())
+            ],
+            Map.of())).included()
     def byId = included.find(ResourceIdentity.ofId("people", "9"))
     def byLid = included.find(ResourceIdentity.ofLid("people", "tmp-9"))
 
@@ -174,13 +174,13 @@ class MappingTypedEnvelopeBinderSpec extends Specification {
     binder.bind(singleResource("articles", "1")).included() == null
     binder.bind(
         new JsonApiDocument(
-        new DocumentData.SingleResource(ResourceObject.of("articles", "1")),
-        null,
-        null,
-        null,
-        null,
-        [],
-        Map.of())).included().resources() == []
+            new DocumentData.SingleResource(ResourceObject.of("articles", "1")),
+            null,
+            null,
+            null,
+            null,
+            [],
+            Map.of())).included().resources() == []
   }
 
   def "duplicate included identities fail after both elements bind"() {
@@ -197,16 +197,16 @@ class MappingTypedEnvelopeBinderSpec extends Specification {
     when:
     binder.bind(
         new JsonApiDocument(
-        new DocumentData.SingleResource(ResourceObject.of("articles", "1")),
-        null,
-        null,
-        null,
-        null,
-        [
-          ResourceObject.of("people", "9"),
-          ResourceObject.of("people", "9")
-        ],
-        Map.of()))
+            new DocumentData.SingleResource(ResourceObject.of("articles", "1")),
+            null,
+            null,
+            null,
+            null,
+            [
+              ResourceObject.of("people", "9"),
+              ResourceObject.of("people", "9")
+            ],
+            Map.of()))
 
     then:
     def failure = thrown(JsonApiMappingException)
@@ -243,9 +243,9 @@ class MappingTypedEnvelopeBinderSpec extends Specification {
     when:
     empty.bind(
         JsonApiDocument.withData(
-        new DocumentData.ResourceCollection([
-          ResourceObject.of("articles", "1")
-        ])))
+            new DocumentData.ResourceCollection([
+              ResourceObject.of("articles", "1")
+            ])))
 
     then:
     def collection = thrown(JsonApiMappingException)
@@ -254,15 +254,15 @@ class MappingTypedEnvelopeBinderSpec extends Specification {
     when:
     articlesOnly.bind(
         new JsonApiDocument(
-        new DocumentData.SingleResource(ResourceObject.of("articles", "1")),
-        null,
-        null,
-        null,
-        null,
-        [
-          ResourceObject.of("people", "9")
-        ],
-        Map.of()))
+            new DocumentData.SingleResource(ResourceObject.of("articles", "1")),
+            null,
+            null,
+            null,
+            null,
+            [
+              ResourceObject.of("people", "9")
+            ],
+            Map.of()))
 
     then:
     def included = thrown(JsonApiMappingException)
@@ -307,15 +307,15 @@ class MappingTypedEnvelopeBinderSpec extends Specification {
         locationless)
         .bind(
         new JsonApiDocument(
-        new DocumentData.SingleResource(ResourceObject.of("articles", "1")),
-        null,
-        null,
-        null,
-        null,
-        [
-          ResourceObject.of("people", "2")
-        ],
-        Map.of()))
+            new DocumentData.SingleResource(ResourceObject.of("articles", "1")),
+            null,
+            null,
+            null,
+            null,
+            [
+              ResourceObject.of("people", "2")
+            ],
+            Map.of()))
 
     then:
     def prefix = thrown(JsonApiMappingException)
@@ -349,15 +349,15 @@ class MappingTypedEnvelopeBinderSpec extends Specification {
         primaryFirst)
         .bind(
         new JsonApiDocument(
-        new DocumentData.SingleResource(ResourceObject.of("articles", "1")),
-        null,
-        null,
-        null,
-        null,
-        [
-          ResourceObject.of("people", "9")
-        ],
-        Map.of()))
+            new DocumentData.SingleResource(ResourceObject.of("articles", "1")),
+            null,
+            null,
+            null,
+            null,
+            [
+              ResourceObject.of("people", "9")
+            ],
+            Map.of()))
 
     then:
     def primary = thrown(JsonApiMappingException)
@@ -373,16 +373,16 @@ class MappingTypedEnvelopeBinderSpec extends Specification {
         bindBeforeIdentity)
         .bind(
         new JsonApiDocument(
-        new DocumentData.SingleResource(ResourceObject.of("articles", "keep")),
-        null,
-        null,
-        null,
-        null,
-        [
-          ResourceObject.of("people", "dup"),
-          ResourceObject.of("people", "dup")
-        ],
-        Map.of()))
+            new DocumentData.SingleResource(ResourceObject.of("articles", "keep")),
+            null,
+            null,
+            null,
+            null,
+            [
+              ResourceObject.of("people", "dup"),
+              ResourceObject.of("people", "dup")
+            ],
+            Map.of()))
 
     then:
     def binderFailure = thrown(JsonApiMappingException)
@@ -427,7 +427,9 @@ class MappingTypedEnvelopeBinderSpec extends Specification {
 
     when:
     TypedEnvelopeBinder.convertMeta(
-        Meta.of([note: "n"]), Integer, { meta -> throw new IllegalArgumentException("no") })
+        Meta.of([note: "n"]), Integer, { meta ->
+          throw new IllegalArgumentException("no")
+        })
 
     then:
     def failure = thrown(JsonApiMappingException)
@@ -440,7 +442,7 @@ class MappingTypedEnvelopeBinderSpec extends Specification {
 
   private static FakeBackend backend(Object... pairs) {
     def backend = new FakeBackend()
-    for (int i = 0; i < pairs.length; i += 2) {
+    for (int i = 0; i <pairs.length; i += 2) {
       backend.configuredNames[(Class<?>) pairs[i]] = (String) pairs[i + 1]
     }
     backend

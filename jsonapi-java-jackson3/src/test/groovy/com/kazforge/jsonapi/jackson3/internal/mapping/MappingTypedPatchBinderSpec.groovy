@@ -50,10 +50,10 @@ class MappingTypedPatchBinderSpec extends Specification {
         Attributes.ofAttributes([title: "T"]),
         Relationships.ofRelationships([
           author: new Relationship(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "p1")),
-          null,
-          null,
-          Map.of())
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "p1")),
+              null,
+              null,
+              Map.of())
         ]),
         Meta.of([source: "cms"]))
 
@@ -215,7 +215,7 @@ class MappingTypedPatchBinderSpec extends Specification {
         "1",
         null,
         Relationships.ofRelationships(
-        [author: Relationship.metaOnly(Meta.of([displayName: "A"]))]),
+            [author: Relationship.metaOnly(Meta.of([displayName: "A"]))]),
         null)
 
     when:

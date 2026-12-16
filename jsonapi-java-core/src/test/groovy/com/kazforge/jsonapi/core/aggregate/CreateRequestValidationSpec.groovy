@@ -54,10 +54,10 @@ class CreateRequestValidationSpec extends Specification {
         ]))
     "multi-element resource collection"     | JsonApiDocument.withData(
         new DocumentData.ResourceCollection(
-        [
-          ResourceObject.ofType("articles"),
-          ResourceObject.of("articles", "2")
-        ]))
+            [
+              ResourceObject.ofType("articles"),
+              ResourceObject.of("articles", "2")
+            ]))
     "single resource identifier"            | JsonApiDocument.withData(
         new DocumentData.SingleIdentifier(ResourceIdentifier.of("articles", "1")))
     "identifier collection"                 | JsonApiDocument.withData(
@@ -88,7 +88,7 @@ class CreateRequestValidationSpec extends Specification {
     given:
     def absent = JsonApiDocument.withData(new DocumentData.SingleResource(ResourceObject.ofType("articles")))
     def presentEmpty = JsonApiDocument.withData(new DocumentData.SingleResource(
-        new ResourceObject("articles", null, null, null, Relationships.empty(), null, null, [:])))
+            new ResourceObject("articles", null, null, null, Relationships.empty(), null, null, [:])))
 
     when:
     validator.validate(absent, createContext())
@@ -121,10 +121,10 @@ class CreateRequestValidationSpec extends Specification {
         new RelationshipData.IdentifierCollectionLinkage([]))
     "non-empty collection"           | Relationship.withData(
         new RelationshipData.IdentifierCollectionLinkage(
-        [
-          ResourceIdentifier.of("tags", "1"),
-          ResourceIdentifier.of("tags", "2")
-        ]))
+            [
+              ResourceIdentifier.of("tags", "1"),
+              ResourceIdentifier.of("tags", "2")
+            ]))
     "single linkage plus links"      | new Relationship(
         new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "2")),
         Links.ofLinks([self: new Link.StringLink("http://example.com/authors/2")]),
@@ -164,9 +164,9 @@ class CreateRequestValidationSpec extends Specification {
         new RelationshipData.SingleLinkage(ResourceIdentifier.withLid("articles", "article-lid")))
     "collection self-reference"      | Relationship.withData(
         new RelationshipData.IdentifierCollectionLinkage(
-        [
-          ResourceIdentifier.withLid("articles", "article-lid")
-        ]))
+            [
+              ResourceIdentifier.withLid("articles", "article-lid")
+            ]))
   }
 
   def "create request rejects unrelated lid-only relationship linkage"(String linkage, Relationship relationship, String pointer) {
@@ -200,7 +200,7 @@ class CreateRequestValidationSpec extends Specification {
         "articles", null, null, null,
         Relationships.ofRelationships([
           author: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.withLid("articles", "orphan-lid")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.withLid("articles", "orphan-lid")))
         ]),
         null, null, [:])
     def doc = JsonApiDocument.withData(new DocumentData.SingleResource(article))
@@ -220,16 +220,16 @@ class CreateRequestValidationSpec extends Specification {
         "articles", null, "article-lid", null,
         Relationships.ofRelationships([
           origin: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.withLid("articles", "article-lid"))),
+              new RelationshipData.SingleLinkage(ResourceIdentifier.withLid("articles", "article-lid"))),
           author: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "2")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "2")))
         ]),
         null, null, [:])
     def author = new ResourceObject(
         "people", "2", null, null,
         Relationships.ofRelationships([
           mentor: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.withLid("articles", "article-lid")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.withLid("articles", "article-lid")))
         ]),
         null, null, [:])
     def doc = new JsonApiDocument(
@@ -308,14 +308,14 @@ class CreateRequestValidationSpec extends Specification {
         "articles", null, "article-lid", null,
         Relationships.ofRelationships([
           author: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "2")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "2")))
         ]),
         null, null, [:])
     def author = new ResourceObject(
         "people", "2", null, null,
         Relationships.ofRelationships([
           avatar: Relationship.linkOnly(
-          Links.ofLinks([self: new Link.StringLink("http://example.com/avatars/2")]))
+              Links.ofLinks([self: new Link.StringLink("http://example.com/avatars/2")]))
         ]),
         null, null, [:])
     def doc = new JsonApiDocument(
@@ -337,7 +337,7 @@ class CreateRequestValidationSpec extends Specification {
         "articles", null, "article-lid", null,
         Relationships.ofRelationships([
           author: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "2")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "2")))
         ]),
         null, null, [:])
     def author = new ResourceObject(
@@ -363,7 +363,7 @@ class CreateRequestValidationSpec extends Specification {
         "articles", "1", null, null,
         Relationships.ofRelationships([
           author: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.withLid("people", "people-lid")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.withLid("people", "people-lid")))
         ]),
         null, null, [:])
     def doc = JsonApiDocument.withData(new DocumentData.SingleResource(article))

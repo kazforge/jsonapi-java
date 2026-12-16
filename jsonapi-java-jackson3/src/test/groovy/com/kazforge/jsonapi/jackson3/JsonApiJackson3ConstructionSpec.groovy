@@ -67,7 +67,9 @@ class JsonApiJackson3ConstructionSpec extends Specification {
     }
     !ResourceTypeRegistry.declaredMethods.any {
       Modifier.isPublic(it.modifiers) && Modifier.isStatic(it.modifiers) &&
-          it.name == 'builder' && it.parameterTypes.any { type -> type.name.contains('JsonMapper') }
+          it.name == 'builder' && it.parameterTypes.any { type ->
+            type.name.contains('JsonMapper')
+          }
     }
   }
 
