@@ -16,7 +16,7 @@ import tools.jackson.databind.deser.std.StdDeserializer;
  * providers, and polymorphic property TypeDeserializers. Owned by {@code
  * PatchStructuredBindingSpec} and the internal {@code StructuredValueBinderSpec} engine tests.
  */
-@SuppressWarnings({"unused", "NullAway"})
+@SuppressWarnings("unused")
 public final class StructuredRecursionFixtures {
 
   private StructuredRecursionFixtures() {}

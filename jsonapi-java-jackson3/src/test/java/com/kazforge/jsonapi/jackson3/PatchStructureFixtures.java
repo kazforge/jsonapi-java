@@ -18,7 +18,7 @@ import tools.jackson.databind.annotation.JsonSerialize;
  * deep construction-failure pointer translation. Each nested shape isolates one declaration or
  * diagnostic mechanic.
  */
-@SuppressWarnings({"unused", "NullAway"})
+@SuppressWarnings("unused")
 public final class PatchStructureFixtures {
 
   private PatchStructureFixtures() {}

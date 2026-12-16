@@ -10,7 +10,7 @@ import com.kazforge.jsonapi.annotation.JsonApiResource;
  * Adapter-owned shapes for local-identifier read directionality and configured-Jackson coverage.
  * Owned by {@code LocalIdentifierMappingSpec}; each nested shape isolates one mapping mechanic.
  */
-@SuppressWarnings({"unused", "NullAway"})
+@SuppressWarnings("unused")
 public final class LocalIdFixtures {
 
   private LocalIdFixtures() {}

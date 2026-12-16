@@ -13,7 +13,7 @@ import java.util.Objects;
  * probes in {@code FlatMetaMappingSpec}: root {@code TypeDeserializer} decoration for concrete and
  * abstract {@code @JsonTypeInfo} meta types.
  */
-@SuppressWarnings({"unused", "NullAway"})
+@SuppressWarnings("unused")
 public final class WholeMetaTargetFixtures {
 
   private WholeMetaTargetFixtures() {}

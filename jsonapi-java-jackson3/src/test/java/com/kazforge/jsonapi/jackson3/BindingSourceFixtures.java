@@ -26,7 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /** Application shapes for exact successful-binding attribution. */
-@SuppressWarnings({"unused", "NullAway", "ArrayRecordComponent"})
+@SuppressWarnings("unused")
 public final class BindingSourceFixtures {
 
   private BindingSourceFixtures() {}

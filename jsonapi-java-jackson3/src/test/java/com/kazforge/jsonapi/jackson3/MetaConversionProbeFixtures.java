@@ -17,7 +17,7 @@ import java.util.Objects;
  * property null providers, property-level polymorphic TypeDeserializers, and reports construction
  * failures at the nested wire pointer.
  */
-@SuppressWarnings({"unused", "NullAway"})
+@SuppressWarnings("unused")
 public final class MetaConversionProbeFixtures {
 
   private MetaConversionProbeFixtures() {}
