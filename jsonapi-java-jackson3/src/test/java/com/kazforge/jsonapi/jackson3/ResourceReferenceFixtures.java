@@ -108,7 +108,6 @@ public final class ResourceReferenceFixtures {
   }
 
   @JsonApiResource(type = "articles")
-  @SuppressWarnings("ArrayRecordComponent") // Exercises the adapter's array relationship shape.
   public record ReferenceContainers(
       @JsonApiId String id,
       @JsonApiRelationship Optional<ResourceReference<Person, UUID>> author,

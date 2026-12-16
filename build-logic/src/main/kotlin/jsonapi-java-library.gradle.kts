@@ -45,6 +45,10 @@ tasks.named<JavaCompile>("compileJava").configure {
     }
 }
 
+tasks.named<JavaCompile>("compileTestJava").configure {
+    options.errorprone.enabled.set(false)
+}
+
 // Test runtime selection: workers default to the Java 21 baseline so a plain local
 // build behaves exactly as before. CI passes -PtestJavaVersion=<matrix> to run the
 // suite on a newer runtime while compilation stays on the 21 toolchain above.

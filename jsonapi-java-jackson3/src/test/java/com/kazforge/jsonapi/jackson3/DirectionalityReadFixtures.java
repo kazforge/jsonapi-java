@@ -22,7 +22,7 @@ import tools.jackson.databind.introspect.AnnotatedMethod;
  * DomainDocumentReaderSpec}; each nested shape isolates one Jackson access mechanic (setter-only,
  * creator-only, injected creator, root-typed, write-only, getter-only, view-restricted).
  */
-@SuppressWarnings({"unused", "NullAway"})
+@SuppressWarnings("unused")
 public final class DirectionalityReadFixtures {
 
   private DirectionalityReadFixtures() {}
