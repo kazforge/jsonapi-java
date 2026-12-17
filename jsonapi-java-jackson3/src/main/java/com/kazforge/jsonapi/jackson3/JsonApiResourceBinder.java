@@ -5,10 +5,12 @@ import com.kazforge.jsonapi.core.model.ResourceObject;
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.jackson3.internal.mapping.DomainResourceBinder;
+import com.kazforge.jsonapi.jackson3.internal.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.BoundResource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -104,5 +106,9 @@ public final class JsonApiResourceBinder {
       bound.add(fromResource(resource, targetType));
     }
     return List.copyOf(bound);
+  }
+
+  Optional<ResourceDescription> describeCreate(JavaType type) {
+    return binder.describeCreate(type);
   }
 }

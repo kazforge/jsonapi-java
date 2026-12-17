@@ -11,8 +11,10 @@ import com.kazforge.jsonapi.diagnostic.MappingLocation;
 import com.kazforge.jsonapi.jackson3.mapping.RelationshipLinkageMapper;
 import com.kazforge.jsonapi.mapping.BoundResource;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
@@ -208,5 +210,49 @@ public final class DomainResourceBinder
       }
       throw e;
     }
+  }
+
+  /**
+   * Experimental projection of the actual create reader. No synthetic input or DTO construction.
+   */
+  public Optional<ResourceDescription> describeCreate(JavaType type) {
+    var definition = cache.resolveCreateRead(type).readDefinition();
+    var id = definition.identifier();
+    if (definition.localId() != null
+        || definition.resourceMeta() != null
+        || !definition.relationshipMetaProperties().isEmpty()
+        || (id != null && !id.bindable())) {
+      return Optional.empty();
+    }
+    var attributes = new ArrayList<ResourceDescription.Attribute>();
+    for (var attribute : definition.attributes()) {
+      if (!attribute.bindable()) {
+        return Optional.empty();
+      }
+      attributes.add(
+          new ResourceDescription.Attribute(
+              attribute.jsonapiName(),
+              attribute.logicalName(),
+              attribute.token().type().getRawClass(),
+              ResourceDescription.Omission.UNSPECIFIED,
+              ResourceDescription.ExplicitNull.UNKNOWN));
+    }
+    var relationships = new ArrayList<ResourceDescription.Linkage>();
+    for (var relationship : definition.relationships()) {
+      if (!relationship.bindable()
+          || !(readRelationshipShape(relationship)
+              instanceof ReadRelationshipShape.Reference<?> ref)) {
+        return Optional.empty();
+      }
+      relationships.add(
+          new ResourceDescription.Linkage(
+              relationship.jsonapiName(), ref.targetType(), ref.toMany(), null));
+    }
+    return Optional.of(
+        new ResourceDescription(
+            ResourceDescription.Use.CREATE_READ,
+            definition.resourceType(),
+            attributes,
+            relationships));
   }
 }
