@@ -27,8 +27,8 @@ final class ResourceReferenceReader {
     this.properties = new PropertyScopedValueConverter(mapper);
   }
 
-  ReadRelationshipShape.ReferenceBinding binding(
-      JavaType referenceType, MappingPropertyView property) {
+  ReadRelationshipShape.Reference<JavaType> shape(
+      boolean toMany, JavaType referenceType, MappingPropertyView property) {
     if (referenceType.hasRawClass(ResourceReference.Materialized.class)) {
       throw RelationshipLinkageSupport.unsupportedRelationshipTarget(
           property, referenceType.getRawClass());
@@ -46,8 +46,12 @@ final class ResourceReferenceReader {
     }
     reference.requireMappedId(id.definition().getPrimaryType(), cache, location);
     SettableBeanProperty idProperty = id.effectivePropertyOrThrow();
-    return (identifier, index, wrapped) ->
-        bind(reference, target.resourceType(), idProperty, location, identifier, index, wrapped);
+    String wireType = target.resourceType();
+    return new ReadRelationshipShape.Reference<>(
+        toMany,
+        wireType,
+        (identifier, index, wrapped) ->
+            bind(reference, wireType, idProperty, location, identifier, index, wrapped));
   }
 
   private Object bind(
