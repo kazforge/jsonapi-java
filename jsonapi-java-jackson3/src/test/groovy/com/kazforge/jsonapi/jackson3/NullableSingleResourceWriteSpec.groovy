@@ -57,7 +57,7 @@ class NullableSingleResourceWriteSpec extends Specification {
     configured.resources().writeNullableOne(null, Article, defaultOut)
     def override = configured.resources().writeNullableOne(
         null, Article, options.withEnvelope(
-        options.envelope().withJsonApi(JsonApiObject.empty())))
+            options.envelope().withJsonApi(JsonApiObject.empty())))
 
     then:
     def document = parse(json)
@@ -113,7 +113,9 @@ class NullableSingleResourceWriteSpec extends Specification {
   def "declared type governs present writes while runtime subtype decoration stays available"() {
     given:
     def links = Links.ofLinks([self: new Link.StringLink("/comments/c1")])
-    ResourceDecorator<ModeratedComment> decorator = { comment -> ResourceDecoration.ofLinks(links) }
+    ResourceDecorator<ModeratedComment> decorator = { comment ->
+      ResourceDecoration.ofLinks(links)
+    }
     def registry = ResourceDecoratorRegistry.builder().register(ModeratedComment, decorator).build()
     def configured = JsonApiJackson3.builder(mapper).decorators(registry).build()
 
@@ -277,7 +279,9 @@ class NullableSingleResourceWriteSpec extends Specification {
 
   def "nullable writes do not materialize or decorate an absent resource"() {
     given:
-    ResourceDecorator<Article> decorator = { article -> throw new AssertionError("decorator invoked") }
+    ResourceDecorator<Article> decorator = { article ->
+      throw new AssertionError("decorator invoked")
+    }
     def registry = ResourceDecoratorRegistry.builder().register(Article, decorator).build()
     def configured = JsonApiJackson3.builder(mapper).decorators(registry).build()
 

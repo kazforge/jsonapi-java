@@ -389,8 +389,8 @@ class PatchCommandBindingSpec extends Specification {
     when:
     reader.fromDocument(
         new JsonApiDocument(
-        new DocumentData.ResourceCollection(List.of()),
-        null, null, null, null, null, Map.of()),
+            new DocumentData.ResourceCollection(List.of()),
+            null, null, null, null, null, Map.of()),
         FlatArticle)
 
     then:
@@ -399,8 +399,8 @@ class PatchCommandBindingSpec extends Specification {
     when:
     reader.fromDocument(
         new JsonApiDocument(
-        new DocumentData.SingleIdentifier(ResourceIdentifier.of("articles", "1")),
-        null, null, null, null, null, Map.of()),
+            new DocumentData.SingleIdentifier(ResourceIdentifier.of("articles", "1")),
+            null, null, null, null, null, Map.of()),
         FlatArticle)
 
     then:
@@ -613,7 +613,9 @@ class PatchCommandBindingSpec extends Specification {
         return null
       }
       if (data instanceof RelationshipData.IdentifierCollectionLinkage) {
-        return data.identifiers().collect { id -> new FlatAuthor(id.type(), id.id()) }
+        return data.identifiers().collect { id ->
+          new FlatAuthor(id.type(), id.id())
+        }
       }
       def identifier = ((RelationshipData.SingleLinkage) data).identifier()
       return new FlatAuthor(identifier.type(), identifier.id())
@@ -685,8 +687,8 @@ class PatchCommandBindingSpec extends Specification {
     return JsonApiJackson3.reader(
         JsonMapper.builder().build(),
         DocumentReadContext.of(
-        ValidationContext.defaults().withDocumentUsage(DocumentUsage.UPDATE_REQUEST),
-        PrimaryDataKind.RESOURCE))
+            ValidationContext.defaults().withDocumentUsage(DocumentUsage.UPDATE_REQUEST),
+            PrimaryDataKind.RESOURCE))
         .readValue(json)
   }
 

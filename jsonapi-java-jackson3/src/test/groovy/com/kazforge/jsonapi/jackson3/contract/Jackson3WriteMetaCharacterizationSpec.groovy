@@ -61,12 +61,12 @@ class Jackson3WriteMetaCharacterizationSpec extends Specification {
     given:
     def json = api().resources().writeOne(
         new ArticleWithRelationshipLinkage(
-        "1",
-        "T",
-        new RelationshipLinkage<>(ResourceIdentifier.of("people", "p1"), new AuthorIdMeta("editor")),
-        null,
-        new AuthorMeta("Ann"),
-        null))
+            "1",
+            "T",
+            new RelationshipLinkage<>(ResourceIdentifier.of("people", "p1"), new AuthorIdMeta("editor")),
+            null,
+            new AuthorMeta("Ann"),
+            null))
     def document = parse(json)
 
     expect:
@@ -102,7 +102,7 @@ class Jackson3WriteMetaCharacterizationSpec extends Specification {
         new ResourceIdentifier("people", "p1", null, Meta.of(["role": "kept"]), Map.of())
     def json = api().resources().writeOne(
         new ArticleWithRelationshipLinkage(
-        "1", "T", new RelationshipLinkage<>(identifier, null), null, null, null))
+            "1", "T", new RelationshipLinkage<>(identifier, null), null, null, null))
     def document = parse(json)
 
     expect:
@@ -116,12 +116,12 @@ class Jackson3WriteMetaCharacterizationSpec extends Specification {
         new ResourceIdentifier("people", "p1", null, Meta.of(["role": "old"]), Map.of())
     def json = api().resources().writeOne(
         new ArticleWithRelationshipLinkage(
-        "1",
-        "T",
-        new RelationshipLinkage<>(identifier, new AuthorIdMeta("editor")),
-        null,
-        null,
-        null))
+            "1",
+            "T",
+            new RelationshipLinkage<>(identifier, new AuthorIdMeta("editor")),
+            null,
+            null,
+            null))
     def document = parse(json)
 
     expect:

@@ -40,7 +40,7 @@ class DocumentWriterSinkSpec extends Specification {
         Attributes.ofAttributes(['title': 'JSON:API paints my bikeshed!']),
         Relationships.ofRelationships([
           'author': Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', '9')))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of('people', '9')))
         ]),
         null,
         null,

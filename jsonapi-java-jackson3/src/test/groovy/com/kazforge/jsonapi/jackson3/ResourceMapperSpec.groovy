@@ -100,7 +100,7 @@ class ResourceMapperSpec extends Specification {
     def input = new RelationshipLinkageContainerFixtures.SetRelationshipLinkageArticle(
         "1",
         Set.of(new RelationshipLinkage<>(
-        ResourceIdentifier.of(COMMENTS, "c1"), new CommentIdMeta(true))))
+            ResourceIdentifier.of(COMMENTS, "c1"), new CommentIdMeta(true))))
 
     when:
     def actual = mapper.toResource(input)
@@ -183,7 +183,7 @@ class ResourceMapperSpec extends Specification {
         null,
         Attributes.ofAttributes(articleAttributes(title, body)),
         Relationships.ofRelationships(
-        articleRelationships(personLinkage(author), commentsLinkage(comments))),
+            articleRelationships(personLinkage(author), commentsLinkage(comments))),
         null,
         null,
         Map.of())
@@ -224,19 +224,19 @@ class ResourceMapperSpec extends Specification {
     relationships.put(
         AUTHOR,
         new Relationship(
-        author == null
-        ? RelationshipData.NullLinkage.INSTANCE
-        : new RelationshipData.SingleLinkage(author),
-        null,
-        authorRelationshipMeta,
-        Map.of()))
+            author == null
+            ? RelationshipData.NullLinkage.INSTANCE
+            : new RelationshipData.SingleLinkage(author),
+            null,
+            authorRelationshipMeta,
+            Map.of()))
     relationships.put(
         COMMENTS,
         new Relationship(
-        new RelationshipData.IdentifierCollectionLinkage(comments),
-        null,
-        commentsRelationshipMeta,
-        Map.of()))
+            new RelationshipData.IdentifierCollectionLinkage(comments),
+            null,
+            commentsRelationshipMeta,
+            Map.of()))
     return new ResourceObject(
         ARTICLES,
         "1",
@@ -264,13 +264,13 @@ class ResourceMapperSpec extends Specification {
         null,
         null,
         Relationships.ofRelationships(
-        Map.of(
-        COMMENTS,
-        new Relationship(
-        new RelationshipData.IdentifierCollectionLinkage(comments),
-        null,
-        null,
-        Map.of()))),
+            Map.of(
+                COMMENTS,
+                new Relationship(
+                    new RelationshipData.IdentifierCollectionLinkage(comments),
+                    null,
+                    null,
+                    Map.of()))),
         null,
         null,
         Map.of())
@@ -283,10 +283,10 @@ class ResourceMapperSpec extends Specification {
         null,
         null,
         Relationships.ofRelationships(
-        Map.of(
-        AUTHOR,
-        new Relationship(
-        new RelationshipData.SingleLinkage(author), null, null, Map.of()))),
+            Map.of(
+                AUTHOR,
+                new Relationship(
+                    new RelationshipData.SingleLinkage(author), null, null, Map.of()))),
         null,
         null,
         Map.of())
@@ -298,12 +298,12 @@ class ResourceMapperSpec extends Specification {
     relationships.put(
         AUTHOR,
         new Relationship(
-        author == null
-        ? RelationshipData.NullLinkage.INSTANCE
-        : new RelationshipData.SingleLinkage(author),
-        null,
-        authorRelationshipMeta,
-        Map.of()))
+            author == null
+            ? RelationshipData.NullLinkage.INSTANCE
+            : new RelationshipData.SingleLinkage(author),
+            null,
+            authorRelationshipMeta,
+            Map.of()))
     return new ResourceObject(
         ARTICLES,
         "1",
@@ -331,13 +331,13 @@ class ResourceMapperSpec extends Specification {
         null,
         null,
         Relationships.ofRelationships(
-        Map.of(
-        "items",
-        new Relationship(
-        new RelationshipData.IdentifierCollectionLinkage(items),
-        null,
-        null,
-        Map.of()))),
+            Map.of(
+                "items",
+                new Relationship(
+                    new RelationshipData.IdentifierCollectionLinkage(items),
+                    null,
+                    null,
+                    Map.of()))),
         null,
         null,
         Map.of())

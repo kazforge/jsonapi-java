@@ -92,7 +92,7 @@ class ResourceReferenceSpec extends Specification {
   def "null and empty references keep requested empty inclusion"() {
     when:
     def document = parse(api.resources().writeOne(
-        new Article("1", null, []), options("author", "reviewers")))
+            new Article("1", null, []), options("author", "reviewers")))
 
     then:
     document.data.relationships.author.data == null

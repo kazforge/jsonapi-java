@@ -132,7 +132,7 @@ class Jackson3CreateReadCharacterizationSpec extends Specification {
       case "command PATCH": api.patches().readCommand(json, ArticleCreateRequest); break
       case "advanced read":
         JsonApiJackson3.resourceBinder(JsonMapper.builder().build())
-        .fromResource(ResourceObject.of("articles", "1"), ArticleCreateRequest)
+            .fromResource(ResourceObject.of("articles", "1"), ArticleCreateRequest)
         break
     }
 

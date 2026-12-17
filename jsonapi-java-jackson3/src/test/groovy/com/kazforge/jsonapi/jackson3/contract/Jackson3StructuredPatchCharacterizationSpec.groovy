@@ -176,12 +176,12 @@ class Jackson3StructuredPatchCharacterizationSpec extends Specification {
     def dataLess =
         api().patches().bindPatch(
         singleResource(
-        "articles",
-        "1",
-        null,
-        null,
-        Relationships.ofRelationships(
-        [author: Relationship.metaOnly(Meta.of([displayName: "A"]))])),
+            "articles",
+            "1",
+            null,
+            null,
+            Relationships.ofRelationships(
+                [author: Relationship.metaOnly(Meta.of([displayName: "A"]))])),
         ArticleWithMapMetaPatch)
 
     then:
@@ -202,12 +202,12 @@ class Jackson3StructuredPatchCharacterizationSpec extends Specification {
     def dataLessCommand =
         api().patches().bindCommand(
         singleResource(
-        "articles",
-        "1",
-        null,
-        null,
-        Relationships.ofRelationships(
-        [author: Relationship.metaOnly(Meta.of([displayName: "A"]))])),
+            "articles",
+            "1",
+            null,
+            null,
+            Relationships.ofRelationships(
+                [author: Relationship.metaOnly(Meta.of([displayName: "A"]))])),
         ArticleWithMapMeta)
 
     then:
@@ -235,11 +235,11 @@ class Jackson3StructuredPatchCharacterizationSpec extends Specification {
     when:
     api().patches().bindPatch(
         singleResource(
-        "articles",
-        null,
-        null,
-        Attributes.ofAttributes([address: [street: "S"]]),
-        null),
+            "articles",
+            null,
+            null,
+            Attributes.ofAttributes([address: [street: "S"]]),
+            null),
         ArticleWithAddressPatch)
 
     then:
@@ -256,6 +256,6 @@ class Jackson3StructuredPatchCharacterizationSpec extends Specification {
       Relationships relationships) {
     JsonApiDocument.withData(
         new DocumentData.SingleResource(
-        new ResourceObject(type, id, lid, attributes, relationships, null, null, Map.of())))
+            new ResourceObject(type, id, lid, attributes, relationships, null, null, Map.of())))
   }
 }

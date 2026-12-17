@@ -56,10 +56,10 @@ class UpdateRequestValidationSpec extends Specification {
         ]))
     "multi-element resource collection"    | JsonApiDocument.withData(
         new DocumentData.ResourceCollection(
-        [
-          ResourceObject.of("articles", "1"),
-          ResourceObject.of("articles", "2")
-        ]))
+            [
+              ResourceObject.of("articles", "1"),
+              ResourceObject.of("articles", "2")
+            ]))
     "single resource identifier"           | JsonApiDocument.withData(
         new DocumentData.SingleIdentifier(ResourceIdentifier.of("articles", "1")))
     "identifier collection"                | JsonApiDocument.withData(
@@ -124,7 +124,7 @@ class UpdateRequestValidationSpec extends Specification {
     given:
     def absent = JsonApiDocument.withData(new DocumentData.SingleResource(ResourceObject.of("articles", "1")))
     def presentEmpty = JsonApiDocument.withData(new DocumentData.SingleResource(
-        new ResourceObject("articles", "1", null, null, Relationships.empty(), null, null, [:])))
+            new ResourceObject("articles", "1", null, null, Relationships.empty(), null, null, [:])))
 
     when:
     validator.validate(absent, updateContext())
@@ -215,7 +215,7 @@ class UpdateRequestValidationSpec extends Specification {
         "articles", "1", null, null,
         Relationships.ofRelationships([
           author: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.withLid("people", "people-lid")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.withLid("people", "people-lid")))
         ]),
         null, null, [:])
     def doc = JsonApiDocument.withData(new DocumentData.SingleResource(article))
@@ -398,14 +398,14 @@ class UpdateRequestValidationSpec extends Specification {
         "articles", "1", null, null,
         Relationships.ofRelationships([
           author: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "2")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "2")))
         ]),
         null, null, [:])
     def author = new ResourceObject(
         "people", "2", null, null,
         Relationships.ofRelationships([
           avatar: Relationship.linkOnly(
-          Links.ofLinks([self: new Link.StringLink("http://example.com/avatars/2")]))
+              Links.ofLinks([self: new Link.StringLink("http://example.com/avatars/2")]))
         ]),
         null, null, [:])
     def doc = new JsonApiDocument(

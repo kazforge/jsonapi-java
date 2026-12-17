@@ -145,7 +145,7 @@ class JsonApiDocumentValidatorSpec extends Specification {
         "people", "9", null, null,
         Relationships.ofRelationships([
           editor: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "10")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "10")))
         ]),
         null, null, [:])
     def childOfExempted = ResourceObject.of("people", "10")
@@ -210,10 +210,10 @@ class JsonApiDocumentValidatorSpec extends Specification {
         Attributes.of([title: "t"], ["ext:attribute": 1]),
         Relationships.of([
           author: new Relationship(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")),
-          null,
-          Meta.of(["ext:relationship": 1]),
-          [:])
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")),
+              null,
+              Meta.of(["ext:relationship": 1]),
+              [:])
         ], ["ext:relationships": 1]),
         Links.ofLinks([self: new Link.StringLink("https://example.com/a/1")]),
         Meta.of(["ext:resource": 1]),
@@ -307,8 +307,8 @@ class JsonApiDocumentValidatorSpec extends Specification {
         Set.of(),
         Set.of(),
         Map.of(
-        RelationshipPaginationKey.of("articles", "comments"),
-        RelationshipCardinality.TO_MANY),
+            RelationshipPaginationKey.of("articles", "comments"),
+            RelationshipCardinality.TO_MANY),
         null)
 
     when:
@@ -338,8 +338,8 @@ class JsonApiDocumentValidatorSpec extends Specification {
         Set.of(),
         Set.of(),
         Map.of(
-        RelationshipPaginationKey.of("articles", "comments"),
-        RelationshipCardinality.TO_ONE),
+            RelationshipPaginationKey.of("articles", "comments"),
+            RelationshipCardinality.TO_ONE),
         null)
 
     when:
@@ -371,8 +371,8 @@ class JsonApiDocumentValidatorSpec extends Specification {
         Set.of(),
         Set.of(),
         Map.of(
-        RelationshipPaginationKey.of("articles", "comments"),
-        RelationshipCardinality.TO_MANY),
+            RelationshipPaginationKey.of("articles", "comments"),
+            RelationshipCardinality.TO_MANY),
         null)
 
     when:
@@ -402,8 +402,8 @@ class JsonApiDocumentValidatorSpec extends Specification {
         Set.of(),
         Set.of(),
         Map.of(
-        RelationshipPaginationKey.of("people", "comments"),
-        RelationshipCardinality.TO_ONE),
+            RelationshipPaginationKey.of("people", "comments"),
+            RelationshipCardinality.TO_ONE),
         null)
 
     when:
@@ -480,14 +480,14 @@ class JsonApiDocumentValidatorSpec extends Specification {
         "comments", "5", null, null,
         Relationships.ofRelationships([
           author: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")))
         ]),
         null, null, [:])
     def article = new ResourceObject(
         "articles", "1", null, null,
         Relationships.ofRelationships([
           comments: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("comments", "5")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("comments", "5")))
         ]),
         null, null, [:])
     def doc = new JsonApiDocument(
@@ -511,7 +511,7 @@ class JsonApiDocumentValidatorSpec extends Specification {
         "articles", "1", null, null,
         Relationships.ofRelationships([
           comments: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("comments", "5")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("comments", "5")))
         ]),
         null, null, [:])
     def doc = new JsonApiDocument(
@@ -653,8 +653,8 @@ class JsonApiDocumentValidatorSpec extends Specification {
         "articles", "1", null, null,
         Relationships.ofRelationships([
           comments: Relationship.withData(
-          new RelationshipData.SingleLinkage(
-          new ResourceIdentifier("comments", "5", "c-local", null, [:])))
+              new RelationshipData.SingleLinkage(
+                  new ResourceIdentifier("comments", "5", "c-local", null, [:])))
         ]),
         null, null, [:])
     def doc = new JsonApiDocument(
@@ -678,14 +678,14 @@ class JsonApiDocumentValidatorSpec extends Specification {
         "people", "9", "local", null,
         Relationships.ofRelationships([
           comments: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("comments", "5")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("comments", "5")))
         ]),
         null, null, [:])
     def article = new ResourceObject(
         "articles", "1", null, null,
         Relationships.ofRelationships([
           author: Relationship.withData(new RelationshipData.SingleLinkage(
-          new ResourceIdentifier("people", "9", "local", null, [:])))
+              new ResourceIdentifier("people", "9", "local", null, [:])))
         ]),
         null, null, [:])
     def doc = new JsonApiDocument(
@@ -709,8 +709,8 @@ class JsonApiDocumentValidatorSpec extends Specification {
         null, null, null,
         Links.ofLinks([
           self: new Link.ObjectLink(
-          "http://example.com/articles/1", null, null, null, null, null,
-          Meta.of(["ext:flag": true]), [:])
+              "http://example.com/articles/1", null, null, null, null, null,
+              Meta.of(["ext:flag": true]), [:])
         ]),
         null, [:])
 
@@ -730,8 +730,8 @@ class JsonApiDocumentValidatorSpec extends Specification {
         null, null, null,
         Links.ofLinks([
           self: new Link.ObjectLink(
-          "http://example.com/articles/1", null, null, null, null, null,
-          Meta.of(["ext:flag": true]), [:])
+              "http://example.com/articles/1", null, null, null, null, null,
+              Meta.of(["ext:flag": true]), [:])
         ]),
         null, [:])
     def context = new ValidationContext(
@@ -761,7 +761,7 @@ class JsonApiDocumentValidatorSpec extends Specification {
         null, null, null,
         Links.ofLinks([
           self: new Link.ObjectLink(
-          "https://example.com/articles/1", null, describedby, null, null, null, null, [:])
+              "https://example.com/articles/1", null, describedby, null, null, null, null, [:])
         ]),
         null, [:])
 
@@ -842,9 +842,9 @@ class JsonApiDocumentValidatorSpec extends Specification {
         "articles", "1", null, null,
         Relationships.ofRelationships([
           author: Relationship.withData(new RelationshipData.SingleLinkage(
-          new ResourceIdentifier("people", "9", "local", null, [:]))),
+              new ResourceIdentifier("people", "9", "local", null, [:]))),
           editor: Relationship.withData(new RelationshipData.SingleLinkage(
-          new ResourceIdentifier("people", "10", "local", null, [:])))
+              new ResourceIdentifier("people", "10", "local", null, [:])))
         ]),
         null, null, [:])
     def doc = JsonApiDocument.withData(new DocumentData.SingleResource(article))
@@ -884,10 +884,10 @@ class JsonApiDocumentValidatorSpec extends Specification {
         "articles", "1", null, null,
         Relationships.ofRelationships([
           comments: new Relationship(
-          new RelationshipData.IdentifierCollectionLinkage([]),
-          Links.ofLinks([first: new Link.StringLink("http://example.com/c?page=1")]),
-          null,
-          [:])
+              new RelationshipData.IdentifierCollectionLinkage([]),
+              Links.ofLinks([first: new Link.StringLink("http://example.com/c?page=1")]),
+              null,
+              [:])
         ]),
         null, null, [:])
     def doc = JsonApiDocument.withData(new DocumentData.SingleResource(article))
@@ -905,10 +905,10 @@ class JsonApiDocumentValidatorSpec extends Specification {
         "articles", "1", null, null,
         Relationships.ofRelationships([
           author: new Relationship(
-          RelationshipData.NullLinkage.INSTANCE,
-          Links.ofLinks([first: new Link.StringLink("https://example.com/a?page=1")]),
-          null,
-          [:])
+              RelationshipData.NullLinkage.INSTANCE,
+              Links.ofLinks([first: new Link.StringLink("https://example.com/a?page=1")]),
+              null,
+              [:])
         ]),
         null, null, [:])
     def doc = JsonApiDocument.withData(new DocumentData.SingleResource(article))
@@ -950,10 +950,10 @@ class JsonApiDocumentValidatorSpec extends Specification {
         "articles", "1", null, null,
         Relationships.ofRelationships([
           author: new Relationship(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")),
-          Links.ofLinks([first: new Link.StringLink("http://example.com/a?page=1")]),
-          null,
-          [:])
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")),
+              Links.ofLinks([first: new Link.StringLink("http://example.com/a?page=1")]),
+              null,
+              [:])
         ]),
         null, null, [:])
     def doc = JsonApiDocument.withData(new DocumentData.SingleResource(article))
@@ -1029,7 +1029,7 @@ class JsonApiDocumentValidatorSpec extends Specification {
         "articles", "1", null, null,
         Relationships.ofRelationships([
           author: Relationship.withData(new RelationshipData.SingleLinkage(
-          new ResourceIdentifier("people", "9", "local", null, [:])))
+              new ResourceIdentifier("people", "9", "local", null, [:])))
         ]),
         null, null, [:])
     def included = new ResourceObject("people", "10", "local", null, null, null, null, [:])
@@ -1054,7 +1054,7 @@ class JsonApiDocumentValidatorSpec extends Specification {
         "articles", "1", null, null,
         Relationships.ofRelationships([
           author: Relationship.withData(new RelationshipData.SingleLinkage(
-          new ResourceIdentifier("people", "9", "local", null, [:])))
+              new ResourceIdentifier("people", "9", "local", null, [:])))
         ]),
         null, null, [:])
     def doc = new JsonApiDocument(
@@ -1077,7 +1077,7 @@ class JsonApiDocumentValidatorSpec extends Specification {
         "articles", "1", null, null,
         Relationships.ofRelationships([
           author: Relationship.withData(new RelationshipData.SingleLinkage(
-          new ResourceIdentifier("people", "9", "lid-a", null, [:])))
+              new ResourceIdentifier("people", "9", "lid-a", null, [:])))
         ]),
         null, null, [:])
     def included = new ResourceObject("people", "9", "lid-b", null, null, null, null, [:])
@@ -1609,14 +1609,14 @@ class JsonApiDocumentValidatorSpec extends Specification {
         "people", "9", null, null,
         Relationships.ofRelationships([
           articles: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("articles", "1")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("articles", "1")))
         ]),
         null, null, [:])
     def article = new ResourceObject(
         "articles", "1", null, null,
         Relationships.ofRelationships([
           author: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")))
         ]),
         null, null, [:])
     def doc = new JsonApiDocument(
@@ -1642,14 +1642,14 @@ class JsonApiDocumentValidatorSpec extends Specification {
         "articles", "1", null, null,
         Relationships.ofRelationships([
           author: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")))
         ]),
         null, null, [:])
     def article2 = new ResourceObject(
         "articles", "2", null, null,
         Relationships.ofRelationships([
           author: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9")))
         ]),
         null, null, [:])
     def doc = new JsonApiDocument(

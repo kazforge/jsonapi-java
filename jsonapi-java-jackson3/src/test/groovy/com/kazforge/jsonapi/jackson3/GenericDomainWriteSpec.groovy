@@ -385,7 +385,9 @@ class GenericDomainWriteSpec extends Specification {
   def "parameterized root decoration lookup uses the raw resource class"() {
     given:
     def links = Links.ofLinks([self: new Link.StringLink("https://example.test/resources/r1")])
-    ResourceDecorator<GenericResource<GenericThing>> decorator = { resource -> ResourceDecoration.ofLinks(links) }
+    ResourceDecorator<GenericResource<GenericThing>> decorator = { resource ->
+      ResourceDecoration.ofLinks(links)
+    }
     def registry = ResourceDecoratorRegistry.builder().register(GenericResource, decorator).build()
     def base = JsonMapper.builder().build()
     def mapper = JsonApiJackson3.resourceMapper(base, registry)
@@ -402,7 +404,9 @@ class GenericDomainWriteSpec extends Specification {
   def "declared base type selects decorator registered for runtime subtype"() {
     given:
     def links = Links.ofLinks([self: new Link.StringLink("https://example.test/moderated-comments/m1")])
-    ResourceDecorator<ModeratedComment> decorator = { comment -> ResourceDecoration.ofLinks(links) }
+    ResourceDecorator<ModeratedComment> decorator = { comment ->
+      ResourceDecoration.ofLinks(links)
+    }
     def registry = ResourceDecoratorRegistry.builder().register(ModeratedComment, decorator).build()
     def base = JsonMapper.builder().build()
     def mapper = JsonApiJackson3.resourceMapper(base, registry)

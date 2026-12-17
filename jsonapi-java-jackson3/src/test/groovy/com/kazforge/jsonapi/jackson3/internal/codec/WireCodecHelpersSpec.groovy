@@ -125,7 +125,9 @@ class WireCodecHelpersSpec extends Specification {
 
     when:
     def value =
-        ValidationPointers.construct('/data/0', '/attributes', ({ 'value' } as Supplier<Object>))
+        ValidationPointers.construct('/data/0', '/attributes', ({
+          'value'
+        } as Supplier<Object>))
 
     then:
     value == 'value'
@@ -148,7 +150,9 @@ class WireCodecHelpersSpec extends Specification {
     relocated.message == 'bad member'
 
     when:
-    ValidationPointers.construct('/data/0', '/data', ({ throw rootFailure } as Supplier<Object>))
+    ValidationPointers.construct('/data/0', '/data', ({
+      throw rootFailure
+    } as Supplier<Object>))
 
     then:
     def rootRelocated = thrown(JsonApiValidationException)

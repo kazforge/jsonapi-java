@@ -80,7 +80,9 @@ class RawValueUnwrappingSpec extends Specification {
     def bean = new CountingWrapped()
     def supplied = bean.details
     def root = context.findRootValueSerializer(mapper.constructType(CountingWrapped))
-    def delegate = root.properties().find { it.name == "details" } as BeanPropertyWriter
+    def delegate = root.properties().find {
+      it.name == "details"
+    } as BeanPropertyWriter
     def outer = NameTransformer.simpleTransformer("outer_", "_end")
     def renamed = new RawValueBeanPropertyWriter(delegate).rename(outer) as RawValueBeanPropertyWriter
     def output = new StringWriter()
@@ -114,7 +116,9 @@ class RawValueUnwrappingSpec extends Specification {
     def context = mapper._serializationContext()
     def bean = new CustomWrapped(new Detail("programmatic"))
     def root = context.findRootValueSerializer(mapper.constructType(CustomWrapped))
-    def delegate = root.properties().find { it.name == "details" } as BeanPropertyWriter
+    def delegate = root.properties().find {
+      it.name == "details"
+    } as BeanPropertyWriter
     def inner = NameTransformer.simpleTransformer("inner_", "_tail")
     def outer = NameTransformer.simpleTransformer("outer_", "_end")
     def writer = new RawValueBeanPropertyWriter(delegate)
@@ -139,7 +143,9 @@ class RawValueUnwrappingSpec extends Specification {
     def bean = new CountingWrapped()
     def supplied = bean.details
     def root = context.findRootValueSerializer(mapper.constructType(CountingWrapped))
-    def property = root.properties().find { it.name == "details" } as BeanPropertyWriter
+    def property = root.properties().find {
+      it.name == "details"
+    } as BeanPropertyWriter
     def delegate = property.rename(NameTransformer.simpleTransformer("outer_", "_end"))
     def writer = new RawValueBeanPropertyWriter(delegate)
     def output = new StringWriter()
@@ -173,7 +179,9 @@ class RawValueUnwrappingSpec extends Specification {
   private static Map writeSuppliedValue(JsonMapper mapper, Object bean, Object supplied) {
     def context = mapper._serializationContext()
     def serializer = (BeanSerializerBase) context.findRootValueSerializer(mapper.constructType(bean.class))
-    def delegate = serializer.properties().find { it.name == "details" } as BeanPropertyWriter
+    def delegate = serializer.properties().find {
+      it.name == "details"
+    } as BeanPropertyWriter
     def writer = new RawValueBeanPropertyWriter(delegate)
     def output = new StringWriter()
     mapper.createGenerator(output).withCloseable { generator ->

@@ -92,8 +92,8 @@ class CompoundMappingIntegrationSpec extends Specification {
       new ModeratedComment("5", "First!", new Person("2", "Ezra"))
     ])
     def policy = includePolicy(IncludePolicy.allowing(Set.of(
-        RelationshipAllowance.of("articles", "comments"),
-        RelationshipAllowance.of("comments", "author"))))
+            RelationshipAllowance.of("articles", "comments"),
+            RelationshipAllowance.of("comments", "author"))))
 
     when:
     JsonApiJackson3.resourceMapper(JsonMapper.builder().build()).toDocument(

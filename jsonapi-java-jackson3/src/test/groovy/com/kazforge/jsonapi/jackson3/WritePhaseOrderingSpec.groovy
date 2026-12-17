@@ -38,7 +38,7 @@ class WritePhaseOrderingSpec extends Specification {
     when:
     mapper.toResource(
         new RelationshipMetaBeforeLaterRead(
-        '1', ResourceIdentifier.of('people', 'p1'), ['': 'bad'], null))
+            '1', ResourceIdentifier.of('people', 'p1'), ['': 'bad'], null))
 
     then:
     def failure = thrown(JsonApiMappingException)

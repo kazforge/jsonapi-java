@@ -155,7 +155,9 @@ class Jackson3DependencyRulesSpec extends Specification {
     def violations = supportedTypes.collectMany { JavaClass candidate ->
       exposedTypes(candidate)
           .findAll { JavaClass dependency -> isUnsupportedType(dependency) }
-          .collect { JavaClass dependency -> "${candidate.fullName} -> ${dependency.fullName}" }
+          .collect { JavaClass dependency ->
+            "${candidate.fullName} -> ${dependency.fullName}"
+          }
     }
 
     expect:
@@ -177,9 +179,13 @@ class Jackson3DependencyRulesSpec extends Specification {
     expect:
     isSupportedAdapterType(fixture)
     exposedTypes(fixture.getMethod("leaksAdapterInternalException"))
-        .findAll { isUnsupportedType(it) }.toSet() == [internalException].toSet()
+        .findAll {
+          isUnsupportedType(it)
+        }.toSet() == [internalException].toSet()
     exposedTypes(fixture.getConstructor())
-        .findAll { isUnsupportedType(it) }.toSet() == [internalException].toSet()
+        .findAll {
+          isUnsupportedType(it)
+        }.toSet() == [internalException].toSet()
     exposedTypes(fixture.getMethod("leaksMappingInternalArgument"))
         .findAll { isUnsupportedType(it) }.toSet() == [mappingInternal].toSet()
   }
@@ -230,8 +236,12 @@ class Jackson3DependencyRulesSpec extends Specification {
   private static Set<JavaClass> exposedTypes(JavaClass candidate) {
     def types = new LinkedHashSet<JavaClass>()
     candidate.interfaces.each { type -> types.addAll(type.allInvolvedRawTypes) }
-    candidate.superclass.ifPresent { type -> types.addAll(type.allInvolvedRawTypes) }
-    candidate.typeParameters.each { type -> types.addAll(type.allInvolvedRawTypes) }
+    candidate.superclass.ifPresent { type ->
+      types.addAll(type.allInvolvedRawTypes)
+    }
+    candidate.typeParameters.each { type ->
+      types.addAll(type.allInvolvedRawTypes)
+    }
     candidate.constructors.findAll { isExposedMember(it) }.each { member ->
       types.addAll(exposedTypes(member))
     }

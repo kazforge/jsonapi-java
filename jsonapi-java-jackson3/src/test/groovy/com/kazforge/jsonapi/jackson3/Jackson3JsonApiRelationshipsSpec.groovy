@@ -26,8 +26,8 @@ class Jackson3JsonApiRelationshipsSpec extends Specification {
 
   @Shared
   DocumentReadContext relationshipContext = DocumentReadContext.of(new ValidationContext(
-  DocumentUsage.RESPONSE_OR_OTHER, PrimaryDataContext.RELATIONSHIP, Set.of('ext'), Set.of(),
-  Set.of('links', 'rank'), Set.of(), Map.of(), null), PrimaryDataKind.RESOURCE_IDENTIFIER)
+      DocumentUsage.RESPONSE_OR_OTHER, PrimaryDataContext.RELATIONSHIP, Set.of('ext'), Set.of(),
+      Set.of('links', 'rank'), Set.of(), Map.of(), null), PrimaryDataKind.RESOURCE_IDENTIFIER)
 
   def "relationship reads reject #member on both single and collection identifiers"() {
     given:

@@ -61,7 +61,9 @@ class PropertyScopedValueConverterSpec extends Specification {
     def mapper = JsonMapper.builder().build()
     def context = mapper._serializationContext()
     def root = context.findRootValueSerializer(mapper.constructType(WriteBean))
-    def property = root.properties().find { it.name == "value" } as BeanPropertyWriter
+    def property = root.properties().find {
+      it.name == "value"
+    } as BeanPropertyWriter
     def rawProperty = new RawValueBeanPropertyWriter(property)
     def buffer = context.bufferForValueConversion()
     def bean = new WriteBean("value")

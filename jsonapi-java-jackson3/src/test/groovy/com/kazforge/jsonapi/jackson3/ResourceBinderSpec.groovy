@@ -56,10 +56,10 @@ class ResourceBinderSpec extends Specification {
         "1",
         attrs("title", "Hello", "body-text", "Content"),
         rels(
-        AUTHOR,
-        single(PEOPLE, "p1"),
-        COMMENTS,
-        collection(COMMENTS, ["c1", "c2"])))
+            AUTHOR,
+            single(PEOPLE, "p1"),
+            COMMENTS,
+            collection(COMMENTS, ["c1", "c2"])))
 
     when:
     def actual = binder.fromResource(input, FlatArticle)
@@ -587,12 +587,12 @@ class ResourceBinderSpec extends Specification {
   private static Relationship collection(String type, List<String> ids) {
     Relationship.withData(
         new RelationshipData.IdentifierCollectionLinkage(
-        ids.collect { ResourceIdentifier.of(type, it) }))
+            ids.collect { ResourceIdentifier.of(type, it) }))
   }
 
   private static Map attrs(Object... keyValues) {
     Map attributes = new LinkedHashMap()
-    for (int i = 0; i < keyValues.length; i += 2) {
+    for (int i = 0; i <keyValues.length; i += 2) {
       attributes.put(keyValues[i], keyValues[i + 1])
     }
     attributes
@@ -604,7 +604,7 @@ class ResourceBinderSpec extends Specification {
 
   private static Map rels(Object... keyValues) {
     Map relationships = new LinkedHashMap()
-    for (int i = 0; i < keyValues.length; i += 2) {
+    for (int i = 0; i <keyValues.length; i += 2) {
       relationships.put(keyValues[i], keyValues[i + 1])
     }
     relationships

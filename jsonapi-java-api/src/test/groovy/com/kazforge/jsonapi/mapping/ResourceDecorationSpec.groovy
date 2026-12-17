@@ -84,7 +84,9 @@ class ResourceDecorationSpec extends Specification {
 
   def "registry exact match resolution"() {
     given:
-    ResourceDecorator<String> decorator = { String s -> ResourceDecoration.empty() }
+    ResourceDecorator<String> decorator = { String s ->
+      ResourceDecoration.empty()
+    }
     def registry = ResourceDecoratorRegistry.builder().register(String, decorator).build()
 
     expect:
@@ -94,7 +96,9 @@ class ResourceDecorationSpec extends Specification {
 
   def "registry duplicate registration fails"() {
     given:
-    ResourceDecorator<String> decorator = { String s -> ResourceDecoration.empty() }
+    ResourceDecorator<String> decorator = { String s ->
+      ResourceDecoration.empty()
+    }
 
     when:
     ResourceDecoratorRegistry.builder().register(String, decorator).register(String, decorator).build()
@@ -105,11 +109,15 @@ class ResourceDecorationSpec extends Specification {
 
   def "registry is immutable after build"() {
     given:
-    def map = [(String): { String s -> ResourceDecoration.empty() } as ResourceDecorator]
+    def map = [(String): { String s ->
+        ResourceDecoration.empty()
+      } as ResourceDecorator]
     def registry = ResourceDecoratorRegistry.of(map)
 
     when:
-    registry.asMap().put(Integer, { Integer i -> ResourceDecoration.empty() } as ResourceDecorator)
+    registry.asMap().put(Integer, { Integer i ->
+      ResourceDecoration.empty()
+    } as ResourceDecorator)
 
     then:
     thrown(UnsupportedOperationException)
@@ -248,8 +256,12 @@ class ResourceDecorationSpec extends Specification {
 
     when:
     def reg = ResourceDecoratorRegistry.builder()
-        .register(String, { s -> ResourceDecoration.empty() } as ResourceDecorator)
-        .register(Integer, { i -> ResourceDecoration.empty() } as ResourceDecorator)
+        .register(String, { s ->
+          ResourceDecoration.empty()
+        } as ResourceDecorator)
+        .register(Integer, { i ->
+          ResourceDecoration.empty()
+        } as ResourceDecorator)
         .build()
 
     then:
@@ -277,7 +289,9 @@ class ResourceDecorationSpec extends Specification {
 
   def "registry builder register null rejects"() {
     when:
-    ResourceDecoratorRegistry.builder().register(null, { s -> ResourceDecoration.empty() } as ResourceDecorator)
+    ResourceDecoratorRegistry.builder().register(null, { s ->
+      ResourceDecoration.empty()
+    } as ResourceDecorator)
 
     then:
     thrown(NullPointerException)

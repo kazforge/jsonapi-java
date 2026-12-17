@@ -180,10 +180,10 @@ class StructuredValueBinderSpec extends Specification {
     patch == new StructuredPatch(
         [
           new StructuredMember(
-          "details",
-          "details",
-          new StructuredMemberState.Atomic(
-          new Details("custom")))
+              "details",
+              "details",
+              new StructuredMemberState.Atomic(
+                  new Details("custom")))
         ])
   }
 
@@ -206,10 +206,10 @@ class StructuredValueBinderSpec extends Specification {
     patch == new StructuredPatch(
         [
           new StructuredMember(
-          "profile",
-          "profile",
-          new StructuredMemberState.Atomic(
-          new ExtendedProfile("N", "E")))
+              "profile",
+              "profile",
+              new StructuredMemberState.Atomic(
+                  new ExtendedProfile("N", "E")))
         ])
   }
 
@@ -227,7 +227,7 @@ class StructuredValueBinderSpec extends Specification {
     patch == new StructuredPatch(
         [
           new StructuredMember(
-          "city", "city", new StructuredMemberState.Atomic(""))
+              "city", "city", new StructuredMemberState.Atomic(""))
         ])
   }
 
@@ -248,10 +248,10 @@ class StructuredValueBinderSpec extends Specification {
     patch == new StructuredPatch(
         [
           new StructuredMember(
-          "contact",
-          "contact",
-          new StructuredMemberState.Atomic(
-          new EmailContact("a@b.c")))
+              "contact",
+              "contact",
+              new StructuredMemberState.Atomic(
+                  new EmailContact("a@b.c")))
         ])
   }
 }

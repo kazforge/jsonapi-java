@@ -149,9 +149,9 @@ class Jackson3LevelOneFacetCharacterizationSpec extends Specification {
     given:
     def options = new ResourceWriteOptions(
         new DocumentEnvelope(
-        Links.ofLinks([self: new Link.StringLink("https://example.test/articles")]),
-        Meta.of([copyright: "2026"]),
-        JsonApiObject.ofVersion("1.0")),
+            Links.ofLinks([self: new Link.StringLink("https://example.test/articles")]),
+            Meta.of([copyright: "2026"]),
+            JsonApiObject.ofVersion("1.0")),
         RepresentationSelection.none())
     def article = new Article("1", "T", "B", List.of(), null)
 
@@ -169,9 +169,9 @@ class Jackson3LevelOneFacetCharacterizationSpec extends Specification {
     given:
     def options = new ResourceWriteOptions(
         new DocumentEnvelope(
-        Links.ofLinks([self: new Link.StringLink("https://example.test/articles")]),
-        null,
-        null),
+            Links.ofLinks([self: new Link.StringLink("https://example.test/articles")]),
+            null,
+            null),
         RepresentationSelection.none())
     def articles = [
       new Article("1", "A", "B", List.of(), null)
@@ -507,15 +507,15 @@ class Jackson3LevelOneFacetCharacterizationSpec extends Specification {
   private static JsonApiDocument directErrorDocument() {
     return JsonApiDocument.withErrors([
       new ErrorObject(
-      "1",
-      Links.ofLinks([about: new Link.StringLink(ERROR_ABOUT_URL)]),
-      "422",
-      "invalid",
-      "Invalid Attribute",
-      "Title is required",
-      new ErrorSource("/data/attributes/title", null, null, Map.of()),
-      null,
-      Map.of())
+          "1",
+          Links.ofLinks([about: new Link.StringLink(ERROR_ABOUT_URL)]),
+          "422",
+          "invalid",
+          "Invalid Attribute",
+          "Title is required",
+          new ErrorSource("/data/attributes/title", null, null, Map.of()),
+          null,
+          Map.of())
     ])
   }
 }

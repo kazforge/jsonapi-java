@@ -299,7 +299,7 @@ class PatchStructuredBindingSpec extends Specification {
       "box", "box",
       new StructuredPatch([
         new StructuredMember(
-        "numbers", "numbers", new StructuredMemberState.Atomic([1, 2]))
+            "numbers", "numbers", new StructuredMemberState.Atomic([1, 2]))
       ]))
     ]
   }
@@ -379,7 +379,7 @@ class PatchStructuredBindingSpec extends Specification {
       "outer", "outer",
       new StructuredPatch([
         new StructuredMember(
-        "details", "details", new StructuredMemberState.Atomic(new Details("custom")))
+            "details", "details", new StructuredMemberState.Atomic(new Details("custom")))
       ]))
     ]
   }
@@ -399,7 +399,7 @@ class PatchStructuredBindingSpec extends Specification {
       "outer", "outer",
       new StructuredPatch([
         new StructuredMember(
-        "details", "details", new StructuredMemberState.Atomic(new Details("custom")))
+            "details", "details", new StructuredMemberState.Atomic(new Details("custom")))
       ]))
     ]
   }
@@ -419,8 +419,8 @@ class PatchStructuredBindingSpec extends Specification {
       "outer", "outer",
       new StructuredPatch([
         new StructuredMember(
-        "profile", "profile",
-        new StructuredMemberState.Atomic(new ExtendedProfile("N", "E")))
+            "profile", "profile",
+            new StructuredMemberState.Atomic(new ExtendedProfile("N", "E")))
       ]))
     ]
   }

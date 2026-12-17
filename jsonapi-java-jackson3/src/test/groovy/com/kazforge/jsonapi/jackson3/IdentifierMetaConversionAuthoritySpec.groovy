@@ -99,8 +99,8 @@ class IdentifierMetaConversionAuthoritySpec extends Specification {
     def article = new NonEmittingIdentifierMetaArticle(
         "1",
         new RelationshipLinkage(
-        new ResourceIdentifier("people", "p1", null, Meta.of([role: "editor"]), [:]),
-        new SilentIdMeta("ignored")))
+            new ResourceIdentifier("people", "p1", null, Meta.of([role: "editor"]), [:]),
+            new SilentIdMeta("ignored")))
 
     when:
     def resource = mapper().toResource(article)
@@ -127,9 +127,9 @@ class IdentifierMetaConversionAuthoritySpec extends Specification {
         null,
         null,
         Relationships.ofRelationships(
-        [author: Relationship.withData(
-          new RelationshipData.SingleLinkage(
-          new ResourceIdentifier("people", "p1", null, Meta.of([role: "editor"]), [:])))]),
+            [author: Relationship.withData(
+                  new RelationshipData.SingleLinkage(
+                      new ResourceIdentifier("people", "p1", null, Meta.of([role: "editor"]), [:])))]),
         null,
         null,
         [:])
@@ -153,7 +153,9 @@ class IdentifierMetaConversionAuthoritySpec extends Specification {
       }
       seenCollectionMapping = true
       def identifiers = ((RelationshipData.IdentifierCollectionLinkage) data).identifiers()
-      return identifiers.reverse().collect { new FlatAuthor(it.type(), it.id()) } as Set
+      return identifiers.reverse().collect {
+        new FlatAuthor(it.type(), it.id())
+      } as Set
     } as RelationshipLinkageMapper
     def binder = JsonApiJackson3.resourceBinder(
         JsonMapper.builder().build(), IdentifierConverter.defaults(), [(FlatAuthor): linkageMapper])
@@ -163,11 +165,11 @@ class IdentifierMetaConversionAuthoritySpec extends Specification {
         null,
         null,
         Relationships.ofRelationships(
-        [comments: Relationship.withData(
-          new RelationshipData.IdentifierCollectionLinkage([
-            new ResourceIdentifier("comments", "c1", null, Meta.of([pinned: true]), [:]),
-            new ResourceIdentifier("comments", "c2", null, Meta.of([pinned: false]), [:])
-          ]))]),
+            [comments: Relationship.withData(
+                  new RelationshipData.IdentifierCollectionLinkage([
+                    new ResourceIdentifier("comments", "c1", null, Meta.of([pinned: true]), [:]),
+                    new ResourceIdentifier("comments", "c2", null, Meta.of([pinned: false]), [:])
+                  ]))]),
         null,
         null,
         [:])
@@ -189,8 +191,8 @@ class IdentifierMetaConversionAuthoritySpec extends Specification {
     def article = new NullEmittingIdentifierMetaArticle(
         "1",
         new RelationshipLinkage(
-        new ResourceIdentifier("people", "p1", null, Meta.of([role: "editor"]), [:]),
-        new NullIdMeta("ignored")))
+            new ResourceIdentifier("people", "p1", null, Meta.of([role: "editor"]), [:]),
+            new NullIdMeta("ignored")))
 
     when:
     def resource = mapper().toResource(article)

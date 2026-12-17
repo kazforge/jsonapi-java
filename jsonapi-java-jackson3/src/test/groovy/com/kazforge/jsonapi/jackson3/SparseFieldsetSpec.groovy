@@ -131,8 +131,8 @@ class SparseFieldsetSpec extends Specification {
         start.await()
         100.times {
           firstResult.set(shared.toMappedDocument(
-              article(), null, selectionFor(["articles": ["title"]], ["author"]),
-              RepresentationPolicy.defaults().withIncludePolicy(IncludePolicy.allowAll())))
+                  article(), null, selectionFor(["articles": ["title"]], ["author"]),
+                  RepresentationPolicy.defaults().withIncludePolicy(IncludePolicy.allowAll())))
         }
       } catch (Throwable throwable) {
         failure.compareAndSet(null, throwable)
@@ -145,8 +145,8 @@ class SparseFieldsetSpec extends Specification {
         start.await()
         100.times {
           secondResult.set(shared.toMappedDocument(
-              article(), null, selectionFor(["articles": ["title", "author", "comments"]], ["author"]),
-              RepresentationPolicy.defaults().withIncludePolicy(IncludePolicy.allowAll())))
+                  article(), null, selectionFor(["articles": ["title", "author", "comments"]], ["author"]),
+                  RepresentationPolicy.defaults().withIncludePolicy(IncludePolicy.allowAll())))
         }
       } catch (Throwable throwable) {
         failure.compareAndSet(null, throwable)
@@ -171,8 +171,12 @@ class SparseFieldsetSpec extends Specification {
   private static RepresentationSelection selectionFor(
       Map<String, List<String>> fieldsets, List<String> includePaths = []) {
     def builder = RepresentationSelection.builder()
-    includePaths.each { path -> builder.include(IncludePath.of(path as String)) }
-    fieldsets.each { type, fields -> builder.fields(type as String, fields as List<String>) }
+    includePaths.each { path ->
+      builder.include(IncludePath.of(path as String))
+    }
+    fieldsets.each { type, fields ->
+      builder.fields(type as String, fields as List<String>)
+    }
     builder.build()
   }
 

@@ -133,13 +133,13 @@ class DocumentWriterContractSpec extends Specification {
     def mappedOrphan = ResourceObject.of("people", "10")
     def mapped = new MappedDocument(
         new JsonApiDocument(
-        new DocumentData.SingleResource(article),
-        null,
-        null,
-        null,
-        null,
-        List.of(boundOrphan, mappedOrphan),
-        Map.of()),
+            new DocumentData.SingleResource(article),
+            null,
+            null,
+            null,
+            null,
+            List.of(boundOrphan, mappedOrphan),
+            Map.of()),
         Set.of(ResourceIdentity.ofId("people", "10")))
     def base = ValidationContext.defaults()
         .withSparseFieldsetLinkageExemptions(Set.of(ResourceIdentity.ofId("people", "9")))
@@ -168,7 +168,7 @@ class DocumentWriterContractSpec extends Specification {
 
     when:
     writer.writeValueAsString(new MappedDocument(
-        document, Set.of(ResourceIdentity.ofId("people", "9"))))
+            document, Set.of(ResourceIdentity.ofId("people", "9"))))
 
     then:
     def exception = thrown(JsonApiValidationException)
@@ -182,7 +182,7 @@ class DocumentWriterContractSpec extends Specification {
         null,
         Relationships.ofRelationships([
           editor: Relationship.withData(
-          new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "10")))
+              new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "10")))
         ]),
         null,
         null,
@@ -197,7 +197,7 @@ class DocumentWriterContractSpec extends Specification {
         List.of(subtreeAuthor, childOfExempted),
         Map.of())
     writer.writeValueAsString(new MappedDocument(
-        subtreeDocument, Set.of(ResourceIdentity.ofId("people", "9"))))
+            subtreeDocument, Set.of(ResourceIdentity.ofId("people", "9"))))
 
     then:
     noExceptionThrown()
@@ -358,7 +358,7 @@ class DocumentWriterContractSpec extends Specification {
     relationships.put(
         "author",
         Relationship.withData(
-        new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9"))))
+            new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9"))))
     def resource = new ResourceObject(
         "articles",
         "1",
@@ -376,7 +376,7 @@ class DocumentWriterContractSpec extends Specification {
     relationships.put(
         "author",
         Relationship.withData(
-        new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9"))))
+            new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "9"))))
     def primary = new ResourceObject(
         "articles",
         "1",
