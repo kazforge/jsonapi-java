@@ -545,4 +545,45 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
           "Collection element type " + targetType.toCanonical() + " lacks @JsonApiResource");
     }
   }
+
+  /** Describes the declared mapping before field selection, decoration or inclusion. */
+  public Optional<ResourceDescription> describe(JavaType type) {
+    var definition = definition(type);
+    if (definition.identifier() == null
+        || definition.localId() != null
+        || definition.resourceMeta() != null
+        || !definition.relationshipMeta().isEmpty()) {
+      return Optional.empty();
+    }
+    var attributes =
+        definition.attributes().stream()
+            .map(attribute ->
+                new ResourceDescription.Attribute(
+                    attribute.jsonapiName(),
+                    attribute.token().logicalName(),
+                    attribute.token().type().getRawClass(),
+                    ResourceDescription.Omission.UNSPECIFIED,
+                    ResourceDescription.ExplicitNull.UNKNOWN))
+            .toList();
+    var relationships = new ArrayList<ResourceDescription.Linkage>();
+    for (var relationship : definition.relationships()) {
+      if (!(relationshipShape(relationship) instanceof RelationshipShape.Reference<JavaType> ref)) {
+        return Optional.empty();
+      }
+      var location = RelationshipMetaSupport.relationshipLocation(relationship.token());
+      var target = ResourceReferenceType.resolve(ref.declaredReference(), location);
+      relationships.add(
+          new ResourceDescription.Linkage(
+              relationship.jsonapiName(),
+              referenceWireType(target, location),
+              ref.toMany(),
+              target.resource().getRawClass()));
+    }
+    return Optional.of(
+        new ResourceDescription(
+            ResourceDescription.Use.RESOURCE_WRITE,
+            definition.resourceType(),
+            attributes,
+            relationships));
+  }
 }

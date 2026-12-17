@@ -62,7 +62,7 @@ final class StructuredPatchBinder<T> implements TypedMemberValueBinder<T> {
       @Nullable Object wire, T type, MappingLocation pointer, Class<?> rawType, Scope scope) {
     T effective = unwrapOptional(unwrapPatchPresence(type));
     if (wire == null) {
-      if (!backend.isPatchPresence(type) || backend.isPrimitive(effective)) {
+      if (!acceptsNull(type, effective)) {
         throw unsupported(rawType, pointer, "Explicit null is unsupported for this PATCH member");
       }
       return null;
@@ -308,5 +308,13 @@ final class StructuredPatchBinder<T> implements TypedMemberValueBinder<T> {
       Class<?> rawType, MappingLocation path, String message) {
     return new JsonApiMappingException(
         MappingDiagnostic.UNSUPPORTED_ATTRIBUTE_VALUE, rawType, path, message);
+  }
+
+  private boolean acceptsNull(T declared, T effective) {
+    return backend.isPatchPresence(declared) && !backend.isPrimitive(effective);
+  }
+
+  boolean acceptsNull(T declared) {
+    return acceptsNull(declared, unwrapOptional(unwrapPatchPresence(declared)));
   }
 }
