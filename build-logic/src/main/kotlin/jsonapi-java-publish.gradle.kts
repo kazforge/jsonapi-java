@@ -72,8 +72,14 @@ publishing {
     }
     repositories {
         maven {
-            name = "centralStaging"
-            url = uri(rootProject.layout.buildDirectory.dir("staging-deploy"))
+            if (project.version.toString().endsWith("-SNAPSHOT")) {
+                name = "centralSnapshots"
+                url = uri("https://central.sonatype.com/repository/maven-snapshots/")
+                credentials(PasswordCredentials::class)
+            } else {
+                name = "centralStaging"
+                url = uri(rootProject.layout.buildDirectory.dir("staging-deploy"))
+            }
         }
     }
 }
