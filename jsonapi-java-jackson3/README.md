@@ -25,7 +25,7 @@ framework boundaries.
 | Package | Responsibility |
 |---------|----------------|
 | [`com.kazforge.jsonapi.jackson3`](src/main/java/com/kazforge/jsonapi/jackson3/package-info.java) | Public configured runtime, factory, codec, mapping/binding, typed-envelope, and PATCH entry points |
-| [`com.kazforge.jsonapi.jackson3.mapping`](src/main/java/com/kazforge/jsonapi/jackson3/mapping/package-info.java) | Public [`RelationshipLinkageMapper`](src/main/java/com/kazforge/jsonapi/jackson3/mapping/RelationshipLinkageMapper.java) contract |
+| [`com.kazforge.jsonapi.jackson3.mapping`](src/main/java/com/kazforge/jsonapi/jackson3/mapping/package-info.java) | Public [`RelationshipLinkageMapper`](src/main/java/com/kazforge/jsonapi/jackson3/mapping/RelationshipLinkageMapper.java) and [`ResourceDescription`](src/main/java/com/kazforge/jsonapi/jackson3/mapping/ResourceDescription.java) contracts |
 | [`com.kazforge.jsonapi.jackson3.internal.mapping`](src/main/java/com/kazforge/jsonapi/jackson3/internal/mapping/package-info.java) | Mapping orchestration, binding, PATCH, and configured Jackson mechanics; unsupported API |
 | [`com.kazforge.jsonapi.jackson3.internal.codec`](src/main/java/com/kazforge/jsonapi/jackson3/internal/codec/package-info.java) | Self-contained token codec and wire-helper implementation; unsupported API |
 
@@ -55,6 +55,24 @@ opaque conversions, ambiguous nested names, or unproven polymorphic shapes remai
 Jackson can locate direct relationship identifiers and supported `RelationshipLinkage` occurrences,
 including a wrapper's supplied and bound identifier `meta` object. Its children remain unresolved
 because the wrapper converts the value again.
+
+## Resolved resource mappings
+
+Integrations can ask the configured Jackson 3 runtime about a DTO or resource without binding a
+sample document. Use the resource element type for a collection.
+
+```java
+var runtime = JsonApiJackson3.jsonApi(mapper);
+var patch = runtime.describe(ArticlePatch.class, ResourceDescription.Use.TYPED_PATCH);
+```
+
+Choose `CREATE_READ`, `TYPED_PATCH` or `RESOURCE_WRITE` for the operation. The immutable result
+describes attributes and bare typed reference linkage. PATCH distinguishes omission from explicit
+null. A target class on writes does not guarantee inclusion. Property codecs, validation constraints
+and field selection remain outside the description.
+
+An unsupported mapping returns `Optional.empty()` instead of a partial description. Invalid
+declarations encountered during resolution keep their mapping diagnostics.
 
 ## Advanced entry points
 

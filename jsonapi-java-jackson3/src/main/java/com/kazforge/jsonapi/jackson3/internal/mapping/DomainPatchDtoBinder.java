@@ -6,6 +6,7 @@ import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
 import com.kazforge.jsonapi.jackson3.mapping.RelationshipLinkageMapper;
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.BoundResource;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
 import java.util.ArrayList;
@@ -268,12 +269,13 @@ public final class DomainPatchDtoBinder implements TypedPatchBackend<MappingProp
               relationship.token(),
               linkageMappers,
               references);
-      if (!(shape instanceof ReadRelationshipShape.Reference<?> ref)) {
+      if (!(shape
+          instanceof
+          ReadRelationshipShape.Reference<?>(boolean many, String targetType, var ignored))) {
         return Optional.empty();
       }
       relationships.add(
-          new ResourceDescription.Linkage(
-              relationship.jsonapiName(), ref.targetType(), ref.toMany(), null));
+          new ResourceDescription.Linkage(relationship.jsonapiName(), targetType, many, null));
     }
     return Optional.of(
         new ResourceDescription(

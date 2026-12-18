@@ -11,7 +11,7 @@ import com.kazforge.jsonapi.jackson3.internal.mapping.DomainResourceWriter;
 import com.kazforge.jsonapi.jackson3.internal.mapping.EffectiveRepresentation;
 import com.kazforge.jsonapi.jackson3.internal.mapping.IncludedResourcesResult;
 import com.kazforge.jsonapi.jackson3.internal.mapping.Jackson3InclusionBackend;
-import com.kazforge.jsonapi.jackson3.internal.mapping.ResourceDescription;
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
 import com.kazforge.jsonapi.mapping.MappedDocument;
 import com.kazforge.jsonapi.representation.RepresentationPolicy;

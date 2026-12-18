@@ -13,7 +13,7 @@ import com.kazforge.jsonapi.core.validation.DocumentUsage;
 import com.kazforge.jsonapi.core.validation.EndpointIdentity;
 import com.kazforge.jsonapi.document.DocumentEnvelope;
 import com.kazforge.jsonapi.jackson3.internal.mapping.PrimaryDataShape;
-import com.kazforge.jsonapi.jackson3.internal.mapping.ResourceDescription;
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.BoundResource;
 import com.kazforge.jsonapi.mapping.MappedDocument;
 import com.kazforge.jsonapi.representation.RepresentationPolicy;
