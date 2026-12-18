@@ -1,6 +1,12 @@
 name: Publish review snapshot
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      next_version:
+        description: Next release version (X.Y.Z)
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -19,6 +25,13 @@ jobs:
           java-version: 21
       - name: Publish snapshot
         env:
+          NEXT_VERSION: ${{ inputs.next_version }}
           ORG_GRADLE_PROJECT_centralSnapshotsUsername: ${{ secrets.CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_centralSnapshotsPassword: ${{ secrets.CENTRAL_PASSWORD }}
-        run: ./gradlew -Pversion="0.0.0-${GITHUB_SHA}-SNAPSHOT" publishAllPublicationsToCentralSnapshotsRepository
+        shell: bash
+        run: |
+          if [[ ! "$NEXT_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Enter the next release version as X.Y.Z (for example 1.2.0)." >&2
+            exit 1
+          fi
+          ./gradlew -Pversion="${NEXT_VERSION}-${GITHUB_SHA}-SNAPSHOT" publishAllPublicationsToCentralSnapshotsRepository
