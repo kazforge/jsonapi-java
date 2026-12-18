@@ -5,6 +5,13 @@ Consumer-visible changes for the unified release train shared by the
 [ADR-014](docs/adr/014-unified-release-train.md); release-please maintains future
 entries. Tags are named `v<version>`.
 
+## [1.2.0](https://github.com/kazforge/jsonapi-java/compare/v1.1.0...v1.2.0) (2026-12-18)
+
+
+### Features
+
+* **api:** expose the JSON:API media type as a string constant ([c2aefa3](https://github.com/kazforge/jsonapi-java/commit/c2aefa3e0660d281268acf9a36b4a6392eb2ba1d))
+
 ## [1.1.0](https://github.com/kazforge/jsonapi-java/compare/v1.0.0...v1.1.0) (2026-12-12)
 
 
