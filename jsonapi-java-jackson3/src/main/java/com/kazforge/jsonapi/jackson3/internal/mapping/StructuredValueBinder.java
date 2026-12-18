@@ -456,4 +456,8 @@ final class StructuredValueBinder
   }
 
   private record CacheKey(JavaType type, int configHash) {}
+
+  boolean acceptsNull(JavaType declared) {
+    return shared.acceptsNull(declared);
+  }
 }

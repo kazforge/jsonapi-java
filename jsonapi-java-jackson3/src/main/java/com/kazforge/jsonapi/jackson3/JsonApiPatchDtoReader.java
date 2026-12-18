@@ -13,11 +13,13 @@ import com.kazforge.jsonapi.jackson3.internal.mapping.MetaBindingModule;
 import com.kazforge.jsonapi.jackson3.internal.mapping.PatchPresenceModule;
 import com.kazforge.jsonapi.jackson3.internal.mapping.ResourceReferenceModule;
 import com.kazforge.jsonapi.jackson3.mapping.RelationshipLinkageMapper;
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.BoundResource;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
 import java.io.InputStream;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
@@ -185,5 +187,9 @@ public final class JsonApiPatchDtoReader {
           "fromDocument requires DocumentData.SingleResource primary data");
     }
     return binder.fromResourceWithSources(resource, dtoType, resultType);
+  }
+
+  Optional<ResourceDescription> describe(JavaType type) {
+    return binder.describe(type);
   }
 }

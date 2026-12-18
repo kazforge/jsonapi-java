@@ -5,6 +5,7 @@ import com.kazforge.jsonapi.core.model.ResourceObject;
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
 import com.kazforge.jsonapi.mapping.ResourceDecoratorRegistry;
 import com.kazforge.jsonapi.mapping.ResourceReference;
@@ -544,5 +545,47 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
           relationshipLocation,
           "Collection element type " + targetType.toCanonical() + " lacks @JsonApiResource");
     }
+  }
+
+  /** Describes the declared mapping before field selection, decoration or inclusion. */
+  public Optional<ResourceDescription> describe(JavaType type) {
+    var definition = definition(type);
+    if (definition.identifier() == null
+        || definition.localId() != null
+        || definition.resourceMeta() != null
+        || !definition.relationshipMeta().isEmpty()) {
+      return Optional.empty();
+    }
+    var attributes =
+        definition.attributes().stream()
+            .map(attribute ->
+                new ResourceDescription.Attribute(
+                    attribute.jsonapiName(),
+                    attribute.token().logicalName(),
+                    attribute.token().type().getRawClass(),
+                    ResourceDescription.Omission.UNSPECIFIED,
+                    ResourceDescription.ExplicitNull.UNKNOWN))
+            .toList();
+    var relationships = new ArrayList<ResourceDescription.Linkage>();
+    for (var relationship : definition.relationships()) {
+      if (!(relationshipShape(relationship)
+          instanceof RelationshipShape.Reference<JavaType>(boolean many, JavaType declared))) {
+        return Optional.empty();
+      }
+      var location = RelationshipMetaSupport.relationshipLocation(relationship.token());
+      var target = ResourceReferenceType.resolve(declared, location);
+      relationships.add(
+          new ResourceDescription.Linkage(
+              relationship.jsonapiName(),
+              referenceWireType(target, location),
+              many,
+              target.resource().getRawClass()));
+    }
+    return Optional.of(
+        new ResourceDescription(
+            ResourceDescription.Use.RESOURCE_WRITE,
+            definition.resourceType(),
+            attributes,
+            relationships));
   }
 }
