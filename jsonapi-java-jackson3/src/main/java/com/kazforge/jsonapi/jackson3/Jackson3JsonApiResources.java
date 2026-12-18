@@ -13,6 +13,7 @@ import com.kazforge.jsonapi.core.validation.DocumentUsage;
 import com.kazforge.jsonapi.core.validation.EndpointIdentity;
 import com.kazforge.jsonapi.document.DocumentEnvelope;
 import com.kazforge.jsonapi.jackson3.internal.mapping.PrimaryDataShape;
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.BoundResource;
 import com.kazforge.jsonapi.mapping.MappedDocument;
 import com.kazforge.jsonapi.representation.RepresentationPolicy;
@@ -26,6 +27,7 @@ import java.lang.reflect.Type;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
@@ -508,4 +510,12 @@ final class Jackson3JsonApiResources implements JsonApiResources {
       RepresentationPolicy representationPolicy, @Nullable JsonApiObject defaultJsonApi) {}
 
   record ResourceReaders(JsonApiDocumentReader response, JsonApiDocumentReader create) {}
+
+  Optional<ResourceDescription> describe(Type type) {
+    return resourceMapper.describe(baseMapper.constructType(type));
+  }
+
+  Optional<ResourceDescription> describeCreate(Type type) {
+    return resourceBinder.describeCreate(baseMapper.constructType(type));
+  }
 }

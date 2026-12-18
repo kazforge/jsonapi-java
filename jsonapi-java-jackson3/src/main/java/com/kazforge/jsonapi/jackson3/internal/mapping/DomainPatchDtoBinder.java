@@ -6,12 +6,14 @@ import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
 import com.kazforge.jsonapi.jackson3.mapping.RelationshipLinkageMapper;
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.BoundResource;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
@@ -228,5 +230,58 @@ public final class DomainPatchDtoBinder implements TypedPatchBackend<MappingProp
     }
     return BeanConstruction.isConstructionFailureForProperty(
         failure, identifierProperty, ID_LOCATION);
+  }
+
+  /** Read-only projection. Resolve lazy linkage only when this operation is requested. */
+  public Optional<ResourceDescription> describe(JavaType type) {
+    var mapping = cache.resolve(type);
+    var definition = toDefinition(mapping);
+    binder.validatePatchDtoDeclaration(definition, type.getRawClass(), type);
+    if (definition.identifier() == null
+        || mapping.localIdProperty() != null
+        || definition.resourceMeta() != null
+        || !definition.relationshipMetaProperties().isEmpty()) {
+      return Optional.empty();
+    }
+    var attributes = new ArrayList<ResourceDescription.Attribute>();
+    for (var attribute : definition.attributes()) {
+      var payload =
+          attribute.patchPresence()
+              ? structuredBinder.patchPresenceInner(attribute.declaredType())
+              : attribute.declaredType();
+      attributes.add(
+          new ResourceDescription.Attribute(
+              attribute.jsonapiName(),
+              attribute.logicalName(),
+              payload.getRawClass(),
+              attribute.patchPresence()
+                  ? ResourceDescription.Omission.TRACKED
+                  : ResourceDescription.Omission.JAVA_NULL,
+              structuredBinder.acceptsNull(attribute.declaredType())
+                  ? ResourceDescription.ExplicitNull.ACCEPTED
+                  : ResourceDescription.ExplicitNull.REJECTED));
+    }
+    var relationships = new ArrayList<ResourceDescription.Linkage>();
+    for (var relationship : definition.relationships()) {
+      var shape =
+          RelationshipLinkageSupport.readRelationshipShape(
+              structuredBinder.patchPresenceInner(relationship.declaredType()),
+              relationship.token(),
+              linkageMappers,
+              references);
+      if (!(shape
+          instanceof
+          ReadRelationshipShape.Reference<?>(boolean many, String targetType, var ignored))) {
+        return Optional.empty();
+      }
+      relationships.add(
+          new ResourceDescription.Linkage(relationship.jsonapiName(), targetType, many, null));
+    }
+    return Optional.of(
+        new ResourceDescription(
+            ResourceDescription.Use.TYPED_PATCH,
+            definition.resourceType(),
+            attributes,
+            relationships));
   }
 }

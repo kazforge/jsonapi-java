@@ -2,11 +2,13 @@ package com.kazforge.jsonapi.jackson3;
 
 import com.kazforge.jsonapi.api.JsonApiPatches;
 import com.kazforge.jsonapi.core.model.JsonApiDocument;
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.BoundResource;
 import com.kazforge.jsonapi.patch.PatchCommand;
 import java.io.InputStream;
 import java.lang.reflect.Type;
 import java.util.Objects;
+import java.util.Optional;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -166,5 +168,9 @@ final class Jackson3JsonApiPatches implements JsonApiPatches {
     Objects.requireNonNull(document, DOCUMENT);
     Objects.requireNonNull(resourceType, RESOURCE_TYPE);
     return patchCommandReader.fromDocument(document, baseMapper.constructType(resourceType));
+  }
+
+  Optional<ResourceDescription> describe(Type type) {
+    return patchDtoReader.describe(baseMapper.constructType(type));
   }
 }

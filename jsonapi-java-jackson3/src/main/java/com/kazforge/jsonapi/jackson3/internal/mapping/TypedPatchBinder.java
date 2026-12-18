@@ -96,7 +96,7 @@ final class TypedPatchBinder<P, T> {
    * Attributes also accept writable, nullable references. Relationships and meta retain their
    * strict wrapper requirements. Unannotated properties do not participate.
    */
-  private void validatePatchDtoDeclaration(
+  void validatePatchDtoDeclaration(
       TypedPatchDefinition<P, T> definition, Class<?> rawType, T targetType) {
     TypedPatchProperty<P, T> identifier = definition.identifier();
     if (identifier != null && identifier.patchPresence()) {

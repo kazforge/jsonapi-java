@@ -98,9 +98,7 @@ final class RelationshipLinkageSupport {
     boolean targetToMany = linkageType == null && toMany;
     ReadRelationshipShape<JavaType> targetShape;
     if (referenceType != null) {
-      targetShape =
-          new ReadRelationshipShape.Reference<>(
-              targetToMany, Objects.requireNonNull(references).binding(referenceType, property));
+      targetShape = Objects.requireNonNull(references).shape(targetToMany, referenceType, property);
     } else if (selectLinkageMapper(propertyType, property, linkageMappers) == null) {
       targetShape = new ReadRelationshipShape.Direct<>(targetToMany);
     } else {
