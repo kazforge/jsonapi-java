@@ -5,7 +5,7 @@ import com.kazforge.jsonapi.core.model.ResourceObject;
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.jackson3.internal.mapping.DomainResourceBinder;
-import com.kazforge.jsonapi.jackson3.internal.mapping.ResourceDescription;
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.BoundResource;
 import java.util.ArrayList;
 import java.util.List;

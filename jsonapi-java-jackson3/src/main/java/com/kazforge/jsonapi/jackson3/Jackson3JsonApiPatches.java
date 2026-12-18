@@ -2,7 +2,7 @@ package com.kazforge.jsonapi.jackson3;
 
 import com.kazforge.jsonapi.api.JsonApiPatches;
 import com.kazforge.jsonapi.core.model.JsonApiDocument;
-import com.kazforge.jsonapi.jackson3.internal.mapping.ResourceDescription;
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.BoundResource;
 import com.kazforge.jsonapi.patch.PatchCommand;
 import java.io.InputStream;
