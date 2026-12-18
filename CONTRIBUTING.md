@@ -43,26 +43,3 @@ save and restore the entries these commands do not generate:
 
 Review the metadata diff, update manual checksums if their versions changed, and verify removals
 with a fresh Gradle cache.
-
-## Review snapshots
-
-Use **Publish review snapshots** in Actions on a protected branch of this repository.
-Review the complete commit first. Select that branch and paste its full SHA into
-`commit`. The job checks out the matching dispatch SHA, runs the build with
-strict dependency verification, then uses the existing Central Portal user token
-only for Gradle's snapshot publication step. Enable snapshots for `com.kazforge`
-in the [Portal](https://central.sonatype.org/publish/publish-portal-snapshots/)
-before the first authorized upload. These artifacts are public, replaceable and
-temporary. Record the full commit and use a fresh coordinate for every revision.
-
-For a local rehearsal from a clean checkout with JDK 21, run
-
-```sh
-./gradlew --dependency-verification=strict -PsnapshotCommit="$(git rev-parse HEAD)" -PuploadSnapshots=false publishAllPublicationsToCentralSnapshotsRepository
-```
-
-This writes `com.kazforge` publications at `0.0.0-<full-sha>-SNAPSHOT` under
-`build/snapshots/`. The POM SCM tag records the commit. Release builds keep
-the checked-in version and the signed staging path. Stable publication rejects
-snapshot references in Maven and Gradle metadata. The publish log includes
-SHA-256 checksums for primary JARs, POMs and Gradle module metadata.
