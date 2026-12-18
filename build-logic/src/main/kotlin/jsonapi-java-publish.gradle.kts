@@ -10,6 +10,14 @@ java {
 
 val cyclonedxDirectBom = tasks.named("cyclonedxDirectBom")
 
+val snapshotCommit = providers.gradleProperty("snapshotCommit").orNull
+if (snapshotCommit != null) {
+    require(snapshotCommit.matches(Regex("[0-9a-f]{40}"))) { "Expected a full snapshot commit SHA" }
+    version = "0.0.0-$snapshotCommit-SNAPSHOT"
+} else {
+    require(!version.toString().endsWith("-SNAPSHOT")) { "Use -PsnapshotCommit for snapshots" }
+}
+
 publishing {
     publications {
         create<MavenPublication>("mavenJava") {
@@ -63,6 +71,7 @@ publishing {
                     }
                 }
                 scm {
+                    snapshotCommit?.let { tag.set(it) }
                     connection.set("scm:git:git://github.com/kazforge/jsonapi-java.git")
                     developerConnection.set("scm:git:ssh://github.com/kazforge/jsonapi-java.git")
                     url.set("https://github.com/kazforge/jsonapi-java")
@@ -72,8 +81,18 @@ publishing {
     }
     repositories {
         maven {
-            name = "centralStaging"
-            url = uri(rootProject.layout.buildDirectory.dir("staging-deploy"))
+            if (snapshotCommit == null) {
+                name = "centralStaging"
+                url = uri(rootProject.layout.buildDirectory.dir("staging-deploy"))
+            } else {
+                name = "centralSnapshots"
+                if (providers.gradleProperty("uploadSnapshots").orNull == "true") {
+                    url = uri("https://central.sonatype.com/repository/maven-snapshots/")
+                    credentials(PasswordCredentials::class)
+                } else {
+                    url = uri(rootProject.layout.buildDirectory.dir("snapshots"))
+                }
+            }
         }
     }
 }
@@ -86,4 +105,17 @@ signing {
         useInMemoryPgpKeys(signingKey.get(), signingPassword.orElse("").get())
     }
     sign(publishing.publications["mavenJava"])
+}
+
+if (snapshotCommit == null) {
+    tasks.withType<PublishToMavenRepository>().configureEach {
+        doFirst {
+            val metadata = layout.buildDirectory.dir("publications/mavenJava").get()
+            for (file in listOf("pom-default.xml", "module.json")) {
+                check("-SNAPSHOT" !in metadata.file(file).asFile.readText()) {
+                    "Stable publications cannot include snapshots ($file)"
+                }
+            }
+        }
+    }
 }

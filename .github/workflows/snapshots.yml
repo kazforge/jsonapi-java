@@ -1,0 +1,44 @@
+name: Publish review snapshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full reviewed SHA of the selected protected branch
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    if: >-
+      github.repository == 'kazforge/jsonapi-java' &&
+      github.ref_type == 'branch' && github.ref_protected &&
+      github.sha == inputs.commit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Verify the reviewed revision and build
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          ./gradlew --no-daemon --dependency-verification=strict -PsnapshotCommit="$GITHUB_SHA" build
+      - name: Publish to Central Portal snapshots
+        env:
+          ORG_GRADLE_PROJECT_centralSnapshotsUsername: ${{ secrets.CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_centralSnapshotsPassword: ${{ secrets.CENTRAL_PASSWORD }}
+        run: |
+          test -n "$ORG_GRADLE_PROJECT_centralSnapshotsUsername"
+          test -n "$ORG_GRADLE_PROJECT_centralSnapshotsPassword"
+          ./gradlew --no-daemon --dependency-verification=strict -PsnapshotCommit="$GITHUB_SHA" \
+            -PuploadSnapshots=true publishAllPublicationsToCentralSnapshotsRepository
+          echo "com.kazforge / 0.0.0-$GITHUB_SHA-SNAPSHOT from $GITHUB_REPOSITORY@$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum jsonapi-java-*/build/libs/*-SNAPSHOT.jar jsonapi-java-*/build/publications/mavenJava/{pom-default.xml,module.json}
