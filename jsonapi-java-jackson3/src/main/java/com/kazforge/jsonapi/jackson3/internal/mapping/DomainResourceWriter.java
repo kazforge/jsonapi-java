@@ -5,6 +5,7 @@ import com.kazforge.jsonapi.core.model.ResourceObject;
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
 import com.kazforge.jsonapi.mapping.ResourceDecoratorRegistry;
 import com.kazforge.jsonapi.mapping.ResourceReference;
@@ -567,16 +568,17 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
             .toList();
     var relationships = new ArrayList<ResourceDescription.Linkage>();
     for (var relationship : definition.relationships()) {
-      if (!(relationshipShape(relationship) instanceof RelationshipShape.Reference<JavaType> ref)) {
+      if (!(relationshipShape(relationship)
+          instanceof RelationshipShape.Reference<JavaType>(boolean many, JavaType declared))) {
         return Optional.empty();
       }
       var location = RelationshipMetaSupport.relationshipLocation(relationship.token());
-      var target = ResourceReferenceType.resolve(ref.declaredReference(), location);
+      var target = ResourceReferenceType.resolve(declared, location);
       relationships.add(
           new ResourceDescription.Linkage(
               relationship.jsonapiName(),
               referenceWireType(target, location),
-              ref.toMany(),
+              many,
               target.resource().getRawClass()));
     }
     return Optional.of(

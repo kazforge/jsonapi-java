@@ -39,6 +39,3 @@ tasks.test {
         },
     )
 }
-
-// Keep the prototype test-only except when exercising the integration in a local composite build.
-sourceSets[if (providers.gradleProperty("kaz14").isPresent) "main" else "test"].java.srcDir("src/experimental/java")

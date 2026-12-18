@@ -9,6 +9,7 @@ import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
 import com.kazforge.jsonapi.jackson3.mapping.RelationshipLinkageMapper;
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.BoundResource;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
 import java.util.ArrayList;
@@ -212,9 +213,7 @@ public final class DomainResourceBinder
     }
   }
 
-  /**
-   * Experimental projection of the actual create reader. No synthetic input or DTO construction.
-   */
+  /** Describes the resolved create mapping without constructing a DTO. */
   public Optional<ResourceDescription> describeCreate(JavaType type) {
     var definition = cache.resolveCreateRead(type).readDefinition();
     var id = definition.identifier();
@@ -241,12 +240,12 @@ public final class DomainResourceBinder
     for (var relationship : definition.relationships()) {
       if (!relationship.bindable()
           || !(readRelationshipShape(relationship)
-              instanceof ReadRelationshipShape.Reference<?> ref)) {
+              instanceof
+              ReadRelationshipShape.Reference<?>(boolean many, String targetType, var ignored))) {
         return Optional.empty();
       }
       relationships.add(
-          new ResourceDescription.Linkage(
-              relationship.jsonapiName(), ref.targetType(), ref.toMany(), null));
+          new ResourceDescription.Linkage(relationship.jsonapiName(), targetType, many, null));
     }
     return Optional.of(
         new ResourceDescription(
