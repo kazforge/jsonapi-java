@@ -3,25 +3,14 @@ name: Java CI
 on:
   pull_request:
     branches: [ main ]
-  push:
-    branches: [ main ]
-    paths:
-      - '**/*.java'
-      - '**/*.kt'
-      - '**/*.kts'
-      - '**/*.gradle'
-      - '**/*.groovy'
-      - 'build.gradle*'
-      - 'settings.gradle*'
-      - 'gradle.properties'
-      - 'gradle/**'
-      - 'gradlew'
-      - 'gradlew.bat'
-      - 'build-logic/**'
-      - 'config/**'
-      - '.github/workflows/build.yml'
-      - '.github/scripts/**'
-      - 'renovate.json'
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: true
+    outputs:
+      java:
+        description: Whether Java or build inputs changed
+        value: ${{ jobs.changes.outputs.java }}
 
 jobs:
   changes:

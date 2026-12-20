@@ -1,4 +1,4 @@
-name: Publish review snapshot
+name: Publish snapshot
 
 on:
   workflow_dispatch:
@@ -7,14 +7,22 @@ on:
         description: Next release version (X.Y.Z)
         required: true
         type: string
-
-permissions:
-  contents: read
+  workflow_call:
+    secrets:
+      CENTRAL_USERNAME:
+        required: true
+      CENTRAL_PASSWORD:
+        required: true
 
 jobs:
   publish:
-    if: github.ref_type == 'branch' && github.ref_protected
+    if: >-
+      github.ref_type == 'branch' && github.ref_protected &&
+      (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,9 +31,35 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Publish snapshot
+      - name: Read proposed version
+        if: github.event_name == 'push'
+        id: version
         env:
-          NEXT_VERSION: ${{ inputs.next_version }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          head=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" --paginate \
+            -f state=open -f base=main \
+            -f head="$GITHUB_REPOSITORY_OWNER:release-please--branches--main--components--jsonapi-java" |
+            jq -sr --arg repository "$GITHUB_REPOSITORY" '
+              [.[][] | select(.head.repo.full_name == $repository and any(.labels[]; .name == "autorelease: pending"))]
+              | if length == 1 then .[0].head.sha else empty end')
+          if [[ -z "$head" ]]; then
+            echo "No unique pending release PR; skip this snapshot."
+            exit 0
+          fi
+          version=$(gh api "repos/$GITHUB_REPOSITORY/contents/.release-please-manifest.json?ref=$head" \
+            -H 'Accept: application/vnd.github.raw+json' | jq -er '."."')
+          main_head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$main_head" != "$GITHUB_SHA" ]]; then
+            echo "Main advanced; skip this snapshot."
+            exit 0
+          fi
+          echo "next_version=$version" >> "$GITHUB_OUTPUT"
+      - name: Publish snapshot
+        if: steps.version.outputs.next_version || inputs.next_version
+        env:
+          NEXT_VERSION: ${{ steps.version.outputs.next_version || inputs.next_version }}
           ORG_GRADLE_PROJECT_centralSnapshotsUsername: ${{ secrets.CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_centralSnapshotsPassword: ${{ secrets.CENTRAL_PASSWORD }}
         shell: bash
