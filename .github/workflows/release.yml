@@ -3,11 +3,19 @@ name: Release
 on:
   push:
     branches: [main]
+  release:
+    types: [published]
 
 permissions: {}
 
 jobs:
   java-ci:
+    if: >-
+      github.event_name == 'push' ||
+      (github.actor == 'kazforge-release[bot]' &&
+       github.event.release.author.login == github.actor &&
+       !github.event.release.draft && !github.event.release.prerelease &&
+       startsWith(github.event.release.tag_name, 'v'))
     uses: ./.github/workflows/build.yml
     permissions:
       contents: read
@@ -17,12 +25,12 @@ jobs:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   release-please:
+    if: github.event_name == 'push'
     name: Release Please
     runs-on: ubuntu-latest
     permissions: {}
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - name: Require release GitHub App credentials
         env:
@@ -52,6 +60,7 @@ jobs:
   snapshot:
     needs: [java-ci, release-please]
     if: >-
+      github.event_name == 'push' &&
       needs.java-ci.outputs.java == 'true' &&
       needs.release-please.outputs.release_created != 'true'
     uses: ./.github/workflows/snapshots.yml
@@ -64,8 +73,8 @@ jobs:
 
   publish:
     name: Build, sign, and publish to Maven Central
-    needs: release-please
-    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    needs: java-ci
+    if: github.event_name == 'release' && needs.java-ci.outputs.java == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -74,7 +83,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release-please.outputs.tag_name }}
+          ref: refs/tags/${{ github.event.release.tag_name }}
+      - name: Verify the release tag matches the tested commit and version
+        env:
+          RELEASE_SHA: ${{ github.event.release.target_commitish }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$RELEASE_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          grep -Fx "version=${RELEASE_TAG#v}" gradle.properties
       - name: Set up JDK 21 (toolchain baseline)
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -130,13 +148,12 @@ jobs:
 
   docs-publish:
     name: Publish released documentation
-    needs: [release-please, publish]
-    if: ${{ needs.publish.result == 'success' }}
+    needs: publish
     permissions:
       contents: read
     uses: kazforge/github-workflows/.github/workflows/publish-docs.yml@28a9b2ba8881cc753d0878567197078b034093a6 # v0.1.0
     with:
-      release-tag: ${{ needs.release-please.outputs.tag_name }}
+      release-tag: ${{ github.event.release.tag_name }}
       app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
