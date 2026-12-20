@@ -15,11 +15,14 @@ import com.kazforge.jsonapi.jackson3.internal.mapping.DomainResourceBinder;
 import com.kazforge.jsonapi.jackson3.internal.mapping.DomainResourceWriter;
 import com.kazforge.jsonapi.jackson3.internal.mapping.MappingDefinitionCache;
 import com.kazforge.jsonapi.jackson3.mapping.RelationshipLinkageMapper;
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
 import com.kazforge.jsonapi.mapping.ResourceDecoratorRegistry;
 import com.kazforge.jsonapi.representation.RepresentationPolicy;
+import java.lang.reflect.Type;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -143,6 +146,27 @@ public final class Jackson3JsonApi implements JsonApi {
   @Override
   public JsonApiPatches patches() {
     return patches;
+  }
+
+  /**
+   * Describes one resolved DTO or resource type using this runtime's configured reader or writer.
+   * Pass the element type for a collection. No instance is created or serialized.
+   *
+   * <p>Returns empty when the mapping cannot be described as a whole, including local IDs, mapped
+   * metadata and relationships other than bare typed references. Create DTOs may omit identity.
+   * Invalid declarations encountered during resolution retain their mapping diagnostics.
+   *
+   * @param type concrete class or resolved parameterized type
+   * @param use binding or writing operation to describe
+   * @return an immutable snapshot, or empty for an unsupported mapping
+   */
+  public Optional<ResourceDescription> describe(Type type, ResourceDescription.Use use) {
+    Objects.requireNonNull(type, "type");
+    return switch (use) {
+      case CREATE_READ -> resources.describeCreate(type);
+      case TYPED_PATCH -> patches.describe(type);
+      case RESOURCE_WRITE -> resources.describe(type);
+    };
   }
 
   /**

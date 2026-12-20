@@ -11,6 +11,7 @@ import com.kazforge.jsonapi.jackson3.internal.mapping.DomainResourceWriter;
 import com.kazforge.jsonapi.jackson3.internal.mapping.EffectiveRepresentation;
 import com.kazforge.jsonapi.jackson3.internal.mapping.IncludedResourcesResult;
 import com.kazforge.jsonapi.jackson3.internal.mapping.Jackson3InclusionBackend;
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
 import com.kazforge.jsonapi.mapping.MappedDocument;
 import com.kazforge.jsonapi.representation.RepresentationPolicy;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
 
@@ -477,5 +479,9 @@ public final class JsonApiResourceMapper {
     }
     return new JsonApiDocument(
         data, null, envelope.meta(), envelope.jsonapi(), envelope.links(), included, Map.of());
+  }
+
+  Optional<ResourceDescription> describe(JavaType type) {
+    return writer.describe(type);
   }
 }
