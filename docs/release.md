@@ -5,14 +5,18 @@ This page owns release mechanics. Version and change semantics are defined in
 
 ## Release flow
 
-The [Release workflow](../.github/workflows/release.yml) runs on `main`:
+The [Release workflow](../.github/workflows/release.yml) handles pushes to `main` and
+published GitHub Releases.
 
 1. release-please maintains a rolling release PR with the root version, changelog,
    manifest, public guide dependency examples, and homepage current-release line.
 2. Merging that PR creates the `v<version>` tag and GitHub Release.
-3. The publish job checks out the tag, builds and signs Maven publications, generates
-   SBOMs and provenance attestations, then uploads the bundle to Central for automatic publishing.
-4. After the Maven publish job succeeds, `docs-publish` calls the shared documentation workflow
+3. When `kazforge-release[bot]` publishes a stable GitHub Release, a separate run tests
+   the tagged commit with the full Java and Jackson matrices. Once CI passes, the publish job
+   checks the tag, commit and project version. It builds and signs
+   Maven publications, generates SBOMs and provenance attestations, and uploads the bundle
+   to Central for automatic publishing.
+4. After a successful upload, `docs-publish` calls the shared documentation workflow
    to package `docs/site/` from the software tag as the immutable `docs-site.tar.gz` release asset
    and notify `jsonapi-docs` for assembly, validation, and deployment.
 
@@ -86,8 +90,13 @@ no strict constraints, forced versions, platforms, or version ranges.
 ## Failure and retry
 
 - Conflicting release PR: resolve in favor of the release-please proposal and re-review the version.
-- Missing tag or GitHub Release after merge: re-run the `Release` workflow; do not create tags manually.
-- Failed publish job: fix the cause and re-run only that job. Re-running the whole workflow finds
-  the existing release and skips publication.
-- Central validation failure: fix the cause and ship the next train version; never overwrite
-  published artifacts.
+- If Release Please failed before creating the tag or release, retry that job.
+
+For an existing tag, open the `Release` run triggered by the published GitHub Release.
+Check its upload log, the Central Portal and the version's coordinates on Maven Central.
+If you confirm nothing reached Central, fix the cause and choose **Re-run failed jobs**
+on that run. Leave the tag in place.
+
+Never repeat an upload that's pending, published or uncertain. Wait for pending deployments
+and resolve any uncertainty with Sonatype. If only docs failed, retry just that job.
+If Central rejects the bundle, fix the validation errors and ship a new train version.
