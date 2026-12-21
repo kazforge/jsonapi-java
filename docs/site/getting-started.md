@@ -1,48 +1,14 @@
 ---
 title: "Install JSON:API for Java with Jackson 3"
-description: "Install jsonapi-java from Maven Central for Java 21+ and Jackson 3, and read and write a resource DTO."
+description: "Use Java 21+ and Jackson 3 to write an Article record as a JSON:API 1.1 document and read it back."
 ---
 
 # Install JSON:API for Java with Jackson 3 {#getting-started}
 
-## Choose an artifact
+## Add the dependency {#dependency-declarations}
 
-Five consumer artifacts are published together on one release train:
-
-| Artifact (`com.kazforge`) | When to use it |
-|---------------------------|----------------|
-| `jsonapi-java-jackson3` | Native runtime for a configured `tools.jackson.databind.json.JsonMapper` |
-| `jsonapi-java-query` | Optional parsing of `include`, `fields`, `sort`, and opaque parameters |
-| `jsonapi-java-core` | Immutable documents and validation without a JSON backend |
-| `jsonapi-java-api` | Neutral `JsonApi`, mapping, representation, and PATCH contracts; no runtime by itself |
-| `jsonapi-java-annotations` | Mapping role annotations without a runtime dependency |
-
-`jsonapi-java-jackson3` brings API, annotations, and core transitively. The public
-`com.kazforge.jsonapi.mapping` package ships in `jsonapi-java-api`. Packages containing `internal`
-are unsupported implementation details, and Java visibility alone is not a compatibility promise.
-
-## Compatibility
-
-| Requirement | Minimum supported |
-|-------------|-------------------|
-| Java | 21 |
-| Jackson 3 (`jsonapi-java-jackson3`) | `jackson-databind` 3.1.7 |
-
-<!-- x-release-please-start-version -->
-Compatible newer Jackson 3 versions can be selected by your dependency management; the adapter does
-not force a platform or override your application's Jackson version. The LTS baseline and policy are
-maintained in the
-[Jackson 3 support section](https://github.com/kazforge/jsonapi-java/blob/v1.2.0/jsonapi-java-jackson3/README.md#jackson-support).
-The supported Jackson line is not a Spring Boot compatibility matrix.
-<!-- x-release-please-end -->
-
-Starting with 1.0, breaking changes to the documented public API require a major release.
-That includes raising the minimum supported Java or Jackson version.
-
-## Dependency declarations
-
-Use the same version for every `jsonapi-java-*` artifact; there is no BOM.
-Verify public versions in [Maven Central](https://central.sonatype.com/namespace/com.kazforge).
+In a **Java 21+** project, add `jsonapi-java-jackson3` from
+[Maven Central](https://central.sonatype.com/namespace/com.kazforge):
 
 <!-- x-release-please-start-version -->
 
@@ -53,68 +19,31 @@ Verify public versions in [Maven Central](https://central.sonatype.com/namespace
         mavenCentral()
     }
 
-    val jsonapiVersion = "1.2.0"
-
     dependencies {
-        implementation("com.kazforge:jsonapi-java-jackson3:$jsonapiVersion")
-        // Optional: query parsing
-        // implementation("com.kazforge:jsonapi-java-query:$jsonapiVersion")
+        implementation("com.kazforge:jsonapi-java-jackson3:1.2.0")
     }
     ```
 
 === "Maven"
 
     ```xml
-    <properties>
-        <jsonapi.version>1.2.0</jsonapi.version>
-    </properties>
     <dependencies>
         <dependency>
             <groupId>com.kazforge</groupId>
             <artifactId>jsonapi-java-jackson3</artifactId>
-            <version>${jsonapi.version}</version>
+            <version>1.2.0</version>
         </dependency>
-        <!-- Optional: query parsing
-        <dependency>
-            <groupId>com.kazforge</groupId>
-            <artifactId>jsonapi-java-query</artifactId>
-            <version>${jsonapi.version}</version>
-        </dependency>
-        -->
     </dependencies>
     ```
 
 <!-- x-release-please-end -->
 
-Add `jsonapi-java-query` separately if you need [query parsing](query-and-representation.md).
+This pulls in Jackson 3. If your build manages Jackson versions, use `jackson-databind` 3.1.7
+or a newer compatible 3.x version.
 
-## Configure a runtime
+## Write an article and read it back {#read-and-write-an-article}
 
-With Java 21+ and the Jackson 3 dependency above, the snippets below can run inside your
-application code. Declare the DTO as its own Java type and reuse `api` for each operation.
-
-Configure Jackson first, then pass the mapper to `JsonApiJackson3`. Keep the resulting immutable,
-thread-safe runtime for your application's lifetime. Factories do not mutate your mapper.
-
-```java
-import com.kazforge.jsonapi.api.JsonApi;
-import com.kazforge.jsonapi.jackson3.JsonApiJackson3;
-import tools.jackson.databind.json.JsonMapper;
-
-JsonMapper mapper = JsonMapper.builder()
-    .build();
-
-JsonApi api = JsonApiJackson3.jsonApi(mapper);
-```
-
-For non-default application-lifetime settings, use the [configuration guide](configuration.md).
-It covers the builder's identifier conversion, linkage mappers, representation policy,
-decorators, and optional resource-write `jsonapi.version`. Selection and document envelopes belong
-to each operation.
-
-## Read and write an article
-
-Start with a DTO for an article's identity and title:
+Define the article in `src/main/java/Article.java`:
 
 ```java
 import com.kazforge.jsonapi.annotation.JsonApiAttribute;
@@ -128,12 +57,31 @@ public record Article(
 ) {}
 ```
 
-`@JsonApiResource` supplies the resource `type`; the other annotations place properties in `id`
-and `attributes`. Jackson still owns visibility, property names, creators, mix-ins, and value
-conversion. Unannotated attributes do not join the mapping automatically.
+In the same directory, create `ArticleExample.java`:
 
-Suppose an API returns this JSON:API document. Here, `responseBody` is a Java `String` containing
-the complete JSON below:
+```java
+import com.kazforge.jsonapi.api.JsonApi;
+import com.kazforge.jsonapi.jackson3.JsonApiJackson3;
+import tools.jackson.databind.json.JsonMapper;
+
+public class ArticleExample {
+    public static void main(String[] args) {
+        JsonMapper mapper = JsonMapper.builder().build();
+        JsonApi api = JsonApiJackson3.jsonApi(mapper);
+
+        Article article = new Article("1", "Working with JSON:API");
+        String json = api.resources().writeOne(article);
+        System.out.println(json);
+
+        Article copy = api.resources().readOne(json, Article.class);
+        System.out.println(copy.title());
+    }
+}
+```
+
+Reload your Gradle or Maven project in your IDE and run `ArticleExample.main()`.
+The first line of output is this [JSON:API 1.1 document](https://jsonapi.org/format/1.1/#document-top-level),
+indented here for readability:
 
 ```json
 {
@@ -147,48 +95,57 @@ the complete JSON below:
 }
 ```
 
-Read the article from the document's `data` member:
+The next line shows the title read back from the document: `Working with JSON:API`.
 
-```java
-Article article = api.resources().readOne(responseBody, Article.class);
-```
+### How the record maps to JSON
 
-`article.id()` is `"1"`; `article.title()` is `"Working with JSON:API"`.
+`writeOne` puts a single [resource object](https://jsonapi.org/format/1.1/#document-resource-objects)
+in `data`. Pass the whole document to `readOne` to get an `Article` back.
+Both methods validate the document. Your application handles HTTP and persistence.
 
-To write a document, supply an article DTO. For example, give the article a revised title:
+- The strings [`type` and `id`](https://jsonapi.org/format/1.1/#document-resource-object-identification)
+  identify the article. `@JsonApiResource` sets `type` to `"articles"`. `@JsonApiId` marks
+  the record component that holds the ID, here `"1"`.
+- `@JsonApiAttribute` puts `title` under
+  [`attributes`](https://jsonapi.org/format/1.1/#document-resource-object-attributes).
+  Annotate each property you want to expose as an attribute.
 
-```java
-Article revised = new Article(article.id(), "A practical JSON:API guide");
-String revisedJson = api.resources().writeOne(revised);
-```
+Set the article's ID before calling `writeOne`. `readOne` also requires an ID.
+For a [create request](https://jsonapi.org/format/1.1/#crud-creating) without an ID, use
+[`writeCreateDocument`](resources.md#author-a-create-document) or
+[`readCreate`](resources.md#read-an-incoming-create-request).
 
-`revisedJson` contains this document, formatted here for readability:
+## Configure a runtime
 
-```json
-{
-  "data": {
-    "type": "articles",
-    "id": "1",
-    "attributes": {
-      "title": "A practical JSON:API guide"
-    }
-  }
-}
-```
+If you already have a Jackson 3 `JsonMapper`, pass it to `JsonApiJackson3.jsonApi(mapper)`
+in the [example above](#read-and-write-an-article). [Configure Jackson](configuration.md)
+first: it controls property visibility, attribute names, and value conversion.
+The factory leaves your mapper unchanged. Create `api` once and reuse it across threads.
 
-These operations map and validate documents. Your application owns HTTP handling and saving changes.
+## What the dependency includes {#choose-an-artifact}
+
+`jsonapi-java-jackson3` includes the API, annotations, and core document model.
+Add `jsonapi-java-query` separately for [query parsing](query-and-representation.md).
+Use the same version for all `jsonapi-java-*` artifacts.
+
+## Compatibility
+
+Starting with 1.0, breaking changes to the documented public API require a major release.
+That includes raising the minimum supported Java or Jackson version.
+
+<!-- x-release-please-start-version -->
+See the [Jackson 3 support policy](https://github.com/kazforge/jsonapi-java/blob/v1.2.0/jsonapi-java-jackson3/README.md#jackson-support)
+for the current baseline.
+<!-- x-release-please-end -->
 
 ## API reference and next steps
 
-Continue with [resources](resources.md) to read an ID-less create request, add an author, and
-work with collections and metadata. The `JsonApi` API groups operations under `resources()`,
-`relationships()`, `documents()`, and `patches()`; use
-[relationships and documents](relationships-and-documents.md#ordinary-or-advanced) to choose a lower-level path.
+Continue with [Resources](resources.md) to add an author or write a collection of articles.
+For direct access to the document model, see
+[Relationships and documents](relationships-and-documents.md#ordinary-or-advanced).
 
 <!-- x-release-please-start-version -->
-The [API Reference](api-reference.md) links rendered Javadoc for released artifacts, including
+The [API Reference](api-reference.md) links rendered Javadoc for the **1.2.0** release, including
 [`JsonApi`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/api/JsonApi.html)
 and [`JsonApiJackson3`](https://www.javadocs.dev/com.kazforge/jsonapi-java-jackson3/1.2.0/com/kazforge/jsonapi/jackson3/JsonApiJackson3.html).
-These links target 1.2.0, not `main`. Exhaustive method/overload contracts belong in Javadoc,
-not in this guide.
 <!-- x-release-please-end -->
