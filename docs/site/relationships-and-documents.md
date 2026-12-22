@@ -1,40 +1,37 @@
 ---
 title: "JSON:API relationships, linkage, and documents"
-description: "Read and write JSON:API relationship linkage and error documents in Java. Preserve absent, null, and empty document states without loading related resources."
+description: "Serve a standalone JSON:API relationship endpoint, preserve absent, null, and empty document states, and write error documents in Java."
 ---
 
 # JSON:API relationships, linkage, and documents {#relationships-and-documents}
 
-In [Resources](resources.md#write-relationships-read-linkage), an article carried its author
-linkage inside `data.relationships.author.data` as part of a resource document (`GET /articles/1`).
-JSON:API also defines standalone **relationship linkage documents** (such as
-`GET /articles/1/relationships/author`), complete **document representations** for states that a
-flat DTO cannot express, and **error documents**.
+In [Resources](resources.md#write-relationships-read-linkage), `GET /articles/1` carried the
+article's author linkage inside `data.relationships.author.data`. JSON:API also defines a
+[standalone relationship endpoint](https://jsonapi.org/format/1.1/#fetching-relationships) that
+serves the linkage itself, plus [document states](https://jsonapi.org/format/1.1/#document-top-level)
+and [error documents](https://jsonapi.org/format/1.1/#error-objects) that a flat DTO cannot
+express. This guide continues the article example through all three.
 
 Reuse the configured `JsonApi api` from [runtime setup](getting-started.md#configure-a-runtime).
-JSON input names such as `responseBody` refer to Java strings containing the displayed document,
-and output JSON is formatted for readability.
+JSON input names such as `responseBody` refer to Java strings containing the shown document, and
+output JSON is indented for readability.
 
-## Relationship linkage documents
+## Serve a relationship endpoint {#relationship-linkage-documents}
 
-In a resource document (`GET /articles/1`), primary `data` is the article resource and relationship
-linkage is nested under `data.relationships`. On an independent relationship endpoint (such as
-`GET /articles/1/relationships/author`), primary `data` is the **linkage itself**—a resource
-identifier (`type` and `id`), `null`, or an identifier array.
+On a relationship endpoint such as `GET /articles/1/relationships/author`, primary `data` is the
+[linkage](https://jsonapi.org/format/1.1/#document-resource-object-linkage) itself: a
+[resource identifier](https://jsonapi.org/format/1.1/#document-resource-identifier-objects),
+`null`, or an identifier array. `api.relationships()` reads and writes these documents without a
+DTO class or `ResourceTypeRegistry`. It moves identifiers only, never related-resource lookup or
+persistence.
 
-`api.relationships()` reads and writes these linkage documents without a DTO class or
-`ResourceTypeRegistry`. It handles identifiers only, not related-resource lookup or persistence.
-To update relationship linkage inside a resource `PATCH /articles/1` payload instead of a
-dedicated relationship endpoint, see
-[Relationships replace linkage](patches.md#relationships-replace-linkage).
-
-Write a to-one linkage document for an existing author (`people` / `p1`):
+Ada, `people` / `p1`, is the author of article `1`. Serve her linkage:
 
 ```java
 import com.kazforge.jsonapi.core.model.ResourceIdentifier;
 
-ResourceIdentifier author = ResourceIdentifier.of("people", "p1");
-String authorJson = api.relationships().writeToOne(author);
+ResourceIdentifier ada = ResourceIdentifier.of("people", "p1");
+String authorJson = api.relationships().writeToOne(ada);
 ```
 
 `authorJson` contains this linkage document:
@@ -48,57 +45,33 @@ String authorJson = api.relationships().writeToOne(author);
 }
 ```
 
-Read it back as a `ResourceIdentifier`, without registering a `Person` DTO:
+A client reads the same response without registering a `Person` DTO:
 
 ```java
-ResourceIdentifier linkedAuthor = api.relationships().readToOne(authorJson);
+ResourceIdentifier author = api.relationships().readToOne(authorJson);
 ```
 
-`linkedAuthor.type()` is `"people"` and `linkedAuthor.id()` is the wire string `"p1"`, even
-when the `Person` DTO declares a native Java id. To bind a relationship **property** to an
-application reference type, configure a [relationship linkage mapper](configuration.md#custom-relationship-linkage-targets).
-
-### Null to-one linkage
-
-When an article has no author—or a client clears a to-one relationship endpoint—primary `data` is
-explicit JSON `null`:
-
-```java
-String noAuthorJson = api.relationships().writeToOne(null);
-```
-
-`noAuthorJson` contains:
-
-```json
-{
-  "data": null
-}
-```
-
-Reading `noAuthorJson` with `readToOne` returns Java `null`:
-
-```java
-ResourceIdentifier clearedAuthor = api.relationships().readToOne(noAuthorJson);
-```
-
-`clearedAuthor` is `null`.
+`author.type()` is `"people"` and `author.id()` is the wire string `"p1"`, even when the `Person`
+DTO declares a native Java ID. To bind the relationship property to an application reference type
+instead, [configure a relationship linkage mapper](configuration.md#custom-relationship-linkage-targets).
+To change this linkage inside a resource `PATCH /articles/1` payload, see
+[Relationships replace linkage](patches.md#relationships-replace-linkage).
 
 ### To-many linkage
 
-For a to-many relationship endpoint (such as an article's co-authors or reviewers), write the
-identifiers as a collection:
+A to-many endpoint, such as an article's co-authors, writes the identifiers as a collection:
 
 ```java
 import java.util.List;
 
-List<ResourceIdentifier> authors = List.of(
-    author,
+List<ResourceIdentifier> coauthors = List.of(
+    ada,
     ResourceIdentifier.of("people", "p2")
 );
-String authorsJson = api.relationships().writeToMany(authors);
+String coauthorsJson = api.relationships().writeToMany(coauthors);
 ```
 
-`authorsJson` contains:
+`coauthorsJson` contains:
 
 ```json
 {
@@ -118,75 +91,72 @@ String authorsJson = api.relationships().writeToMany(authors);
 Read a to-many linkage document with `readToMany`:
 
 ```java
-List<ResourceIdentifier> linkedAuthors = api.relationships().readToMany(authorsJson);
+List<ResourceIdentifier> linkedCoauthors = api.relationships().readToMany(coauthorsJson);
 ```
 
-`linkedAuthors` contains the `people` / `p1` and `people` / `p2` identifiers in order.
+`linkedCoauthors` contains the `people` / `p1` and `people` / `p2` identifiers in order.
 
-An empty to-many relationship uses an empty array `[]`, which is a distinct wire state from `null`:
+### Null, empty, and absent states {#null-to-one-linkage}
+
+JSON:API distinguishes three wire states that a flat DTO collapses into Java `null` or an empty
+collection. The document model preserves these distinctions, while typed resource reads require
+the appropriate document shape:
+
+| State | Primary `data` | `api.relationships()` | Core model |
+|-------|----------------|------------------------|------------|
+| Absent | member omitted | always writes `data` | Java `null`; `hasDataMember()` is `false` |
+| Explicit `null` | `"data": null` | `readToOne` returns Java `null` | `DocumentData.NullData`; `RelationshipData.NullLinkage` |
+| Empty collection | `"data": []` | `readToMany` returns an empty list | empty `ResourceCollection`, `IdentifierCollection`, or `IdentifierCollectionLinkage` |
+
+On a to-one endpoint, an article with no author carries explicit `null`:
 
 ```java
-String emptyAuthorsJson = api.relationships().writeToMany(List.of());
+String noAuthorJson = api.relationships().writeToOne(null);
+ResourceIdentifier clearedAuthor = api.relationships().readToOne(noAuthorJson);
 ```
 
-`emptyAuthorsJson` contains:
-
-```json
-{
-  "data": []
-}
-```
+`noAuthorJson` is `{"data": null}` and `clearedAuthor` is Java `null`. An empty to-many
+relationship is an empty array, a distinct state from `null`:
 
 ```java
-List<ResourceIdentifier> noAuthors = api.relationships().readToMany(emptyAuthorsJson);
+String noCoauthorsJson = api.relationships().writeToMany(List.of());
+List<ResourceIdentifier> noCoauthors = api.relationships().readToMany(noCoauthorsJson);
 ```
 
-`noAuthors` is an empty list (`List.of()`), never `null`.
+`noCoauthorsJson` is `{"data": []}` and `noCoauthors` is an empty list (`List.of()`), never `null`.
 
 `readToOne` and `readToMany` enforce cardinality rather than converting across shapes: `readToOne`
-rejects `"data": []`, and `readToMany` rejects `"data": null` or a single identifier object.
-Both reject `attributes`, `relationships`, and `links` on a primary identifier. For example, a
-second identifier with `"links": {}` fails with `PRIMARY_DATA_CONTEXT_MISMATCH` at `/data/1/links`.
-The same rule applies to `api.documents().read(...)` with identifier decoding and the `RELATIONSHIP`
-endpoint role.
-
-`api.relationships()` reads and writes data-only linkage documents; for top-level `links` or `meta`
-on a linkage document, use `api.documents()` below.
+rejects `"data": []`, and `readToMany` rejects `"data": null` or a single identifier object. Both
+reject `attributes`, `relationships`, and `links` on a primary identifier; [Diagnostics](diagnostics.md)
+reports the exact code and location. To read linkage documents with top-level `links` or `meta`,
+use [the document model](#preserve-document-state).
 
 ### Typed linkage within resource DTOs {#typed-linkage}
 
 [Typed resource references](resources.md#typed-resource-references) support persistent IDs only.
-Binding rejects linkage with `lid`, even when `id` is also present. Writing a materialized
-reference whose resource carries a `lid` is also rejected.
+Binding rejects linkage with a `lid`, even when `id` is also present, and writing a materialized
+reference whose resource carries a `lid` is rejected too. A plain typed reference also rejects
+supplied identifier meta. Declare `RelationshipLinkage<ResourceReference<Person, UUID>, AuthorMeta>`
+to keep per-identifier metadata, or the same wrapper per element of a to-many relationship;
+relationship-level `@JsonApiRelationshipMeta` is independent. Use raw `ResourceIdentifier`, as on
+the endpoints above, for linkage that needs to retain a local ID alongside `id`, or untyped
+identifier meta. The standalone endpoints require `id`: a `lid`-only identifier fails with
+`RESOURCE_ID_REQUIRED`. The only `lid`-only linkage that validates is a
+[create request](resources.md#optional-local-identifiers) relationship referring back to the
+primary resource by `lid`.
 
-Declare `RelationshipLinkage<ResourceReference<Person, UUID>, AuthorMeta>` to keep per-identifier
-metadata, or use the same wrapper per element of a to-many relationship. Relationship-level
-`@JsonApiRelationshipMeta` is independent. A plain typed reference rejects supplied identifier
-meta. Use raw `ResourceIdentifier` for linkage that needs to retain local IDs or untyped
-identifier meta. The standalone relationship endpoint methods continue to use raw linkage.
+## Preserve document state {#preserve-document-state}
 
-## Preserve document state
+`api.resources()` reads bind a resource object or array to a flat Java DTO, which cannot represent
+every valid document: a response whose primary `data` is `null`, a metadata-only document that
+omits `data`, or [links-only relationships](#links-only-and-meta-only-relationships). When you need
+those exact states, read and write the immutable core `JsonApiDocument` with `api.documents()`.
 
-`api.resources()` reads bind a single resource object (`readOne`) or a resource array (`readMany`)
-to a flat Java DTO. These reads are strict: a DTO cannot represent every valid JSON:API document,
-such as a response whose primary `data` is `null` (`GET /articles/1/author` when no author is
-assigned) or a metadata-only document where `data` is omitted.
+An ordinary single-resource response does not need the raw document merely to emit explicit-null
+primary `data`: [`writeNullableOne`](resources.md#write-an-absent-resource) keeps that response in
+the typed resource pipeline. Relationship-linkage documents stay on `api.relationships()`.
 
-`api.documents()` reads and writes the immutable core `JsonApiDocument` model so your application
-can distinguish **absent members**, **explicit `null`**, and **empty collections**:
-
-| Wire state | Example JSON | `JsonApiDocument` state | `Relationship` state |
-|------------|--------------|-------------------------|----------------------|
-| Absent `data` | `{"meta": {"total": 0}}` | `document.data()` is `null` (`hasDataMember()` is `false`) | `relationship.data()` is `null` (`hasDataMember()` is `false`) |
-| Explicit `null` | `{"data": null}` | `DocumentData.NullData` (`hasDataMember()` is `true`) | `RelationshipData.NullLinkage` |
-| Empty collection | `{"data": []}` | `DocumentData.ResourceCollection(List.of())` or `DocumentData.IdentifierCollection(List.of())` | `RelationshipData.IdentifierCollectionLinkage.empty()` |
-
-`api.documents()` reads and writes these document states directly. On writes, an ordinary
-single-resource response does not need a raw document merely to emit explicit-null primary `data`:
-[`writeNullableOne`](resources.md#write-an-absent-resource) keeps that response in the typed resource
-pipeline. Relationship-linkage documents still use `api.relationships()`.
-
-Suppose an endpoint returns `responseBody` containing explicit-null primary `data`:
+Suppose `GET /articles/1/author` returns `responseBody` because no author is assigned:
 
 ```json
 {
@@ -206,35 +176,20 @@ JsonApiDocument document = api.documents().read(responseBody, resourceContext);
 DocumentData primaryData = document.data();
 ```
 
-`document.hasDataMember()` is `true`, and `primaryData` is `DocumentData.NullData.INSTANCE`
-(`DocumentData.NullData`), not Java `null`. Writing `document` back preserves the explicit-null
-`data` member:
+`document.hasDataMember()` is `true`, and `primaryData` is `DocumentData.NullData.INSTANCE`, not
+Java `null`. Writing `document` back preserves the explicit-null `data` member:
 
 ```java
 String responseJson = api.documents().write(document);
 ```
 
-`responseJson` has the same `{"data": null}` shape as `responseBody`.
-
-By contrast, when a document omits `data` and carries only top-level `meta` (`metaOnlyBody`):
-
-```json
-{
-  "meta": {
-    "total": 0
-  }
-}
-```
-
-```java
-JsonApiDocument metaDocument = api.documents().read(metaOnlyBody, resourceContext);
-```
-
-`metaDocument.hasDataMember()` is `false`, `metaDocument.data()` is `null`, and
-`metaDocument.meta()` contains `"total": 0`.
+`responseJson` has the same `{"data": null}` shape as `responseBody`. By contrast,
+`{"meta": {"total": 0}}` reads with `hasDataMember()` `false`, `data()` Java `null`, and `meta()`
+containing `"total": 0` — the absent state from
+[Null, empty, and absent states](#null-to-one-linkage).
 
 `api.documents().read(...)` requires an explicit `DocumentReadContext` because a JSON object with
-only `"type"` and `"id"`—or an empty array `[]`—is valid both as a resource with no attributes and
+only `"type"` and `"id"` — or an empty array — is valid both as a resource with no attributes and
 as a resource identifier. For a relationship-endpoint response (`linkageBody`) that also carries
 top-level `links`:
 
@@ -251,8 +206,7 @@ top-level `links`:
 }
 ```
 
-select identifier decoding (`PrimaryDataKind.RESOURCE_IDENTIFIER`) and relationship-endpoint
-validation (`PrimaryDataContext.RELATIONSHIP`) together:
+select identifier decoding and relationship-endpoint validation together:
 
 ```java
 import com.kazforge.jsonapi.core.aggregate.ValidationContext;
@@ -270,13 +224,12 @@ JsonApiDocument linkage = api.documents().read(linkageBody, linkageContext);
 ```
 
 `linkage.data()` is a `DocumentData.SingleIdentifier` for `people` / `p1`, and `linkage.links()`
-preserves the `self` and `related` links.
-
-`DocumentReadContext.identifierDefaults()` selects identifier decoding while keeping the default
-`RESOURCE` endpoint validation rules; select `PrimaryDataContext.RELATIONSHIP` explicitly as above
-for relationship endpoints. `api.documents().write(...)` validates with
-`DocumentUsage.RESPONSE_OR_OTHER`. Use [resource operations](resources.md) to author create or
-update documents, or a Jackson-specific document writer when you need a custom validation context.
+preserves the `self` and `related` links. `DocumentReadContext.identifierDefaults()` selects
+identifier decoding while keeping resource-endpoint validation rules; select
+`PrimaryDataContext.RELATIONSHIP` explicitly, as above, for relationship endpoints.
+`api.documents().write(...)` uses resource-endpoint validation for responses. It supports top-level
+`meta` and `links.self` but rejects `links.related` with `INVALID_LINKS_CONTEXT`
+at `/links/related`. Use [resource operations](resources.md) to author create or update documents.
 
 ## Links-only and meta-only relationships
 
@@ -329,7 +282,7 @@ String linksOnlyJson = api.documents().write(authorDocument);
 }
 ```
 
-Here, `authorLink.hasDataMember()` is `false` and `authorLink.data()` is `null`.
+Here, `authorLink.hasDataMember()` is `false` and `authorLink.data()` is `null` — the absent state.
 
 For relationship metadata without linkage or links, use `Relationship.metaOnly(...)` instead:
 
@@ -362,10 +315,10 @@ String metaOnlyJson = api.documents().write(
 }
 ```
 
-Core constructors check local invariants (for example, a links-only relationship requires a
-non-pagination link such as `self` or `related`), and `api.documents().write(...)` validates
-whole-document rules before serializing. With only `jsonapi-java-core` and no adapter, run
-aggregate validation explicitly on the same model:
+Core constructors check local invariants — a links-only relationship requires a non-pagination
+link such as `self` or `related` — and `api.documents().write(...)` validates whole-document rules
+before serializing. With only `jsonapi-java-core` and no adapter, run aggregate validation
+explicitly on the same model:
 
 ```java
 import com.kazforge.jsonapi.core.aggregate.JsonApiDocumentValidator;
@@ -379,24 +332,26 @@ validator.validate(authorDocument, validation);
 Neither core construction nor document validation executes application business logic, resolves
 URIs, or checks persisted state.
 
-Links-only and meta-only relationships are supported response and general document forms, **not**
-valid replacements for supplied primary relationships in create (`readCreate`) or update
-(`readPatch`) requests. Supplied relationships in create and update requests must include `data`
-(otherwise validation fails with `RELATIONSHIP_DATA_REQUIRED`). Additive
-[resource link decorators](configuration.md#resource-link-decorators) can add `links` to an
-existing mapped relationship, but they cannot create a data-less relationship or remove linkage.
+Links-only and meta-only relationships are valid response and general document forms, **not** valid
+replacements for supplied relationships on the primary resource in create (`readCreate`) or update
+(`readPatch`) requests. A supplied relationship on the primary resource must include `data`;
+otherwise validation fails with `RELATIONSHIP_DATA_REQUIRED`. Relationships on
+[included resources](https://jsonapi.org/format/1.1/#document-compound-documents) are exempt.
+Additive [resource link decorators](configuration.md#resource-link-decorators)
+can add `links` to an existing mapped relationship, but they cannot create a data-less relationship
+or remove linkage.
 
 ## Error documents
 
-An error document carries top-level `errors` instead of `data`. Core construction and validation
-enforce JSON:API error-document structure (`errors` and `data` cannot coexist, each `ErrorObject`
-requires at least one standard member, and `source.pointer` must be valid RFC 6901 syntax) without
-running application business rules. Your application chooses the HTTP status, error code, safe
-message, and response policy.
+An [error document](https://jsonapi.org/format/1.1/#error-objects) carries top-level `errors`
+instead of `data`. Core construction and validation enforce JSON:API error-document structure:
+`errors` and `data` cannot coexist, each `ErrorObject` requires at least one standard member, and
+`source.pointer` must be valid RFC 6901 syntax. Your application chooses the HTTP status, error
+code, safe message, and response policy.
 
-Suppose a client supplies `"title": ""` in `/data/attributes/title` and your application requires a
-non-empty title. Because `/data/attributes/title` identifies an existing value in the request, it is
-a valid JSON:API `source.pointer`:
+Suppose a client supplies `"title": ""` in `/data/attributes/title` and your application requires
+a non-empty title. Because `/data/attributes/title` identifies an existing value in the request, it
+is a valid JSON:API `source.pointer`:
 
 ```java
 import com.kazforge.jsonapi.core.model.ErrorObject;
@@ -450,31 +405,21 @@ List<ErrorObject> reportedErrors = readErrors.errors();
 
 `ErrorSource` checks RFC 6901 pointer syntax only; the library does not verify that the pointer
 resolves against the request payload or convert library exceptions into HTTP error responses
-automatically.
-
-## Diagnostics
-
-See [Diagnostics](diagnostics.md) for the four exception families, stable codes, location semantics,
-and selective application-owned JSON:API error attribution. A diagnostic path is not automatically
-a valid request `source.pointer`; public detail and HTTP policy stay with the application.
+automatically. For the four exception families, stable codes, and application-owned error
+attribution, see [Diagnostics](diagnostics.md). A diagnostic path is not automatically a valid
+request `source.pointer`; the HTTP status and public detail stay with your application.
 
 ## Choose an application or Jackson-specific API {#ordinary-or-advanced}
 
 Use `JsonApi` for the operations shown in this guide. The Jackson 3 adapter also exposes
 Jackson-specific readers, writers, mappers, and binders for direct control over types, validation,
-and mapping policy:
-
-| Need | Use |
-|------|-----|
-| Resource DTOs of one declared type, linkage, raw documents, typed PATCH | `JsonApi` application API |
-| Exact absent/null/empty state, links-only relationships, errors | `api.documents()` with core values and explicit read context |
-| Parameterized Jackson `JavaType`, custom codec validation, per-call mapping policy | Jackson-specific readers, writers, mappers, binders |
-| Primary/included DTOs of different resource types | Jackson-specific domain-document reader with explicit `ResourceTypeRegistry` |
+and mapping policy — for example, parameterized `JavaType` targets, custom codec validation, or
+primary and included DTOs of different resource types with an explicit `ResourceTypeRegistry`.
+Typed document readers bind included resources independently, not into DTO relationships. Jackson 3
+APIs follow Jackson 3's unchecked exception model; `JsonApi` stream operations wrap `IOException`
+in `UncheckedIOException`. Sources and sinks you supply stay open.
 
 <!-- x-release-please-start-version -->
 The Jackson-specific factories are on
 [`JsonApiJackson3`](https://www.javadocs.dev/com.kazforge/jsonapi-java-jackson3/1.2.0/com/kazforge/jsonapi/jackson3/JsonApiJackson3.html).
-Typed document readers bind included resources independently, not into DTO relationships. Jackson 3
-APIs follow Jackson 3's unchecked exception model; `JsonApi` stream operations wrap `IOException` in
-`UncheckedIOException`. Caller-owned sources and sinks remain open.
 <!-- x-release-please-end -->
