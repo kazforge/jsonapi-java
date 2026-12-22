@@ -205,14 +205,15 @@ public record ArticlePatch(
 ) {}
 ```
 
-Read the [request that clears the subtitle](#2-explicit-null-on-a-nullable-attribute) as before:
+The `readPatch` call stays the same:
 
 ```java
 ArticlePatch patch = api.patches().readPatch(body, ArticlePatch.class);
 ```
 
+In your update code, replace the `switch` on `PatchPresence` with a check of `supplied`
+before using `content`. For the [request that clears the subtitle](#2-explicit-null-on-a-nullable-attribute),
 `patch.title()` holds `Field(false, null)` and `patch.subtitle()` holds `Field(true, null)`.
-The flag distinguishes the two even though both values are `null`.
 
 <!-- x-release-please-start-version -->
 For wrappers that use getters or a static factory, see
@@ -367,7 +368,8 @@ BindingSource omittedTitle = boundPatch.source(List.of("title"));
 ```
 
 For the [request that clears the subtitle](#2-explicit-null-on-a-nullable-attribute),
-`clearedSubtitle` is `PRESENT_NULL` at `/data/attributes/subtitle`. The omitted title has no pointer.
+`clearedSubtitle.presence()` is `PRESENT_NULL` and `clearedSubtitle.location().pointer()`
+is `/data/attributes/subtitle`. The omitted title has no pointer.
 Look up sources using Java property names. If the reader cannot determine the location,
 it reports `UNRESOLVED`.
 

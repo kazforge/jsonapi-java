@@ -16,16 +16,21 @@ resources and fields appear in the response.
 ## Parse a request
 
 Add `com.kazforge:jsonapi-java-query` at the same version as your adapter. The parser runs
-independently of Jackson and your HTTP framework. Pass the original query string to `parseRaw`:
+independently of Jackson and your HTTP framework. Both parsing options use the same parser:
 
 ```java
 import com.kazforge.jsonapi.query.JsonApiQuery;
 import com.kazforge.jsonapi.query.JsonApiQueryParser;
 
+JsonApiQueryParser parser = new JsonApiQueryParser();
+```
+
+Pass the original query string to `parseRaw`:
+
+```java
 String requestQuery =
     "?include=author&fields[articles]=title,author&sort=-title&page[number]=2&filter[status]=published";
 
-JsonApiQueryParser parser = new JsonApiQueryParser();
 JsonApiQuery query = parser.parseRaw(requestQuery);
 ```
 
@@ -53,10 +58,10 @@ Map<String, List<String>> parameters = Map.of(
     "include", List.of("author"),
     "fields[articles]", List.of("title,author")
 );
-JsonApiQuery selected = parser.parseDecoded(parameters);
+JsonApiQuery query = parser.parseDecoded(parameters);
 ```
 
-Both examples give you the same `selection()`. Each `include`, `sort` or `fields[TYPE]`
+Both examples give you the same `query.selection()`. Each `include`, `sort` or `fields[TYPE]`
 parameter can occur once. Separate multiple names with commas and use the exact JSON names.
 The parser does not trim names and distinguishes an empty value such as `include=`
 or `fields[articles]=` from an omitted parameter.
@@ -87,7 +92,7 @@ ArticleWithAuthor article = new ArticleWithAuthor(
     ada
 );
 ResourceWriteOptions options = ResourceWriteOptions.defaults()
-    .withSelection(selected.selection());
+    .withSelection(query.selection());
 
 String json = selectedApi.resources().writeOne(article, options);
 ```
@@ -132,6 +137,7 @@ When you read the response, `readOneDocument` gives you both parts:
 ```java
 import com.kazforge.jsonapi.api.ResourceDocument;
 import com.kazforge.jsonapi.core.model.ResourceObject;
+import java.util.List;
 
 ResourceDocument<ArticleView> result = selectedApi.resources().readOneDocument(
     json,
@@ -276,7 +282,7 @@ If you wait until you write the response to check the path, the edit may already
 `include=author` selection from the example above:
 
 ```java
-selectedApi.resources().validateRepresentation(ArticleWithAuthor.class, selected.selection());
+selectedApi.resources().validateRepresentation(ArticleWithAuthor.class, query.selection());
 ```
 
 Pass the declared response type, keeping any generic arguments. For a collection use its
