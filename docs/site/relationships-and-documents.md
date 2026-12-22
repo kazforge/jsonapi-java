@@ -128,8 +128,8 @@ List<ResourceIdentifier> noCoauthors = api.relationships().readToMany(noCoauthor
 `readToOne` and `readToMany` enforce cardinality rather than converting across shapes: `readToOne`
 rejects `"data": []`, and `readToMany` rejects `"data": null` or a single identifier object. Both
 reject `attributes`, `relationships`, and `links` on a primary identifier; [Diagnostics](diagnostics.md)
-reports the exact code and location. For top-level `links` or `meta` on a linkage document, use
-[the document model](#preserve-document-state).
+reports the exact code and location. To read linkage documents with top-level `links` or `meta`,
+use [the document model](#preserve-document-state).
 
 ### Typed linkage within resource DTOs {#typed-linkage}
 
@@ -227,8 +227,9 @@ JsonApiDocument linkage = api.documents().read(linkageBody, linkageContext);
 preserves the `self` and `related` links. `DocumentReadContext.identifierDefaults()` selects
 identifier decoding while keeping resource-endpoint validation rules; select
 `PrimaryDataContext.RELATIONSHIP` explicitly, as above, for relationship endpoints.
-`api.documents().write(...)` validates the document as response/other usage. Use
-[resource operations](resources.md) to author create or update documents.
+`api.documents().write(...)` uses resource-endpoint validation for responses. It supports top-level
+`meta` and `links.self` but rejects `links.related` with `INVALID_LINKS_CONTEXT`
+at `/links/related`. Use [resource operations](resources.md) to author create or update documents.
 
 ## Links-only and meta-only relationships
 
