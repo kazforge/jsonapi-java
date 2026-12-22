@@ -15,6 +15,9 @@ import com.kazforge.jsonapi.representation.RepresentationSelection
 import spock.lang.Shared
 import spock.lang.Specification
 import tools.jackson.core.JacksonException
+import tools.jackson.core.io.IOContext
+import tools.jackson.core.io.InputDecorator
+import tools.jackson.core.json.JsonFactory
 import tools.jackson.databind.json.JsonMapper
 
 class Jackson3JsonApiDocumentsSpec extends Specification {
@@ -102,6 +105,25 @@ class Jackson3JsonApiDocumentsSpec extends Specification {
     'before the first byte' | ''
     'mid-document'          | '{"meta":{"value":"private'
     'while checking EOF'    | '{"meta":{"value":"private"}}'
+  }
+
+  def "a single-byte read by a Jackson input decorator preserves the I/O failure"() {
+    given:
+    def decorator = [decorate: { IOContext context, InputStream stream ->
+        stream.read()
+        return stream
+      }] as InputDecorator
+    def factory = JsonFactory.builder().inputDecorator(decorator).build()
+    def api = JsonApiJackson3.jsonApi(JsonMapper.builder(factory).build())
+    def input = InputStream.nullInputStream()
+    input.close()
+
+    when:
+    api.documents().read(input, DocumentReadContext.resourceDefaults())
+
+    then:
+    def exception = thrown(UncheckedIOException)
+    exception.cause instanceof IOException
   }
 
   def "malformed stream input keeps payload-safe JSON diagnostics for #problem"() {
