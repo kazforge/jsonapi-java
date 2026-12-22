@@ -29,13 +29,6 @@ starts with a controller for the same example.
 | Find the request value that caused an error | [Diagnostics](diagnostics.md) |
 | Look up a method or annotation | [API Reference](api-reference.md) |
 
-## Who loads the author? {#application-boundaries}
-
-For `GET /articles/1?include=author`, the [query parser](query-and-representation.md#parse-a-request)
-identifies `author` as the requested relationship. Your application checks access and loads
-the author. If the [representation policy](configuration.md#representation-policy) allows
-`include=author`, `writeOne` puts the article in `data` and the [author in `included`](query-and-representation.md#include-a-related-resource).
-
 ## Release status
 
 <!-- x-release-please-start-version -->
