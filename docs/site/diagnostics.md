@@ -1,20 +1,15 @@
 ---
 title: "Diagnose JSON:API validation, mapping, and query errors"
-description: "Diagnose JSON:API document validation, Java DTO mapping, and query parsing failures using stable codes and locations, with application-owned error responses."
+description: "Find the cause of a JSON:API validation, mapping or query failure and return a useful error response."
 ---
 
 # Diagnose JSON:API validation, mapping, and query errors {#diagnostics}
 
-When a JSON:API operation fails, the library throws an exception with machine-readable diagnostic
-codes and location information so your application can distinguish **what failed** from **where it
-failed**:
+A client sends the title as a string where `POST /articles` expects an `attributes` object.
+How can you show the client which value to fix?
 
-**Invalid request → library exception → stable diagnostic information → application decision → JSON:API error response.**
-
-Reuse `JsonApi api` and the `Article` record from
-[getting started](getting-started.md#read-and-write-an-article). Suppose a client sends this create
-request (`invalidArticleBody`), mistakenly supplying `"attributes"` as a string instead of a JSON
-object:
+Use `api` and `Article` from [Getting started](getting-started.md#read-and-write-an-article).
+Here is the request body (`invalidArticleBody`):
 
 ```json
 {
@@ -40,10 +35,9 @@ try {
 }
 ```
 
-Instead of exposing `read.getMessage()`, your application checks the stable `category`
-(`UNEXPECTED_TOKEN`), verifies that `"/data/attributes"` identifies an existing value in
-`invalidArticleBody`, and emits its own JSON:API error response (see
-[Build an application-owned error response](#build-an-application-owned-error-response)):
+The category tells you what went wrong. The pointer tells you where to look.
+Here `/data/attributes` identifies the string in the request, so you can use it in the
+[error response](#build-an-application-owned-error-response):
 
 ```json
 {
@@ -60,9 +54,9 @@ Instead of exposing `read.getMessage()`, your application checks the stable `cat
 }
 ```
 
-The library reports failures; your application decides whether they describe a client error, how to
-respond, and what is safe to expose or log. Exception messages are explanatory text for developers,
-not stable codes or automatically safe public error details.
+Check whether a failure came from the request, your configuration or the data you were
+about to send. Returning a client error for a mistake in your response would send the
+client looking for a problem they can't fix.
 
 ## What failed?
 
@@ -73,77 +67,68 @@ not stable codes or automatically safe public error details.
 | [`JsonApiValidationException`][validation-exception] | Direct core construction, explicit aggregate validation, or a validated write | `ruleCode()`, `jsonPointer()` |
 | [`JsonApiQueryException`][query-exception] | Raw/decoded query parsing or optional query allow-list checks | `diagnostic()`, nullable decoded `parameterName()` |
 
-Each exception family corresponds to a distinct stage:
+Use stable codes to decide how to respond. Reserve exception messages and causes for
+diagnosis and review them for sensitive data before logging.
 
-- **`JsonApiDocumentReadException`:** For document reads, `category()` separates codec failures
-  (`MALFORMED_JSON`, `UNEXPECTED_TOKEN`, `DUPLICATE_MEMBER`, where `ruleCode()` is `null`) from
-  JSON:API validation failures (`LOCAL_VALIDATION`, `AGGREGATE_VALIDATION`, where `ruleCode()`
-  carries a [`ValidationRuleCode`][validation-code]). For example, passing the ID-less
-  [`createBody` request from Resources](resources.md#read-an-incoming-create-request) to
-  `api.resources().readOne(createBody, Article.class)` fails with `category()` equal to
-  `AGGREGATE_VALIDATION`, `ruleCode()` equal to `ValidationRuleCode.RESOURCE_ID_REQUIRED`, and
-  `jsonPointer()` equal to `"/data/id"`.
-- **`JsonApiMappingException`:** A successfully decoded and validated core document can still fail
-  DTO binding or mapping. Reading a valid `"people"` document
-  (`{"data": {"type": "people", "id": "p1"}}`) into `Article.class` with `api.resources().readOne`
-  fails with `diagnostic()` equal to `MappingDiagnostic.RESOURCE_TYPE_MISMATCH`, `resourceClass()`
-  equal to `Article.class`, and `propertyPath()` equal to `"/type"`. Rejection by representation
-  policy during `writeOne` also produces a `JsonApiMappingException`
-  (`DENIED_RELATIONSHIP_INCLUDE` or `DENIED_FIELDSET_FIELD`), rather than a query-parsing failure.
-  With [`CreateIdPolicy.REJECT`](resources.md#create-source-attribution), a valid supplied primary
-  `id` produces `CLIENT_GENERATED_ID_NOT_ALLOWED` at the resource-relative `/id`. For this
-  single-resource create operation, the corresponding request pointer is `/data/id`. A null or
-  non-string `id` still fails document decoding; a wrong resource type still reports `/type`.
-- **`JsonApiValidationException`:** Thrown when constructing core model objects directly (such as
-  `ErrorSource.builder().pointer("invalid").build()` failing with
-  `ValidationRuleCode.INVALID_JSON_POINTER`), running `JsonApiDocumentValidator` explicitly, or
-  writing an invalid document.
-- **`JsonApiQueryException`:** Thrown by `JsonApiQueryParser` when a raw or decoded query string
-  has malformed encoding, invalid parameter syntax, or an unpermitted allow-list token (for
-  example, `new JsonApiQueryParser().parseRaw("?fields[articles]=title,")` failing with
-  `QueryDiagnostic.INVALID_FIELDSET_SYNTAX` and `parameterName()` equal to `"fields[articles]"`).
+### Reading a document
 
-Branch on the stable [`CodecFailureCategory`][codec-category],
-[`ValidationRuleCode`][validation-code], [`MappingDiagnostic`][mapping-code], or
-[`QueryDiagnostic`][query-code], never on `getMessage()` text. Their source Javadoc owns the
-exhaustive code inventory and contracts. Before deciding how to respond, establish whether the
-failure came from an incoming client request, application configuration, or output data.
+[`CodecFailureCategory`][codec-category] distinguishes decoding from validation.
+For `MALFORMED_JSON`, `UNEXPECTED_TOKEN` and `DUPLICATE_MEMBER`, `ruleCode()` is `null`.
+For `LOCAL_VALIDATION` and `AGGREGATE_VALIDATION`, check the [validation rule][validation-code].
+
+For example, the [create request](resources.md#read-an-incoming-create-request) has no ID.
+Reading it with `readOne` instead of `readCreate` gives `AGGREGATE_VALIDATION` and
+`RESOURCE_ID_REQUIRED` at `/data/id`. That path names the **missing** member.
+
+### Mapping a resource
+
+Even a valid document can fail to bind to a Java class. Look up the
+[`MappingDiagnostic`][mapping-code] for the operation that failed.
+
+| Operation | Diagnostic | Location |
+| --- | --- | --- |
+| Read `{"data":{"type":"people","id":"p1"}}` as `Article.class` | `RESOURCE_TYPE_MISMATCH` | `/type` on the article mapping |
+| Read a valid primary ID with [`CreateIdPolicy.REJECT`](resources.md#reject-client-generated-ids) | `CLIENT_GENERATED_ID_NOT_ALLOWED` | `/id` on the resource, `/data/id` in the single-resource request |
+| Write with a disallowed include or field | `DENIED_RELATIONSHIP_INCLUDE` or `DENIED_FIELDSET_FIELD` | Check the requested `include` or `fields[TYPE]` |
+
+The ID policy runs after decoding and type checks. A null or non-string ID fails decoding,
+and a wrong resource type still reports `/type`.
+
+### Constructing or writing a document
+
+Calling `ErrorSource.builder().pointer("invalid").build()` throws `JsonApiValidationException`
+with `INVALID_JSON_POINTER`. The same exception family covers explicit checks with
+`JsonApiDocumentValidator` and validation during a write.
+
+### Parsing a query
+
+Check the [`QueryDiagnostic`][query-code] for malformed encoding, invalid syntax or
+a name rejected by the allow-list. For example, the trailing comma in
+`?fields[articles]=title,` gives `INVALID_FIELDSET_SYNTAX` with `parameterName()`
+equal to `"fields[articles]"`.
 
 ## Where did it fail?
 
 ### Document and construction paths
 
-Document-read `jsonPointer()` values are document-relative RFC 6901 JSON Pointers:
-`"/data/attributes"` in `invalidArticleBody` above, `"/data/relationships/author/data/type"` for
-an author's linkage type, `"/included/0/type"` for the first included resource's type, and `""`
-for the document root.
+During a read, `jsonPointer()` starts at the document root (`""`). For example,
+`/data/relationships/author/data/type` points to the author's type and `/included/0/type`
+to the type of the first included resource.
 
-A reported `jsonPointer()` does not guarantee that an existing value sits at that path in the
-incoming request:
-
-- A validation rule for a missing member reports where the member was expected (such as
-  `"/data/id"` for `RESOURCE_ID_REQUIRED`), even though `"id"` is absent from the request.
-- A malformed or truncated document may report an enclosing path such as `"/data"` or `""` where no
-  complete value exists.
-- Direct core constructors and validated writes report paths in the object being constructed or
-  written (for example, an invalid `ErrorSource` pointer reports `"/errors/source/pointer"`), not
-  locations in an incoming request.
+Check the request before returning a pointer. A missing member has no value to point to.
+A truncated document may leave only an enclosing path such as `/data`. During construction
+or writing, a path like `/errors/source/pointer` refers to the object you're building.
 
 ### Mapping paths and JSON member names {#mapping-coordinates-and-wire-names}
 
-[`MappingLocation`][mapping-location] represents a mapping failure's path as JSON Pointer segments:
-`exception.location().pointer()` returns its text when `location()` is non-null, and
-`exception.propertyPath()` returns the same text (or `null` when absent).
+For a mapping failure, `exception.propertyPath()` gives the pointer text from
+[`exception.location()`][mapping-location]. Both are `null` if there's no meaningful path,
+for example when a DTO lacks `@JsonApiResource`. The optional `resourceClass()` helps you
+find the relevant Java class.
 
-Whether a mapping pointer is **resource-relative** or **document-relative** depends on the invoked
-operation:
-
-- Direct resource and PATCH operations (`api.resources().readOne`, `readCreate`, `readMany`,
-  `api.patches().readPatch`) bind individual `ResourceObject` values and report
-  **resource-relative** pointers such as `"/type"`, `"/attributes/headline"`, or
-  `"/relationships/author/data"`—even though `readOne` reads a JSON document.
-- Jackson-specific typed document readers (`JsonApiDomainDocumentReader`, which binds primary and
-  included resources through a `ResourceTypeRegistry`) prepend the resource's document path:
+`readOne`, `readCreate`, `readMany` and `readPatch` report paths relative to one resource.
+Jackson's `JsonApiDomainDocumentReader` uses a `ResourceTypeRegistry` to bind primary and
+included resources and adds the resource's position in the document:
 
 | Resource occurrence | Resource-relative location | Composed document location |
 |---------------------|----------------------------|----------------------------|
@@ -151,18 +136,12 @@ operation:
 | First resource in a primary collection | `/relationships/author/data` | `/data/0/relationships/author/data` |
 | Second included resource | `/attributes/title` | `/included/1/attributes/title` |
 
-A typed document failure can also identify the enclosing resource, such as `"/included/1"`, when no
-local member path applies. Configured Jackson external names appear in the pointer: a Java property
-`title` renamed to `headline` is reported as `"/attributes/headline"`, not `"/attributes/title"`.
+A typed reader can also report just the resource path, such as `/included/1`.
+Pointers use JSON names. If Jackson exposes `title` as `headline`, look for `/attributes/headline`.
 
-When no meaningful member path applies (such as a DTO missing `@JsonApiResource`), `location()` and
-`propertyPath()` are **`null`**—never `""`, `"/"`, or a class name. `resourceClass()` is optional
-context, not a request pointer. In RFC 6901, `"/"` refers to a member with an empty name `""`, not
-the document root. Do not invent a pointer when `location()` is `null`.
-
-`MappingLocation.of(...)` escapes each raw segment independently (`~` becomes `~0`, then `/`
-becomes `~1`). Never escape the whole pointer as a single string or concatenate unescaped names.
-For a nested JSON object key `a/b~c` inside an attribute named `details`:
+An empty pointer (`""`) means the root. A slash (`"/"`) refers to a member with an empty
+name. Pass each raw name separately to `MappingLocation.of(...)` so it can escape `~` as
+`~0` and `/` as `~1`. For example, a `details` object has a key named `a/b~c`:
 
 ```java
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
@@ -171,59 +150,39 @@ MappingLocation nested = MappingLocation.of("attributes", "details", "a/b~c");
 // nested.pointer() is "/attributes/details/a~1b~0c"
 ```
 
-Rebase a resource-relative `MappingLocation` (`relativeLocation` from `exception.location()`) only
-when your application knows which request resource failed. For a single primary resource,
-`MappingLocation.of("data").append(relativeLocation)` prepends `"/data"`; for the third entry of
-request `data`, structural composition is
-`MappingLocation.of("data", "2").append(relativeLocation)`. Rebasing produces a document-relative
-path; it does not prove that the target exists in the request or belongs in a client response.
+Use document-relative locations as they are. Only prepend a path to a resource-relative
+location. For a single resource, use `MappingLocation.of("data").append(relativeLocation)`.
+For the third item in a collection, use `MappingLocation.of("data", "2").append(relativeLocation)`.
+Check that the resulting pointer resolves in this request.
 
 ### Query parameters
 
-Query `parameterName()` is the **decoded** name, for example `"fields[articles]"`, even when the
-raw query contains `fields%5Barticles%5D=title,`. Use it as a candidate for `source.parameter`,
-never as a JSON Pointer or a Java property name. When malformed percent-encoding of the parameter
-name prevents decoding (`QueryDiagnostic.MALFORMED_ENCODING`), `parameterName()` is `null`; do not
-invent a parameter name. See [query parsing and policy](query-and-representation.md) for the
-separate responsibilities of parsing, allow-list checks, and representation policy.
+For `fields%5Barticles%5D=title,`, `parameterName()` returns the decoded name
+`fields[articles]`. Use it as `source.parameter`. If the name itself has malformed
+percent encoding, `MALFORMED_ENCODING` leaves the name `null`. Omit the source in that case.
+See [query parsing](query-and-representation.md) for examples.
 
 ### Numeric source positions
 
-Document-read `sourceLocation()` is always non-null. [`SourceLocation`][source-location] contains
-only `lineNumber()`, `columnNumber()`, `charOffset()`, and `byteOffset()`, never source text.
-A negative component is unavailable. `SourceLocation.UNKNOWN` has no available components, and
-`isKnown()` means **at least one** is available, not that all four are usable.
+Every document read failure has a [`SourceLocation`][source-location]. It contains only
+numbers, so you can locate a problem without recording the payload. Check `lineNumber()`,
+`columnNumber()`, `charOffset()` and `byteOffset()` individually. A negative value means
+that position is unavailable.
 
-The adapter copies best-effort parsing positions from Jackson. Availability and precision vary with
-input form and failure; a byte offset need not accompany a character offset, and the reported
-position need not be the exact offending character. Treat positions as diagnostic context, not
-another spelling of a JSON Pointer. Line, column, and offsets are not standard JSON:API
-error-source members.
+`isKnown()` means at least one position is available. `SourceLocation.UNKNOWN` has none.
+Jackson's precision depends on the input and failure. Use these positions for debugging.
+JSON:API error sources use pointers or parameter names for the cases shown here.
 
-While the numeric `SourceLocation` is payload-safe, exception messages, causes, resource class
-names, and other diagnostic context are **not** automatically safe for public responses or
-unrestricted logging.
+## Build an error response {#build-an-application-owned-error-response}
 
-## Build an application-owned error response
+A [JSON:API error pointer][error-spec] must identify an **existing request value**.
+[`ErrorSource`][error-source] checks RFC 6901 syntax only. For a missing ID, point to
+`/data` if that object caused the failure and exists. Otherwise omit the source.
+For malformed JSON, you may have no complete value to point to.
 
-The [JSON:API error-object specification][error-spec] requires `source.pointer` to identify an
-**existing value in the request document**. Diagnostic paths may instead name a missing member
-(such as `"/data/id"`), a resource-relative path (such as `"/type"`), an application-created value,
-or output-side data. [`ErrorSource`][error-source] checks RFC 6901 pointer syntax only; it does not
-resolve a pointer against a request.
-
-Never blindly copy a diagnostic pointer into `source.pointer`. Before adding `source`, verify that
-the failure came from the incoming request, whether its path starts at the document or one
-resource, and which existing request value or parameter caused it. For a missing member, an
-existing enclosing value (such as `"/data"`) may be appropriate if it caused the error; otherwise
-omit `source`. For malformed JSON, a diagnostic pointer alone does not establish an existing
-request value.
-
-This deliberately selective helper represents **one application's policy**, not a general exception
-converter. Call it only for failures from that application's request decoding or query parsing. The
-application supplies `verifiedRequestPointer` only after establishing that it names an existing
-value in the same request (such as `"/data/attributes"` in `invalidArticleBody` above); pass
-`Optional.empty()` otherwise:
+This helper handles two request errors. Call it for request decoding or query parsing
+failures only. Pass `Optional.of("/data/attributes")` after verifying the value in the
+opening example. Pass `Optional.empty()` if you cannot verify a pointer.
 
 ```java
 import com.kazforge.jsonapi.core.model.ErrorObject;
@@ -261,19 +220,14 @@ static Optional<ErrorObject> requestError(
 }
 ```
 
-For the `JsonApiDocumentReadException` thrown by `invalidArticleBody` at the start of this guide,
-calling `requestError(read, Optional.of("/data/attributes"))` returns the `400` [`ErrorObject`][error-object]
-with `"pointer": "/data/attributes"`. Wrapping that `ErrorObject` with
-`JsonApiDocument.withError(...)` and writing it with `api.documents().write(...)`—as shown in the
-[error-document example](relationships-and-documents.md#error-documents)—emits the complete JSON:API
-error response shown above.
+For the opening request, `requestError(read, Optional.of("/data/attributes"))` returns
+an [`ErrorObject`][error-object] with status `400`. Wrap it in `JsonApiDocument.withError(...)`
+and [write the error document](relationships-and-documents.md#error-documents) to produce
+the response shown above.
 
-The helper selects application-chosen statuses, codes, and fixed public titles from stable
-diagnostics, rather than `getMessage()` or cause text. When `query.parameterName()` is `null`, it
-omits `source` rather than inventing a parameter name; other approved errors can also be built
-without `source`. Unhandled failures return `Optional.empty()` for your application's fallback path.
-Your application owns HTTP statuses, public error codes, safe messages, authorization, and
-logging/redaction policy.
+For an invalid fieldset the helper adds the parameter name when available. It returns
+`Optional.empty()` for an unverified document pointer or an unhandled failure. Let your
+usual error handler deal with those cases.
 
 <!-- x-release-please-start-version -->
 [read-exception]: https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/diagnostic/JsonApiDocumentReadException.html

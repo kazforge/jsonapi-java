@@ -5,27 +5,26 @@ description: "Serve a standalone JSON:API relationship endpoint, preserve absent
 
 # JSON:API relationships, linkage, and documents {#relationships-and-documents}
 
-In [Resources](resources.md#write-relationships-read-linkage), `GET /articles/1` carried the
-article's author linkage inside `data.relationships.author.data`. JSON:API also defines a
-[standalone relationship endpoint](https://jsonapi.org/format/1.1/#fetching-relationships) that
-serves the linkage itself, plus [document states](https://jsonapi.org/format/1.1/#document-top-level)
-and [error documents](https://jsonapi.org/format/1.1/#error-objects) that a flat DTO cannot
-express. This guide continues the article example through all three.
+In [Resources](resources.md#write-relationships-read-linkage), the article identified Ada as
+its author. Which URL should a client use to find out more about her?
 
-Reuse the configured `JsonApi api` from [runtime setup](getting-started.md#configure-a-runtime).
-JSON input names such as `responseBody` refer to Java strings containing the shown document, and
-output JSON is indented for readability.
+| Request | What the client gets in `data` |
+| --- | --- |
+| `GET /articles/1` | The article, with Ada's identifier in `relationships.author.data` |
+| `GET /articles/1/relationships/author` | Ada's identifier, `{"type":"people","id":"p1"}` |
+| `GET /articles/1/author` | Ada's resource, including attributes such as her name |
+
+The examples reuse [`api` from Getting started](getting-started.md#configure-a-runtime).
 
 ## Serve a relationship endpoint {#relationship-linkage-documents}
 
-On a relationship endpoint such as `GET /articles/1/relationships/author`, primary `data` is the
-[linkage](https://jsonapi.org/format/1.1/#document-resource-object-linkage) itself: a
-[resource identifier](https://jsonapi.org/format/1.1/#document-resource-identifier-objects),
-`null`, or an identifier array. `api.relationships()` reads and writes these documents without a
-DTO class or `ResourceTypeRegistry`. It moves identifiers only, never related-resource lookup or
-persistence.
+A [relationship endpoint](https://jsonapi.org/format/1.1/#fetching-relationships) returns
+[linkage](https://jsonapi.org/format/1.1/#document-resource-object-linkage). For one author,
+that's a [resource identifier](https://jsonapi.org/format/1.1/#document-resource-identifier-objects)
+or `null`. For several authors, it's an array of identifiers.
 
-Ada, `people` / `p1`, is the author of article `1`. Serve her linkage:
+To respond to `GET /articles/1/relationships/author`, you only need Ada's resource type
+and ID. Pass her identifier to `writeToOne`:
 
 ```java
 import com.kazforge.jsonapi.core.model.ResourceIdentifier;
@@ -45,7 +44,7 @@ String authorJson = api.relationships().writeToOne(ada);
 }
 ```
 
-A client reads the same response without registering a `Person` DTO:
+On the client, read the identifier directly. You can skip the `Person` DTO and `ResourceTypeRegistry`:
 
 ```java
 ResourceIdentifier author = api.relationships().readToOne(authorJson);
@@ -98,9 +97,9 @@ List<ResourceIdentifier> linkedCoauthors = api.relationships().readToMany(coauth
 
 ### Null, empty, and absent states {#null-to-one-linkage}
 
-JSON:API distinguishes three wire states that a flat DTO collapses into Java `null` or an empty
-collection. The document model preserves these distinctions, while typed resource reads require
-the appropriate document shape:
+An article with no author and an article with no co-authors produce different responses.
+A [document](https://jsonapi.org/format/1.1/#document-top-level) containing only metadata
+can omit `data` altogether. Here's how to tell the three cases apart:
 
 | State | Primary `data` | `api.relationships()` | Core model |
 |-------|----------------|------------------------|------------|
@@ -125,52 +124,51 @@ List<ResourceIdentifier> noCoauthors = api.relationships().readToMany(noCoauthor
 
 `noCoauthorsJson` is `{"data": []}` and `noCoauthors` is an empty list (`List.of()`), never `null`.
 
-`readToOne` and `readToMany` enforce cardinality rather than converting across shapes: `readToOne`
-rejects `"data": []`, and `readToMany` rejects `"data": null` or a single identifier object. Both
-reject `attributes`, `relationships`, and `links` on a primary identifier; [Diagnostics](diagnostics.md)
-reports the exact code and location. To read linkage documents with top-level `links` or `meta`,
+`readToOne` rejects an array, even an empty one. `readToMany` rejects `null` and single
+identifiers. Both reject `attributes`, `relationships` and `links` on a primary identifier.
+See [Diagnostics](diagnostics.md) to find the error code and location. To read linkage documents with top-level `links` or `meta`,
 use [the document model](#preserve-document-state).
 
 ### Typed linkage within resource DTOs {#typed-linkage}
 
-[Typed resource references](resources.md#typed-resource-references) support persistent IDs only.
-Binding rejects linkage with a `lid`, even when `id` is also present, and writing a materialized
-reference whose resource carries a `lid` is rejected too. A plain typed reference also rejects
-supplied identifier meta. Declare `RelationshipLinkage<ResourceReference<Person, UUID>, AuthorMeta>`
-to keep per-identifier metadata, or the same wrapper per element of a to-many relationship;
-relationship-level `@JsonApiRelationshipMeta` is independent. Use raw `ResourceIdentifier`, as on
-the endpoints above, for linkage that needs to retain a local ID alongside `id`, or untyped
-identifier meta. The standalone endpoints require `id`: a `lid`-only identifier fails with
-`RESOURCE_ID_REQUIRED`. The only `lid`-only linkage that validates is a
-[create request](resources.md#optional-local-identifiers) relationship referring back to the
-primary resource by `lid`.
+When you read an article, choose the Java type of `author` based on what you need to keep.
+
+| What you need | Type for the relationship |
+| --- | --- |
+| A persistent ID with the Java type of `Person.id()` | [`ResourceReference<Person, UUID>`](resources.md#typed-resource-references) if `Person` uses UUIDs |
+| That ID and metadata about the identifier | `RelationshipLinkage<ResourceReference<Person, UUID>, AuthorMeta>` |
+| The original strings, a local ID alongside `id` or untyped identifier metadata | `ResourceIdentifier` |
+
+For a to-many relationship with typed identifier metadata, wrap each identifier separately. Use `@JsonApiRelationshipMeta`
+for metadata about the relationship as a whole.
+
+A plain typed reference rejects identifier `meta`. Typed references also reject `lid` on input
+or on a resource you supply for writing, even when it also has an `id`.
+
+Standalone relationship endpoints require `id`. Sending only `lid` fails with
+`RESOURCE_ID_REQUIRED`. The one place you can use `lid` alone for linkage is a
+[create request](resources.md#optional-local-identifiers) where a relationship points back
+to the new primary resource.
 
 ## Preserve document state {#preserve-document-state}
 
-`api.resources()` reads bind a resource object or array to a flat Java DTO, which cannot represent
-every valid document: a response whose primary `data` is `null`, a metadata-only document that
-omits `data`, or [links-only relationships](#links-only-and-meta-only-relationships). When you need
-those exact states, read and write the immutable core `JsonApiDocument` with `api.documents()`.
+Suppose an editor removes Ada as the author. A client reading `GET /articles/1/author`
+needs to distinguish an explicit `null` from a document that omits `data`. Use
+`api.documents()` to keep that distinction in a `JsonApiDocument`. It also preserves
+[relationships with links but no data](#links-only-and-meta-only-relationships).
 
-An ordinary single-resource response does not need the raw document merely to emit explicit-null
-primary `data`: [`writeNullableOne`](resources.md#write-an-absent-resource) keeps that response in
-the typed resource pipeline. Relationship-linkage documents stay on `api.relationships()`.
+If you only need to send a nullable resource, [`writeNullableOne`](resources.md#write-an-absent-resource)
+handles that directly. For identifiers alone, use `api.relationships()`.
 
-Suppose `GET /articles/1/author` returns `responseBody` because no author is assigned:
-
-```json
-{
-  "data": null
-}
-```
-
-Read it with `DocumentReadContext.resourceDefaults()`:
+After the editor removes the author, `GET /articles/1/author` returns `{"data": null}`.
+Read this response with `DocumentReadContext.resourceDefaults()`:
 
 ```java
 import com.kazforge.jsonapi.core.model.DocumentData;
 import com.kazforge.jsonapi.core.model.JsonApiDocument;
 import com.kazforge.jsonapi.document.DocumentReadContext;
 
+String responseBody = "{\"data\": null}";
 DocumentReadContext resourceContext = DocumentReadContext.resourceDefaults();
 JsonApiDocument document = api.documents().read(responseBody, resourceContext);
 DocumentData primaryData = document.data();
@@ -183,17 +181,20 @@ Java `null`. Writing `document` back preserves the explicit-null `data` member:
 String responseJson = api.documents().write(document);
 ```
 
-`responseJson` has the same `{"data": null}` shape as `responseBody`. By contrast,
-`{"meta": {"total": 0}}` reads with `hasDataMember()` `false`, `data()` Java `null`, and `meta()`
-containing `"total": 0` — the absent state from
-[Null, empty, and absent states](#null-to-one-linkage).
+`responseJson` still contains `{"data": null}`. Try reading `{"meta": {"total": 0}}` instead.
+This time [`data` is absent](#null-to-one-linkage). `hasDataMember()` returns `false`,
+`data()` returns Java `null` and `meta()` holds the total.
 
-`api.documents().read(...)` requires an explicit `DocumentReadContext` because a JSON object with
-only `"type"` and `"id"` — or an empty array — is valid both as a resource with no attributes and
-as a resource identifier. For a relationship-endpoint response (`linkageBody`) that also carries
-top-level `links`:
+### Read a relationship with top-level links
 
-```json
+An object with only `type` and `id` could be a resource or an identifier. An empty array
+is ambiguous for the same reason. `DocumentReadContext` tells the reader how to interpret
+`data` and which endpoint rules to check.
+
+Before the editor removed Ada, `GET /articles/1/relationships/author` could have returned
+this document:
+
+```json title="Response · linkageBody"
 {
   "data": {
     "type": "people",
@@ -206,7 +207,8 @@ top-level `links`:
 }
 ```
 
-select identifier decoding and relationship-endpoint validation together:
+Pass the response body as a string (`linkageBody`) and select both identifier decoding
+and relationship endpoint validation:
 
 ```java
 import com.kazforge.jsonapi.core.aggregate.ValidationContext;
@@ -223,13 +225,14 @@ DocumentReadContext linkageContext = DocumentReadContext.of(
 JsonApiDocument linkage = api.documents().read(linkageBody, linkageContext);
 ```
 
-`linkage.data()` is a `DocumentData.SingleIdentifier` for `people` / `p1`, and `linkage.links()`
-preserves the `self` and `related` links. `DocumentReadContext.identifierDefaults()` selects
-identifier decoding while keeping resource-endpoint validation rules; select
-`PrimaryDataContext.RELATIONSHIP` explicitly, as above, for relationship endpoints.
-`api.documents().write(...)` uses resource-endpoint validation for responses. It supports top-level
-`meta` and `links.self` but rejects `links.related` with `INVALID_LINKS_CONTEXT`
-at `/links/related`. Use [resource operations](resources.md) to author create or update documents.
+`linkage.data()` is a `DocumentData.SingleIdentifier` for Ada. `linkage.links()` keeps both
+`self` and `related`. Set `PrimaryDataContext.RELATIONSHIP` explicitly here because
+`DocumentReadContext.identifierDefaults()` still checks resource endpoint rules.
+
+!!! warning "Writing a document with a related link"
+    `api.documents().write(...)` checks resource endpoint rules. It accepts top-level `meta`
+    and `links.self`. Writing the example above fails with `INVALID_LINKS_CONTEXT` at
+    `/links/related`. For create and update requests, use [resource operations](resources.md).
 
 ## Links-only and meta-only relationships
 
@@ -315,10 +318,10 @@ String metaOnlyJson = api.documents().write(
 }
 ```
 
-Core constructors check local invariants — a links-only relationship requires a non-pagination
-link such as `self` or `related` — and `api.documents().write(...)` validates whole-document rules
-before serializing. With only `jsonapi-java-core` and no adapter, run aggregate validation
-explicitly on the same model:
+The constructor checks the relationship itself. For example, a links-only relationship
+needs a link such as `self` or `related` in addition to any pagination links.
+`api.documents().write(...)` checks the whole document. If you use `jsonapi-java-core`
+on its own, run that check explicitly:
 
 ```java
 import com.kazforge.jsonapi.core.aggregate.JsonApiDocumentValidator;
@@ -329,29 +332,20 @@ ValidationContext validation = ValidationContext.defaults();
 validator.validate(authorDocument, validation);
 ```
 
-Neither core construction nor document validation executes application business logic, resolves
-URIs, or checks persisted state.
+Use links-only and meta-only relationships in responses or general documents. In a create
+or update request, each relationship supplied on the primary resource needs `data`.
+Otherwise `readCreate` or `readPatch` reports `RELATIONSHIP_DATA_REQUIRED`. This rule
+exempts relationships on [included resources](https://jsonapi.org/format/1.1/#document-compound-documents).
 
-Links-only and meta-only relationships are valid response and general document forms, **not** valid
-replacements for supplied relationships on the primary resource in create (`readCreate`) or update
-(`readPatch`) requests. A supplied relationship on the primary resource must include `data`;
-otherwise validation fails with `RELATIONSHIP_DATA_REQUIRED`. Relationships on
-[included resources](https://jsonapi.org/format/1.1/#document-compound-documents) are exempt.
-Additive [resource link decorators](configuration.md#resource-link-decorators)
-can add `links` to an existing mapped relationship, but they cannot create a data-less relationship
-or remove linkage.
+To add a link while keeping an existing relationship's data, use a
+[link decorator](configuration.md#resource-link-decorators). To omit the data or create a
+new relationship, build it as shown above.
 
 ## Error documents
 
-An [error document](https://jsonapi.org/format/1.1/#error-objects) carries top-level `errors`
-instead of `data`. Core construction and validation enforce JSON:API error-document structure:
-`errors` and `data` cannot coexist, each `ErrorObject` requires at least one standard member, and
-`source.pointer` must be valid RFC 6901 syntax. Your application chooses the HTTP status, error
-code, safe message, and response policy.
-
-Suppose a client supplies `"title": ""` in `/data/attributes/title` and your application requires
-a non-empty title. Because `/data/attributes/title` identifies an existing value in the request, it
-is a valid JSON:API `source.pointer`:
+A client sends `"title": ""`. Your application requires a title, so it returns a
+[JSON:API error](https://jsonapi.org/format/1.1/#error-objects) with status `422`.
+The empty string is present in the request, so `source.pointer` can point to it:
 
 ```java
 import com.kazforge.jsonapi.core.model.ErrorObject;
@@ -403,21 +397,23 @@ List<ErrorObject> reportedErrors = readErrors.errors();
 
 `reportedErrors` contains the `title-required` error, and `readErrors.hasDataMember()` is `false`.
 
-`ErrorSource` checks RFC 6901 pointer syntax only; the library does not verify that the pointer
-resolves against the request payload or convert library exceptions into HTTP error responses
-automatically. For the four exception families, stable codes, and application-owned error
-attribution, see [Diagnostics](diagnostics.md). A diagnostic path is not automatically a valid
-request `source.pointer`; the HTTP status and public detail stay with your application.
+An error document has `errors` instead of `data`. Each `ErrorObject` needs at least one standard
+member. `ErrorSource` checks the pointer's RFC 6901 syntax. Check that the pointer actually
+resolves in the request before returning it. [Diagnostics](diagnostics.md) shows how to choose
+a status, public message and source when a library call fails.
 
-## Choose an application or Jackson-specific API {#ordinary-or-advanced}
+## Which API should I use? {#ordinary-or-advanced}
 
-Use `JsonApi` for the operations shown in this guide. The Jackson 3 adapter also exposes
-Jackson-specific readers, writers, mappers, and binders for direct control over types, validation,
-and mapping policy — for example, parameterized `JavaType` targets, custom codec validation, or
-primary and included DTOs of different resource types with an explicit `ResourceTypeRegistry`.
-Typed document readers bind included resources independently, not into DTO relationships. Jackson 3
-APIs follow Jackson 3's unchecked exception model; `JsonApi` stream operations wrap `IOException`
-in `UncheckedIOException`. Sources and sinks you supply stay open.
+| Task | Start with |
+| --- | --- |
+| Map DTOs, read relationship identifiers or bind a PATCH request | `JsonApi` with `resources()`, `relationships()` or `patches()` |
+| Preserve absent, null and empty values, or work with errors and links-only relationships | `api.documents()` and the core model |
+| Use a parameterized `JavaType`, custom codec validation or per-call mapping rules | Jackson 3 readers, writers, mappers and binders |
+| Bind primary and included resources to different DTO classes | Jackson 3 typed document reader with a `ResourceTypeRegistry` |
+
+The typed document reader binds included resources separately from DTO relationships.
+`JsonApi` leaves your streams open. With Jackson 3, an I/O failure during
+`api.documents().write(document, out)` raises a `JacksonException`.
 
 <!-- x-release-please-start-version -->
 The Jackson-specific factories are on

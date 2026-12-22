@@ -7,7 +7,7 @@ description: "Use Java 21+ and Jackson 3 to write an Article record as a JSON:AP
 
 ## Add the dependency {#dependency-declarations}
 
-In a **Java 21+** project, add `jsonapi-java-jackson3` from
+Add `jsonapi-java-jackson3` from
 [Maven Central](https://central.sonatype.com/namespace/com.kazforge):
 
 <!-- x-release-please-start-version -->
@@ -38,8 +38,14 @@ In a **Java 21+** project, add `jsonapi-java-jackson3` from
 
 <!-- x-release-please-end -->
 
-This pulls in Jackson 3. If your build manages Jackson versions, use `jackson-databind` 3.1.7
-or a newer compatible 3.x version.
+### Java and Jackson requirements {#compatibility}
+
+Use **Java 21+**. The dependency includes Jackson 3. If your build manages Jackson versions,
+use `jackson-databind` 3.1.7 or a newer compatible 3.x version.
+<!-- x-release-please-start-version -->
+See the [Jackson 3 support policy](https://github.com/kazforge/jsonapi-java/blob/v1.2.0/jsonapi-java-jackson3/README.md#jackson-support)
+and the [public API compatibility guarantee](https://github.com/kazforge/jsonapi-java/blob/v1.2.0/README.md#get-started).
+<!-- x-release-please-end -->
 
 ## Write an article and read it back {#read-and-write-an-article}
 
@@ -80,8 +86,7 @@ public class ArticleExample {
 ```
 
 Reload your Gradle or Maven project in your IDE and run `ArticleExample.main()`.
-The first line of output is this [JSON:API 1.1 document](https://jsonapi.org/format/1.1/#document-top-level),
-indented here for readability:
+The example prints this [JSON:API 1.1 document](https://jsonapi.org/format/1.1/#document-top-level):
 
 ```json
 {
@@ -95,13 +100,13 @@ indented here for readability:
 }
 ```
 
-The next line shows the title read back from the document: `Working with JSON:API`.
+It then prints the title read back from the document: `Working with JSON:API`.
 
 ### How the record maps to JSON
 
 `writeOne` puts a single [resource object](https://jsonapi.org/format/1.1/#document-resource-objects)
 in `data`. Pass the whole document to `readOne` to get an `Article` back.
-Both methods validate the document. Your application handles HTTP and persistence.
+Both methods validate the document.
 
 - The strings [`type` and `id`](https://jsonapi.org/format/1.1/#document-resource-object-identification)
   identify the article. `@JsonApiResource` sets `type` to `"articles"`. `@JsonApiId` marks
@@ -115,11 +120,11 @@ For a [create request](https://jsonapi.org/format/1.1/#crud-creating) without an
 [`writeCreateDocument`](resources.md#author-a-create-document) or
 [`readCreate`](resources.md#read-an-incoming-create-request).
 
-## Configure a runtime
+## Reuse your Jackson mapper {#configure-a-runtime}
 
 If you already have a Jackson 3 `JsonMapper`, pass it to `JsonApiJackson3.jsonApi(mapper)`
 in the [example above](#read-and-write-an-article). [Configure Jackson](configuration.md)
-first: it controls property visibility, attribute names, and value conversion.
+before creating `api` so the example uses your property names and value conversions.
 The factory leaves your mapper unchanged. Create `api` once and reuse it across threads.
 
 ## What the dependency includes {#choose-an-artifact}
@@ -128,19 +133,10 @@ The factory leaves your mapper unchanged. Create `api` once and reuse it across 
 Add `jsonapi-java-query` separately for [query parsing](query-and-representation.md).
 Use the same version for all `jsonapi-java-*` artifacts.
 
-## Compatibility
-
-Starting with 1.0, breaking changes to the documented public API require a major release.
-That includes raising the minimum supported Java or Jackson version.
-
-<!-- x-release-please-start-version -->
-See the [Jackson 3 support policy](https://github.com/kazforge/jsonapi-java/blob/v1.2.0/jsonapi-java-jackson3/README.md#jackson-support)
-for the current baseline.
-<!-- x-release-please-end -->
-
 ## API reference and next steps
 
-Continue with [Resources](resources.md) to add an author or write a collection of articles.
+In [Resources](resources.md), you'll read a `POST /articles` request, assign the new article an ID
+and add an author.
 For direct access to the document model, see
 [Relationships and documents](relationships-and-documents.md#ordinary-or-advanced).
 

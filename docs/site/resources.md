@@ -15,7 +15,6 @@ Pass the entire `POST /articles` request body as the string `createBody`.
 ```java
 Article requested = api.resources().readCreate(createBody, Article.class);
 
-// Application code: use the ID assigned when saving the article.
 String assignedId = "1";
 Article created = new Article(assignedId, requested.title());
 
@@ -24,11 +23,10 @@ String responseJson = api.resources().writeOne(created);
 
 `readCreate` validates the document and maps its single
 [resource object](https://jsonapi.org/format/1.1/#document-resource-objects) to an `Article`.
-Here `requested.id()` is `null` and `requested.title()` is `"Working with JSON:API"`.
+The request below omits `id`, so `requested.id()` is `null`. The title is `"Working with JSON:API"`.
 
-Your application authorizes the request, checks business rules, and saves the article.
-Pass the saved article to `writeOne` to validate and serialize the response document.
-Your HTTP handler sends `responseJson` with
+The example uses `"1"` as the ID assigned when saving the article. Pass the saved article to
+`writeOne` and return `responseJson` with
 [`201 Created`](https://jsonapi.org/format/1.1/#crud-creating-responses-201).
 
 ### Request and response {#write-and-read-the-created-resource}
@@ -66,18 +64,59 @@ Both `writeOne` and `readOne` require an `id`.
 `api.resources().readOne(responseJson, Article.class)` returns the article with ID `"1"`.
 Passing `createBody` to `readOne` [fails at `/data/id`](diagnostics.md#what-failed).
 
-### Author a create document
+### Build a create request on the client {#author-a-create-document}
 
-On the client, use `writeCreateDocument` to produce the same request body:
+To send the request above from a Java client, pass a draft to `writeCreateDocument`:
 
 ```java
 Article draft = new Article(null, "Working with JSON:API");
 String createJson = api.resources().writeCreateDocument(draft);
 ```
 
-`createJson` omits `id`. Your HTTP client sends the request.
+Send `createJson` as the body of `POST /articles`. The server will assign the ID in this example.
+
+## Locate values in a create request {#create-source-attribution}
+
+To point a [validation error](relationships-and-documents.md#error-documents) at the title in
+the request, use `readCreateWithSources`. The result lets you look up a JSON pointer by
+Java property name:
+
+```java
+import com.kazforge.jsonapi.mapping.BindingSource;
+import com.kazforge.jsonapi.mapping.BoundResource;
+import java.util.List;
+
+BoundResource<Article> bound = api.resources().readCreateWithSources(createBody, Article.class);
+Article sourcedArticle = bound.resource();
+BindingSource titleSource = bound.source(List.of("title"));
+BindingSource idSource = bound.source(List.of("id"));
+```
+
+For `createBody`, `titleSource.presence()` is `PRESENT_VALUE` and
+`titleSource.location().pointer()` is `/data/attributes/title`. Pointers use the JSON names,
+including any Jackson renames. Since the request omits `id`, `idSource.presence()` is
+`OMITTED` and `idSource.location()` is `null`.
 
 ## Choose how to handle identifiers {#create-id-and-lid}
+
+### Reject client-generated IDs {#reject-client-generated-ids}
+
+`readCreate` and `readCreateWithSources` accept
+[client-generated IDs](https://jsonapi.org/format/1.1/#crud-creating-client-ids) by default.
+If only the server assigns IDs, pass `CreateIdPolicy.REJECT` to `readCreateWithSources`:
+
+```java
+import com.kazforge.jsonapi.api.CreateIdPolicy;
+
+Article articleWithoutId = api.resources()
+    .readCreateWithSources(createBody, Article.class, CreateIdPolicy.REJECT)
+    .resource();
+```
+
+The [request above](#write-and-read-the-created-resource) succeeds because it omits `data.id`.
+Supplying `"id": "1"` on the article [fails the read](diagnostics.md#mapping-a-resource)
+after document and resource type validation, before binding. A valid `lid` and IDs on
+related resources are still allowed.
 
 ### Use a UUID in the DTO
 
@@ -112,36 +151,6 @@ can refer back to the primary article by its `type` and `lid`.
 [Included resources](https://jsonapi.org/format/1.1/#document-compound-documents) and
 references to other resources still need IDs.
 
-### Reject client IDs and locate supplied values {#create-source-attribution}
-
-`readCreate` and `readCreateWithSources` allow
-[client-generated IDs](https://jsonapi.org/format/1.1/#crud-creating-client-ids) by default.
-If only your server assigns IDs, pass `CreateIdPolicy.REJECT` to `readCreateWithSources`.
-On success you get the article and JSON pointers for
-[validation errors](https://jsonapi.org/format/1.1/#error-objects):
-
-```java
-import com.kazforge.jsonapi.api.CreateIdPolicy;
-import com.kazforge.jsonapi.mapping.BindingSource;
-import com.kazforge.jsonapi.mapping.BoundResource;
-import java.util.List;
-
-BoundResource<Article> bound = api.resources()
-    .readCreateWithSources(createBody, Article.class, CreateIdPolicy.REJECT);
-Article sourcedArticle = bound.resource();
-BindingSource titleSource = bound.source(List.of("title"));
-BindingSource idSource = bound.source(List.of("id"));
-```
-
-For `createBody`, `titleSource` is `PRESENT_VALUE` at `/data/attributes/title`.
-`idSource` is `OMITTED` and has no pointer. Look up Java property names; the pointers
-use the JSON names, including any Jackson renames.
-
-With `REJECT`, a supplied primary `id` [fails the read](diagnostics.md#what-failed)
-after document and resource type validation, before binding. A valid `lid` and related
-resource IDs are still allowed. Omit the policy argument if you only need pointers.
-A custom runtime that doesn't support the policy throws `UnsupportedOperationException`.
-
 ### Omit both identifiers from a create DTO
 
 Only `readCreate` and `readCreateWithSources` accept a resource DTO with neither identifier:
@@ -155,7 +164,7 @@ Both methods validate supplied identifiers even if the DTO has no matching prope
 Unmapped identifiers stay unbound and their source is `UNRESOLVED`, with no pointer.
 `CreateIdPolicy.REJECT` still applies.
 
-## Write an absent resource
+## Return a null resource {#write-an-absent-resource}
 
 Use `writeNullableOne` to return [explicit `null` primary data](https://jsonapi.org/format/1.1/#document-top-level)
 when a single resource is absent:
@@ -171,12 +180,11 @@ Even for `null`, the library checks
 against the declared type. An explicit include request adds `"included": []`; otherwise
 `included` is absent.
 
-## Write relationships, read linkage
+## Add an author to the article {#write-relationships-read-linkage}
 
 Add an `author` relationship with `@JsonApiRelationship`.
 Use `Person` to write an author you've already loaded and
 `ResourceIdentifier` to read the author's [linkage](https://jsonapi.org/format/1.1/#document-resource-object-linkage).
-Put each public record in its own file:
 
 ```java
 import com.kazforge.jsonapi.annotation.JsonApiRelationship;
@@ -203,7 +211,7 @@ public record ArticleView(
 ) {}
 ```
 
-Write the created article with Ada as its author:
+To return Ada's article from `GET /articles/1`, pass an `ArticleWithAuthor` to `writeOne`:
 
 ```java
 Person ada = new Person("p1", "Ada");
@@ -260,7 +268,9 @@ public record ArticleWithAuthorRef(
 
 `ResourceReference.ofId("p1")` and `ResourceReference.ofResource(ada)` write the same
 linkage. Only the latter can [include Ada](query-and-representation.md#including-typed-references).
-The library never fetches a `Person`. Use `Optional` for an optional to-one relationship.
+Load the `Person` when the client asks for the author's details.
+
+For a to-one relationship that may be empty, you can use `Optional`.
 `List`, `Set`, and array values can mix both forms in encounter order.
 
 `readOne` and `readCreate` produce `ResourceReference.ById` even when Ada is in `included`.
@@ -268,7 +278,7 @@ Declare `ResourceReference.ById<Person, String>` directly to call `author().id()
 If `Person.id()` returns a `UUID`, use `ResourceReference<Person, UUID>` instead.
 For identifier metadata or local IDs, see [typed linkage](relationships-and-documents.md#typed-linkage).
 
-## Collections and shape
+## Read and write collections {#collections-and-shape}
 
 Use `writeMany` to put an [array of resources](https://jsonapi.org/format/1.1/#fetching-resources-responses-200)
 in `data`. Read it back with `readMany`, passing the element type:
@@ -289,7 +299,7 @@ and reads back as an empty list. Even for one article, `readMany` requires an ar
 `readOne` requires an object. For absent or `null` data, linkage or errors, use
 [the document API](relationships-and-documents.md#preserve-document-state).
 
-## Top-level state
+## Add metadata and links to a response {#top-level-state}
 
 To add a request ID to the response, put [metadata](https://jsonapi.org/format/1.1/#document-meta)
 in a `DocumentEnvelope` and pass it to `writeOne` through `ResourceWriteOptions`:
@@ -324,7 +334,7 @@ Meta documentMeta = result.meta();
 For a collection, use `readManyDocument`. Both methods return `included` resources as
 validated `ResourceObject` values.
 
-## Author an update document
+## Build an update request on the client {#author-an-update-document}
 
 Use `writeUpdateDocument` for an [update request](https://jsonapi.org/format/1.1/#crud-updating).
 Pass the expected `type` and `id` when you know the target:
@@ -336,14 +346,18 @@ EndpointIdentity target = new EndpointIdentity("articles", "1");
 String updateJson = api.resources().writeUpdateDocument(created, target);
 ```
 
-Here `updateJson` matches `responseJson`. A different type or ID fails validation.
-`writeUpdateDocument` writes the selected fields, including `null` values, without computing
-a diff. For incoming partial updates, use [`api.patches().readPatch(...)`](patches.md).
+`updateJson` matches `responseJson`. A different type or ID fails validation.
+Choose the fields to send. `writeUpdateDocument` doesn't check which values changed.
+To clear an attribute, send an explicit `null`. With `@JsonInclude(NON_NULL)`, Jackson omits
+null attributes, so the server leaves them unchanged.
 
-## Naming and failures
+On the server, [read the PATCH request](patches.md) to find out which fields the client sent.
 
-Use JSON:API member names in selections. [Configure Jackson](configuration.md#configure-jackson-first)
-before creating the runtime. Role annotations can't restore properties Jackson ignores.
+## Troubleshoot missing fields {#naming-and-failures}
+
+If a field is missing, check the name in the client's fieldset against the JSON name.
+Then check that [Jackson](configuration.md#configure-jackson-first) can see the property.
+Jackson ignores a hidden property even if it has `@JsonApiAttribute`.
 
 <!-- x-release-please-start-version -->
 See [Diagnostics](diagnostics.md#what-failed) to distinguish invalid documents from DTO mapping

@@ -1,51 +1,30 @@
 ---
-title: "Read JSON:API PATCH updates with omission and null presence"
-description: "Read JSON:API partial updates into Java PATCH schemas. Distinguish omitted members,
-explicit null, and supplied values without applying changes to entities."
+title: "Handle JSON:API PATCH requests in Java"
+description: "Update an article title, clear a subtitle and preserve omitted fields using Java DTOs and PatchPresence."
 ---
 
-# Read JSON:API PATCH updates with omission and null presence {#patch}
+# Handle JSON:API PATCH requests in Java {#patch}
 
-Bind the request to a PATCH DTO, then apply the values the client sent. The examples use the `JsonApi`
-instance from [runtime setup](getting-started.md#configure-a-runtime). For the rules on what a client
-can update, see [Updating Resources in JSON:API 1.1](https://jsonapi.org/format/1.1/#crud-updating).
+An editor changes an article's title. Should the subtitle stay as it is or disappear?
+With [JSON:API PATCH](https://jsonapi.org/format/1.1/#crud-updating), omitting `subtitle`
+leaves it alone. Sending `"subtitle": null` asks to clear it.
 
-## Authoring updates versus reading partial updates
+## Read a PATCH request {#authoring-updates-versus-reading-partial-updates}
 
-Use `api.patches().readPatch(...)` to read an incoming update. To create a request to send, use
-[`api.resources().writeUpdateDocument(...)`](resources.md#author-an-update-document). Your
-application applies the update and handles authorization, business rules, and persistence.
+Use `api.patches().readPatch(...)` with the [runtime from Getting started](getting-started.md#configure-a-runtime).
+If you're building a client, [write the update request](resources.md#author-an-update-document)
+with `api.resources().writeUpdateDocument(...)`.
 
-## Typed update presence {#typed-update-presence}
+## Choose a Java type for each field {#typed-update-presence}
 
-Choose presence per attribute. A nullable reference such as `Boolean`, `Integer`, or `String`
-represents two states. Java `null` means the client omitted the attribute. Apply any supplied
-value, including `false`, `0`, or an empty list. A supplied JSON `null` or a value converted to
-Java `null` fails with `UNSUPPORTED_ATTRIBUTE_VALUE` at the attribute path. Use
-`PatchPresence<T>` for attributes that also accept explicit null.
-
-```java
-@JsonApiResource(type = "items")
-record Item(@JsonApiId String id, @JsonApiAttribute Boolean checked,
-            @JsonApiAttribute PatchPresence<String> note) {}
-
-Item patch = api.patches().readPatch(
-    """
-    {"data":{"type":"items","id":"42","attributes":{"checked":false}}}
-    """, Item.class);
-// patch.checked() is false and patch.note().isOmitted() is true.
-```
-
-The same calls accept a DTO with only ordinary attributes. Use readable, writable properties
-with matching types, side-effect-free accessors and constructors that preserve nulls. Primitive
-attributes, ordinary `Optional` fields and property-level converters are unsupported. A default
-that turns an omitted attribute into a value fails with `INVALID_PATCH_PROPERTY_TYPE`.
-Application validation still sees omitted ordinary fields as null. When reusing a DTO with
-required fields, select appropriate validation groups.
+Use `PatchPresence<T>` to distinguish omission, explicit `null` and a supplied value. For fields that never accept an
+explicit `null`, a nullable Java reference such as `Boolean`, `Integer` or `String` is enough.
 
 ### Three states with PatchPresence
 
-Leave the resource ID unwrapped. Relationships and meta still require wrappers.
+For the article, wrap both fields so you can reject a request to clear the title but
+allow one that clears the subtitle. Keep the ID unwrapped. Relationships and `meta`
+require wrappers.
 
 ```java
 import com.kazforge.jsonapi.annotation.JsonApiAttribute;
@@ -61,52 +40,11 @@ public record ArticlePatch(
 ) {}
 ```
 
-| Client sends | Java value | What to do |
+| Client sends | Value in `ArticlePatch` | What to do |
 | --- | --- | --- |
 | No member | `Omitted` | Keep the current value |
 | JSON `null` | `Present(null)` | Clear the field if allowed |
 | A value | `Present(value)` | Apply the supplied value |
-
-For `PatchPresence<Optional<T>>`, JSON `null` becomes `Present(Optional.empty())`. An omitted member
-is still `Omitted`.
-
-### Use your own presence wrapper
-
-If your application already owns a generic presence wrapper, mark its two properties explicitly.
-The Jackson 3 PATCH reader accepts it alongside `PatchPresence` and ordinary attributes.
-
-```java
-import com.kazforge.jsonapi.annotation.JsonApiAttribute;
-import com.kazforge.jsonapi.annotation.JsonApiId;
-import com.kazforge.jsonapi.annotation.JsonApiPatchPresence;
-import com.kazforge.jsonapi.annotation.JsonApiResource;
-
-@JsonApiPatchPresence
-record Field<T>(@JsonApiPatchPresence.Flag boolean supplied,
-                @JsonApiPatchPresence.Value T content) {}
-
-@JsonApiResource(type = "articles")
-record Edit(@JsonApiId String id, @JsonApiAttribute Field<String> title) {}
-
-Edit edit = api.patches().readPatch(body, Edit.class);
-```
-
-An omitted title gives `Field(false, null)`, explicit null gives `Field(true, null)`, and
-`"New"` gives `Field(true, "New")`. Use one resolved type argument. The two components can have
-any names and either order. Records use the canonical constructor.
-
-For an immutable class, mark two Jackson-visible getters or final fields instead. Use final
-instance fields and one explicit `@JsonCreator(mode = JsonCreator.Mode.PROPERTIES)` constructor or static
-factory with two matching `@JsonProperty` parameters. A factory such as
-`static <U> Field<U> of(boolean supplied, U content)` must use the same type variable for
-the payload and result. Setters, builders and delegating creators are unsupported.
-
-Creators and accessors must preserve both states of the flag and accept a nullable payload.
-Jackson converts the payload once, including any configured null value. The same recursion
-and replacement rules apply to all wrappers.
-
-For Jakarta Validation constraints on `T`, register a `ValueExtractor` for your wrapper that
-emits the payload only when supplied, including explicit null.
 
 ### Three basic update requests
 
@@ -114,7 +52,7 @@ The article starts with the title “Working with JSON:API” and the subtitle �
 This first request changes the title and leaves the subtitle alone. Use the other two request bodies
 with the same binding and application code.
 
-#### 1. Omitted field and supplied replacement
+#### 1. Change only the title {#1-omitted-field-and-supplied-replacement}
 
 ```json
 {
@@ -128,7 +66,7 @@ with the same binding and application code.
 }
 ```
 
-#### 2. Explicit `null` on a nullable attribute
+#### 2. Clear the subtitle {#2-explicit-null-on-a-nullable-attribute}
 
 ```json
 {
@@ -142,7 +80,7 @@ with the same binding and application code.
 }
 ```
 
-#### 3. Supplied value on a nullable attribute
+#### 3. Replace the subtitle {#3-supplied-value-on-a-nullable-attribute}
 
 ```json
 {
@@ -183,14 +121,113 @@ String nextSubtitle = switch (patch.subtitle()) {
 ```
 
 With the first body, `nextTitle` changes and `nextSubtitle` stays as it was. With the second body,
-`nextSubtitle` becomes null. With the third, it becomes the new subtitle. Persist the result only
-after your application checks pass.
+`nextSubtitle` becomes `null`. With the third, it becomes the new subtitle.
+
+### Mix ordinary fields and wrappers
+
+For example, clients can uncheck an item by sending `false` and clear a note by sending
+`null`. Here the client changes only the checkbox:
+
+```java
+@JsonApiResource(type = "items")
+record Item(@JsonApiId String id, @JsonApiAttribute Boolean checked,
+            @JsonApiAttribute PatchPresence<String> note) {}
+
+Item patch = api.patches().readPatch(
+    """
+    {"data":{"type":"items","id":"42","attributes":{"checked":false}}}
+    """, Item.class);
+// patch.checked() is false and patch.note().isOmitted() is true.
+```
+
+An omitted ordinary field becomes Java `null`. Apply supplied values even when they're
+`false`, `0` or an empty list. An explicit JSON `null` or a value that converts to Java `null`
+fails with `UNSUPPORTED_ATTRIBUTE_VALUE` at the attribute path.
+
+You can use ordinary fields throughout a DTO. Give them matching read and write types,
+side-effect-free accessors and constructors that preserve nulls. A default that fills in
+an omitted value fails with `INVALID_PATCH_PROPERTY_TYPE`. Primitive attributes, ordinary
+`Optional` fields and property-level converters are unsupported.
+
+If you reuse a DTO with required fields, choose validation groups that allow omitted
+properties to be `null`.
+
+### Use your own presence wrapper
+
+If you already use a wrapper such as `Field<T>`, mark the boolean that tracks presence
+with `@JsonApiPatchPresence.Flag` and the value with `@JsonApiPatchPresence.Value`.
+
+=== "Record"
+
+    ```java
+    import com.kazforge.jsonapi.annotation.JsonApiPatchPresence;
+
+    @JsonApiPatchPresence
+    public record Field<T>(
+        @JsonApiPatchPresence.Flag boolean supplied,
+        @JsonApiPatchPresence.Value T content
+    ) {}
+    ```
+
+=== "Immutable class"
+
+    ```java
+    import com.fasterxml.jackson.annotation.JsonCreator;
+    import com.fasterxml.jackson.annotation.JsonProperty;
+    import com.kazforge.jsonapi.annotation.JsonApiPatchPresence;
+
+    @JsonApiPatchPresence
+    public final class Field<T> {
+        @JsonApiPatchPresence.Flag public final boolean supplied;
+        @JsonApiPatchPresence.Value public final T content;
+
+        @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+        public Field(@JsonProperty("supplied") boolean supplied,
+                     @JsonProperty("content") T content) {
+            this.supplied = supplied;
+            this.content = content;
+        }
+    }
+    ```
+
+With either definition, replace `PatchPresence<String>` with `Field<String>` in `ArticlePatch`:
+
+```java
+import com.kazforge.jsonapi.annotation.JsonApiAttribute;
+import com.kazforge.jsonapi.annotation.JsonApiId;
+import com.kazforge.jsonapi.annotation.JsonApiResource;
+
+@JsonApiResource(type = "articles")
+public record ArticlePatch(
+    @JsonApiId String id,
+    @JsonApiAttribute Field<String> title,
+    @JsonApiAttribute Field<String> subtitle
+) {}
+```
+
+The `readPatch` call stays the same:
+
+```java
+ArticlePatch patch = api.patches().readPatch(body, ArticlePatch.class);
+```
+
+In your update code, replace the `switch` on `PatchPresence` with a check of `supplied`
+before using `content`. For the [request that clears the subtitle](#2-explicit-null-on-a-nullable-attribute),
+`patch.title()` holds `Field(false, null)` and `patch.subtitle()` holds `Field(true, null)`.
+
+<!-- x-release-please-start-version -->
+For wrappers that use getters or a static factory, see
+[`@JsonApiPatchPresence`](https://www.javadocs.dev/com.kazforge/jsonapi-java-annotations/1.2.0/com/kazforge/jsonapi/annotation/JsonApiPatchPresence.html).
+<!-- x-release-please-end -->
+
+For Jakarta Validation constraints on `T`, register a `ValueExtractor` for your wrapper that
+emits the payload only when supplied, including explicit null.
 
 ## Relationships replace linkage {#relationships-replace-linkage}
 
-A relationship update changes which resources are linked. It does not update the author's name or
-fetch the author. A supplied relationship needs `data`; omit the relationship to leave its linkage
-unchanged. See [Updating Relationships](https://jsonapi.org/format/1.1/#crud-updating-relationships).
+To change who wrote the article, supply the new author's identifier in the relationship's
+`data` member. Omit the relationship to keep the current author. To edit the author's name,
+update the person separately. See [Updating Relationships](https://jsonapi.org/format/1.1/#crud-updating-relationships).
 
 ```java
 import com.kazforge.jsonapi.annotation.JsonApiId;
@@ -237,14 +274,19 @@ JSON:API defines updates at the attribute level. An ordinary object is a whole-v
 even inside `PatchPresence<Address>`. Its children follow normal Jackson conversion and validation.
 Lists, sets, arrays and maps are also replacements.
 
-A structured attribute with a directly bindable presence wrapper opts into recursive
-binding. At that level the same two-state and three-state rules apply per member. For example,
-in `record Details(Boolean enabled, PatchPresence<String> note)`, `{"enabled":false}` leaves
-`note` omitted and `{"enabled":null}` fails. Adding the first wrapper changes the semantics of
-its siblings. Recursion stops at each ordinary replacement. Keep wrappers out of replacement
-contents, including container elements. Newly supported ordinary and mixed paths reject such
-declarations when binding a replacement. Recursive resource-side `meta` still requires wrappers
-on every nested member.
+To update just the summary, put a presence wrapper on a member of the nested object.
+That first directly bindable wrapper switches the whole level to per-member updates.
+
+For example, in `record Details(Boolean enabled, PatchPresence<String> note)`,
+`{"enabled":false}` leaves `note` alone. Sending `{"enabled":null}` fails because
+`enabled` is an ordinary field.
+
+Recursion stops at a value that Jackson replaces as a whole. Keep wrappers out of
+replacement values, including collection elements. Ordinary and mixed DTOs reject
+these wrappers when binding a replacement. Recursive resource `meta` requires a
+wrapper on every nested member.
+
+For the article, wrap `summary` and `language` separately so clients can change either one:
 
 ```java
 import com.kazforge.jsonapi.annotation.JsonApiAttribute;
@@ -325,15 +367,16 @@ BindingSource clearedSubtitle = boundPatch.source(List.of("subtitle"));
 BindingSource omittedTitle = boundPatch.source(List.of("title"));
 ```
 
-With the second request body, the subtitle is `PRESENT_NULL` at `/data/attributes/subtitle`. The
-omitted title has no pointer. Look up sources using Java property-path segments. When the binding
-cannot prove a location it reports `UNRESOLVED`.
+For the [request that clears the subtitle](#2-explicit-null-on-a-nullable-attribute),
+`clearedSubtitle.presence()` is `PRESENT_NULL` and `clearedSubtitle.location().pointer()`
+is `/data/attributes/subtitle`. The omitted title has no pointer.
+Look up sources using Java property names. If the reader cannot determine the location,
+it reports `UNRESOLVED`.
 
 ## Low-level commands {#low-level-commands}
 
-Use `readCommand` when you need the supplied changes as data rather than a dedicated PATCH DTO. This
-example uses the `ArticleView` resource from
-[the relationship guide](resources.md#write-relationships-read-linkage).
+Use `readCommand` to get a list of changes for an existing resource class. This example
+uses `ArticleView` from [Resources](resources.md#write-relationships-read-linkage).
 
 ```java
 import com.kazforge.jsonapi.patch.PatchCommand;
@@ -345,8 +388,8 @@ PatchCommand<ArticleView> command = api.patches().readCommand(
 Object identity = command.identity();
 ```
 
-With the first request, the command has identity `"1"` and one change for `title`. Omitted members do
-not appear.
+For the [title change](#1-omitted-field-and-supplied-replacement), the command identifies
+article `"1"` and lists only the change to `title`.
 
 <!-- x-release-please-start-version -->
 [`bindCommand`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/api/JsonApiPatches.html#bindCommand(com.kazforge.jsonapi.core.model.JsonApiDocument,java.lang.Class))
@@ -368,8 +411,7 @@ See [Diagnostics](diagnostics.md) for failure details.
 
 <!-- x-release-please-start-version -->
 See
-[`JsonApiPatches`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/api/JsonApiPatches.html)
-,
+[`JsonApiPatches`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/api/JsonApiPatches.html),
 [`PatchPresence`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/patch/PatchPresence.html),
 [`PatchCommand`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/patch/PatchCommand.html),
 [`PatchChange`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/patch/PatchChange.html),
