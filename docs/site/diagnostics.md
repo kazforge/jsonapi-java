@@ -150,9 +150,9 @@ MappingLocation nested = MappingLocation.of("attributes", "details", "a/b~c");
 // nested.pointer() is "/attributes/details/a~1b~0c"
 ```
 
-If you know which resource failed, prepend its path with `append`. For a single resource,
-use `MappingLocation.of("data").append(relativeLocation)`. For the third item in a
-collection use `MappingLocation.of("data", "2").append(relativeLocation)`.
+Use document-relative locations as they are. Only prepend a path to a resource-relative
+location. For a single resource, use `MappingLocation.of("data").append(relativeLocation)`.
+For the third item in a collection, use `MappingLocation.of("data", "2").append(relativeLocation)`.
 Check that the resulting pointer resolves in this request.
 
 ### Query parameters

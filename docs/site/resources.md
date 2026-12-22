@@ -347,8 +347,9 @@ String updateJson = api.resources().writeUpdateDocument(created, target);
 ```
 
 `updateJson` matches `responseJson`. A different type or ID fails validation.
-Choose the fields to send explicitly. `writeUpdateDocument` writes every selected field,
-including `null` values, even if the value hasn't changed.
+Choose the fields to send. `writeUpdateDocument` doesn't check which values changed.
+To clear an attribute, send an explicit `null`. With `@JsonInclude(NON_NULL)`, Jackson omits
+null attributes, so the server leaves them unchanged.
 
 On the server, [read the PATCH request](patches.md) to find out which fields the client sent.
 

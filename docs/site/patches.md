@@ -40,7 +40,7 @@ public record ArticlePatch(
 ) {}
 ```
 
-| Client sends | Java value | What to do |
+| Client sends | Value in `ArticlePatch` | What to do |
 | --- | --- | --- |
 | No member | `Omitted` | Keep the current value |
 | JSON `null` | `Present(null)` | Clear the field if allowed |

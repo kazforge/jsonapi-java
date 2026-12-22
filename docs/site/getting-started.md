@@ -43,7 +43,8 @@ Add `jsonapi-java-jackson3` from
 Use **Java 21+**. The dependency includes Jackson 3. If your build manages Jackson versions,
 use `jackson-databind` 3.1.7 or a newer compatible 3.x version.
 <!-- x-release-please-start-version -->
-See the [Jackson 3 support policy](https://github.com/kazforge/jsonapi-java/blob/v1.2.0/jsonapi-java-jackson3/README.md#jackson-support).
+See the [Jackson 3 support policy](https://github.com/kazforge/jsonapi-java/blob/v1.2.0/jsonapi-java-jackson3/README.md#jackson-support)
+and the [public API compatibility guarantee](https://github.com/kazforge/jsonapi-java/blob/v1.2.0/README.md#get-started).
 <!-- x-release-please-end -->
 
 ## Write an article and read it back {#read-and-write-an-article}

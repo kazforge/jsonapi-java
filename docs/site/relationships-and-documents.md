@@ -412,8 +412,8 @@ a status, public message and source when a library call fails.
 | Bind primary and included resources to different DTO classes | Jackson 3 typed document reader with a `ResourceTypeRegistry` |
 
 The typed document reader binds included resources separately from DTO relationships.
-Jackson 3 APIs follow Jackson's unchecked exception model. `JsonApi` stream operations wrap
-`IOException` in `UncheckedIOException` and leave your streams open.
+`JsonApi` leaves your streams open. With Jackson 3, an I/O failure during
+`api.documents().write(document, out)` raises a `JacksonException`.
 
 <!-- x-release-please-start-version -->
 The Jackson-specific factories are on
