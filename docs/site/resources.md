@@ -15,7 +15,6 @@ Pass the entire `POST /articles` request body as the string `createBody`.
 ```java
 Article requested = api.resources().readCreate(createBody, Article.class);
 
-// Application code: use the ID assigned when saving the article.
 String assignedId = "1";
 Article created = new Article(assignedId, requested.title());
 
@@ -24,11 +23,10 @@ String responseJson = api.resources().writeOne(created);
 
 `readCreate` validates the document and maps its single
 [resource object](https://jsonapi.org/format/1.1/#document-resource-objects) to an `Article`.
-Here `requested.id()` is `null` and `requested.title()` is `"Working with JSON:API"`.
+The request below omits `id`, so `requested.id()` is `null`. The title is `"Working with JSON:API"`.
 
-Here `"1"` stands in for the ID you get when you save the article. In a handler, check that the
-client can create the article and validate its contents before saving it. Pass the saved article
-to `writeOne` and return `responseJson` with
+The example uses `"1"` as the ID assigned when saving the article. Pass the saved article to
+`writeOne` and return `responseJson` with
 [`201 Created`](https://jsonapi.org/format/1.1/#crud-creating-responses-201).
 
 ### Request and response {#write-and-read-the-created-resource}
@@ -77,7 +75,48 @@ String createJson = api.resources().writeCreateDocument(draft);
 
 Send `createJson` as the body of `POST /articles`. The server will assign the ID in this example.
 
+## Locate values in a create request {#create-source-attribution}
+
+To point a [validation error](relationships-and-documents.md#error-documents) at the title in
+the request, use `readCreateWithSources`. The result lets you look up a JSON pointer by
+Java property name:
+
+```java
+import com.kazforge.jsonapi.mapping.BindingSource;
+import com.kazforge.jsonapi.mapping.BoundResource;
+import java.util.List;
+
+BoundResource<Article> bound = api.resources().readCreateWithSources(createBody, Article.class);
+Article sourcedArticle = bound.resource();
+BindingSource titleSource = bound.source(List.of("title"));
+BindingSource idSource = bound.source(List.of("id"));
+```
+
+For `createBody`, `titleSource.presence()` is `PRESENT_VALUE` and
+`titleSource.location().pointer()` is `/data/attributes/title`. Pointers use the JSON names,
+including any Jackson renames. Since the request omits `id`, `idSource.presence()` is
+`OMITTED` and `idSource.location()` is `null`.
+
 ## Choose how to handle identifiers {#create-id-and-lid}
+
+### Reject client-generated IDs {#reject-client-generated-ids}
+
+`readCreate` and `readCreateWithSources` accept
+[client-generated IDs](https://jsonapi.org/format/1.1/#crud-creating-client-ids) by default.
+If only the server assigns IDs, pass `CreateIdPolicy.REJECT` to `readCreateWithSources`:
+
+```java
+import com.kazforge.jsonapi.api.CreateIdPolicy;
+
+Article articleWithoutId = api.resources()
+    .readCreateWithSources(createBody, Article.class, CreateIdPolicy.REJECT)
+    .resource();
+```
+
+The [request above](#write-and-read-the-created-resource) succeeds because it omits `data.id`.
+Supplying `"id": "1"` on the article [fails the read](diagnostics.md#mapping-a-resource)
+after document and resource type validation, before binding. A valid `lid` and IDs on
+related resources are still allowed.
 
 ### Use a UUID in the DTO
 
@@ -111,36 +150,6 @@ A [relationship](https://jsonapi.org/format/1.1/#document-resource-object-relati
 can refer back to the primary article by its `type` and `lid`.
 [Included resources](https://jsonapi.org/format/1.1/#document-compound-documents) and
 references to other resources still need IDs.
-
-### Reject client IDs and locate supplied values {#create-source-attribution}
-
-`readCreate` and `readCreateWithSources` allow
-[client-generated IDs](https://jsonapi.org/format/1.1/#crud-creating-client-ids) by default.
-If only your server assigns IDs, pass `CreateIdPolicy.REJECT` to `readCreateWithSources`.
-On success you get the article and JSON pointers for
-[validation errors](https://jsonapi.org/format/1.1/#error-objects):
-
-```java
-import com.kazforge.jsonapi.api.CreateIdPolicy;
-import com.kazforge.jsonapi.mapping.BindingSource;
-import com.kazforge.jsonapi.mapping.BoundResource;
-import java.util.List;
-
-BoundResource<Article> bound = api.resources()
-    .readCreateWithSources(createBody, Article.class, CreateIdPolicy.REJECT);
-Article sourcedArticle = bound.resource();
-BindingSource titleSource = bound.source(List.of("title"));
-BindingSource idSource = bound.source(List.of("id"));
-```
-
-For `createBody`, `titleSource` is `PRESENT_VALUE` at `/data/attributes/title`.
-`idSource` is `OMITTED` and has no pointer. Look up Java property names; the pointers
-use the JSON names, including any Jackson renames.
-
-With `REJECT`, a supplied primary `id` [fails the read](diagnostics.md#what-failed)
-after document and resource type validation, before binding. A valid `lid` and related
-resource IDs are still allowed. Omit the policy argument if you only need pointers.
-A custom runtime that doesn't support the policy throws `UnsupportedOperationException`.
 
 ### Omit both identifiers from a create DTO
 
@@ -176,7 +185,6 @@ against the declared type. An explicit include request adds `"included": []`; ot
 Add an `author` relationship with `@JsonApiRelationship`.
 Use `Person` to write an author you've already loaded and
 `ResourceIdentifier` to read the author's [linkage](https://jsonapi.org/format/1.1/#document-resource-object-linkage).
-Put each public record in its own file:
 
 ```java
 import com.kazforge.jsonapi.annotation.JsonApiRelationship;
@@ -203,7 +211,7 @@ public record ArticleView(
 ) {}
 ```
 
-Ada wrote the article. Here is how to return it from `GET /articles/1`:
+To return Ada's article from `GET /articles/1`, pass an `ArticleWithAuthor` to `writeOne`:
 
 ```java
 Person ada = new Person("p1", "Ada");
@@ -338,7 +346,7 @@ EndpointIdentity target = new EndpointIdentity("articles", "1");
 String updateJson = api.resources().writeUpdateDocument(created, target);
 ```
 
-Here `updateJson` matches `responseJson`. A different type or ID fails validation.
+`updateJson` matches `responseJson`. A different type or ID fails validation.
 Choose the fields to send explicitly. `writeUpdateDocument` writes every selected field,
 including `null` values, even if the value hasn't changed.
 

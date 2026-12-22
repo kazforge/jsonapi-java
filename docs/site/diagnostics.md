@@ -88,7 +88,7 @@ Even a valid document can fail to bind to a Java class. Look up the
 | Operation | Diagnostic | Location |
 | --- | --- | --- |
 | Read `{"data":{"type":"people","id":"p1"}}` as `Article.class` | `RESOURCE_TYPE_MISMATCH` | `/type` on the article mapping |
-| Read a valid primary ID with [`CreateIdPolicy.REJECT`](resources.md#create-source-attribution) | `CLIENT_GENERATED_ID_NOT_ALLOWED` | `/id` on the resource, `/data/id` in the single-resource request |
+| Read a valid primary ID with [`CreateIdPolicy.REJECT`](resources.md#reject-client-generated-ids) | `CLIENT_GENERATED_ID_NOT_ALLOWED` | `/id` on the resource, `/data/id` in the single-resource request |
 | Write with a disallowed include or field | `DENIED_RELATIONSHIP_INCLUDE` or `DENIED_FIELDSET_FIELD` | Check the requested `include` or `fields[TYPE]` |
 
 The ID policy runs after decoding and type checks. A null or non-string ID fails decoding,

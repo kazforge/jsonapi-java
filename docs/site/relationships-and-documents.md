@@ -14,8 +14,7 @@ its author. Which URL should a client use to find out more about her?
 | `GET /articles/1/relationships/author` | Ada's identifier, `{"type":"people","id":"p1"}` |
 | `GET /articles/1/author` | Ada's resource, including attributes such as her name |
 
-The examples use the [same `JsonApi` instance](getting-started.md#configure-a-runtime) as before.
-Names such as `responseBody` stand for Java strings containing the JSON shown.
+The examples reuse [`api` from Getting started](getting-started.md#configure-a-runtime).
 
 ## Serve a relationship endpoint {#relationship-linkage-documents}
 
@@ -24,8 +23,8 @@ A [relationship endpoint](https://jsonapi.org/format/1.1/#fetching-relationships
 that's a [resource identifier](https://jsonapi.org/format/1.1/#document-resource-identifier-objects)
 or `null`. For several authors, it's an array of identifiers.
 
-If you already know Ada's ID, you can respond to `GET /articles/1/relationships/author`
-without loading her full record. Pass the identifier to `writeToOne`:
+To respond to `GET /articles/1/relationships/author`, you only need Ada's resource type
+and ID. Pass her identifier to `writeToOne`:
 
 ```java
 import com.kazforge.jsonapi.core.model.ResourceIdentifier;
@@ -161,21 +160,15 @@ needs to distinguish an explicit `null` from a document that omits `data`. Use
 If you only need to send a nullable resource, [`writeNullableOne`](resources.md#write-an-absent-resource)
 handles that directly. For identifiers alone, use `api.relationships()`.
 
-Here is the response body (`responseBody`) after the editor removes the author:
-
-```json
-{
-  "data": null
-}
-```
-
-Read it with `DocumentReadContext.resourceDefaults()`:
+After the editor removes the author, `GET /articles/1/author` returns `{"data": null}`.
+Read this response with `DocumentReadContext.resourceDefaults()`:
 
 ```java
 import com.kazforge.jsonapi.core.model.DocumentData;
 import com.kazforge.jsonapi.core.model.JsonApiDocument;
 import com.kazforge.jsonapi.document.DocumentReadContext;
 
+String responseBody = "{\"data\": null}";
 DocumentReadContext resourceContext = DocumentReadContext.resourceDefaults();
 JsonApiDocument document = api.documents().read(responseBody, resourceContext);
 DocumentData primaryData = document.data();
@@ -198,10 +191,10 @@ An object with only `type` and `id` could be a resource or an identifier. An emp
 is ambiguous for the same reason. `DocumentReadContext` tells the reader how to interpret
 `data` and which endpoint rules to check.
 
-For example, before the editor removed Ada, `GET /articles/1/relationships/author`
-could have returned this document (`linkageBody`):
+Before the editor removed Ada, `GET /articles/1/relationships/author` could have returned
+this document:
 
-```json
+```json title="Response · linkageBody"
 {
   "data": {
     "type": "people",
@@ -214,7 +207,8 @@ could have returned this document (`linkageBody`):
 }
 ```
 
-Select identifier decoding and relationship-endpoint validation together:
+Pass the response body as a string (`linkageBody`) and select both identifier decoding
+and relationship endpoint validation:
 
 ```java
 import com.kazforge.jsonapi.core.aggregate.ValidationContext;
@@ -337,8 +331,6 @@ ValidationContext validation = ValidationContext.defaults();
 
 validator.validate(authorDocument, validation);
 ```
-
-Your application checks business rules, resolves URIs and looks up stored resources.
 
 Use links-only and meta-only relationships in responses or general documents. In a create
 or update request, each relationship supplied on the primary resource needs `data`.

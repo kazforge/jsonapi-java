@@ -12,7 +12,6 @@ leaves it alone. Sending `"subtitle": null` asks to clear it.
 ## Read a PATCH request {#authoring-updates-versus-reading-partial-updates}
 
 Use `api.patches().readPatch(...)` with the [runtime from Getting started](getting-started.md#configure-a-runtime).
-Your application checks permissions and business rules before applying and saving the changes.
 If you're building a client, [write the update request](resources.md#author-an-update-document)
 with `api.resources().writeUpdateDocument(...)`.
 
@@ -46,9 +45,6 @@ public record ArticlePatch(
 | No member | `Omitted` | Keep the current value |
 | JSON `null` | `Present(null)` | Clear the field if allowed |
 | A value | `Present(value)` | Apply the supplied value |
-
-For `PatchPresence<Optional<T>>`, JSON `null` becomes `Present(Optional.empty())`. An omitted member
-is still `Omitted`.
 
 ### Three basic update requests
 
@@ -125,8 +121,7 @@ String nextSubtitle = switch (patch.subtitle()) {
 ```
 
 With the first body, `nextTitle` changes and `nextSubtitle` stays as it was. With the second body,
-`nextSubtitle` becomes null. With the third, it becomes the new subtitle. Persist the result only
-after your application checks pass.
+`nextSubtitle` becomes `null`. With the third, it becomes the new subtitle.
 
 ### Mix ordinary fields and wrappers
 
@@ -159,38 +154,70 @@ properties to be `null`.
 
 ### Use your own presence wrapper
 
-If you already use a generic wrapper, mark the flag and value as shown below.
-The Jackson 3 PATCH reader accepts it alongside `PatchPresence` and ordinary attributes.
+If you already use a wrapper such as `Field<T>`, mark the boolean that tracks presence
+with `@JsonApiPatchPresence.Flag` and the value with `@JsonApiPatchPresence.Value`.
+
+=== "Record"
+
+    ```java
+    import com.kazforge.jsonapi.annotation.JsonApiPatchPresence;
+
+    @JsonApiPatchPresence
+    public record Field<T>(
+        @JsonApiPatchPresence.Flag boolean supplied,
+        @JsonApiPatchPresence.Value T content
+    ) {}
+    ```
+
+=== "Immutable class"
+
+    ```java
+    import com.fasterxml.jackson.annotation.JsonCreator;
+    import com.fasterxml.jackson.annotation.JsonProperty;
+    import com.kazforge.jsonapi.annotation.JsonApiPatchPresence;
+
+    @JsonApiPatchPresence
+    public final class Field<T> {
+        @JsonApiPatchPresence.Flag public final boolean supplied;
+        @JsonApiPatchPresence.Value public final T content;
+
+        @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+        public Field(@JsonProperty("supplied") boolean supplied,
+                     @JsonProperty("content") T content) {
+            this.supplied = supplied;
+            this.content = content;
+        }
+    }
+    ```
+
+With either definition, replace `PatchPresence<String>` with `Field<String>` in `ArticlePatch`:
 
 ```java
 import com.kazforge.jsonapi.annotation.JsonApiAttribute;
 import com.kazforge.jsonapi.annotation.JsonApiId;
-import com.kazforge.jsonapi.annotation.JsonApiPatchPresence;
 import com.kazforge.jsonapi.annotation.JsonApiResource;
 
-@JsonApiPatchPresence
-record Field<T>(@JsonApiPatchPresence.Flag boolean supplied,
-                @JsonApiPatchPresence.Value T content) {}
-
 @JsonApiResource(type = "articles")
-record Edit(@JsonApiId String id, @JsonApiAttribute Field<String> title) {}
-
-Edit edit = api.patches().readPatch(body, Edit.class);
+public record ArticlePatch(
+    @JsonApiId String id,
+    @JsonApiAttribute Field<String> title,
+    @JsonApiAttribute Field<String> subtitle
+) {}
 ```
 
-An omitted title gives `Field(false, null)`, explicit null gives `Field(true, null)`, and
-`"New"` gives `Field(true, "New")`. Use one resolved type argument. The two components can have
-any names and either order. Records use the canonical constructor.
+Read the [request that clears the subtitle](#2-explicit-null-on-a-nullable-attribute) as before:
 
-For an immutable class, mark two Jackson-visible getters or final fields instead. Use final
-instance fields and one explicit `@JsonCreator(mode = JsonCreator.Mode.PROPERTIES)` constructor or static
-factory with two matching `@JsonProperty` parameters. A factory such as
-`static <U> Field<U> of(boolean supplied, U content)` must use the same type variable for
-the payload and result. Setters, builders and delegating creators are unsupported.
+```java
+ArticlePatch patch = api.patches().readPatch(body, ArticlePatch.class);
+```
 
-Creators and accessors must preserve both states of the flag and accept a nullable payload.
-Jackson converts the payload once, including any configured null value. The same recursion
-and replacement rules apply to all wrappers.
+`patch.title()` holds `Field(false, null)` and `patch.subtitle()` holds `Field(true, null)`.
+The flag distinguishes the two even though both values are `null`.
+
+<!-- x-release-please-start-version -->
+For wrappers that use getters or a static factory, see
+[`@JsonApiPatchPresence`](https://www.javadocs.dev/com.kazforge/jsonapi-java-annotations/1.2.0/com/kazforge/jsonapi/annotation/JsonApiPatchPresence.html).
+<!-- x-release-please-end -->
 
 For Jakarta Validation constraints on `T`, register a `ValueExtractor` for your wrapper that
 emits the payload only when supplied, including explicit null.
@@ -258,7 +285,7 @@ replacement values, including collection elements. Ordinary and mixed DTOs rejec
 these wrappers when binding a replacement. Recursive resource `meta` requires a
 wrapper on every nested member.
 
-For the article, put `DetailsPatch` and `StructuredArticlePatch` in separate files:
+For the article, wrap `summary` and `language` separately so clients can change either one:
 
 ```java
 import com.kazforge.jsonapi.annotation.JsonApiAttribute;

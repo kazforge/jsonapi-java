@@ -7,8 +7,8 @@ description: "Configure jsonapi-java with Jackson 3: identifier conversion, rela
 
 If the [first example](getting-started.md#configure-a-runtime) already gives you the JSON you
 want, keep `JsonApiJackson3.jsonApi(mapper)`. It uses the built-in ID conversions and relationship
-types. By default, Core declines include requests and leaves links and `jsonapi` out of the
-document unless you supply them.
+types. By default, the writer rejects requested include paths and omits `links` and
+`jsonapi` unless you supply them.
 
 Use `JsonApiJackson3.builder(mapper)` to change those defaults. For example, you can allow
 clients to [include the article's author](#representation-policy) or
@@ -88,9 +88,9 @@ field policies.
 Jackson decides which properties are visible and how to create objects. Annotate each
 attribute you want to expose. JSON:API annotations cannot restore a property Jackson ignores.
 
-Configure mix-ins, serializers and deserializers before creating the runtime. Core derives its
-own mappers from yours, leaving the original unchanged. If you change the mapper later,
-create a new runtime to pick up the changes.
+Configure mix-ins, serializers and deserializers before creating the runtime.
+`JsonApiJackson3` derives its own mappers from yours, leaving the original unchanged.
+If you change the mapper later, create a new runtime to pick up the changes.
 
 ## Identifier conversion
 
@@ -146,7 +146,7 @@ Article readBack = api.resources().readOne(refJson, Article.class);
 `readBack.id()` is `"7"` and `readBack.title()` is `"Working with JSON:API"`.
 Choose a format that works for every resource sharing this runtime, including people.
 
-| Where the ID appears | How Core converts it |
+| Where the ID appears | How the runtime handles it |
 | --- | --- |
 | Mapped `id` and `lid` properties | Formats each separately on writes, including related objects. Calls `parse` on reads and PATCH binding. Neither ID substitutes for the other. |
 | Raw `ResourceIdentifier` | Keeps the supplied strings in both directions. |
@@ -158,8 +158,7 @@ bind the identifier to a class of your own.
 ## Custom relationship linkage targets
 
 The default reader supports `ResourceIdentifier`, including optional values, collections
-and arrays. Suppose your service expects an `AuthorReference`. Define the two records below
-in separate files:
+and arrays. To read the author as an `AuthorReference`, use it as the relationship type:
 
 ```java
 import com.kazforge.jsonapi.annotation.JsonApiAttribute;
@@ -224,7 +223,7 @@ limits. Policy controls what a request may select; pass the actual selection sep
 | `maxIncludedResources` | `100` | Maximum distinct resources emitted in `included`, not the primary-resource count |
 
 Both limits must be zero or greater. A depth of zero rules out nonempty include paths.
-A count of zero rules out included resources. Core counts each identity once and fails
+A count of zero rules out included resources. The writer counts each identity once and fails
 the write if a limit is exceeded.
 
 For the [article example](resources.md#write-relationships-read-linkage), allow clients to
@@ -258,7 +257,7 @@ using `selectedApi` to see both the article and its author.
 
 Each step in a path needs permission. To support `author.articles`, also allow `articles`
 on `people` and raise the depth limit to at least two. Use the JSON names for relationships
-and fields. Core rejects unknown or denied names.
+and fields. The writer rejects unknown or denied names.
 
 !!! warning "Authorize access before writing the response"
     Field policy checks only the names the client requests. **Omitting the fieldset writes

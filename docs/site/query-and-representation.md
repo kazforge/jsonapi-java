@@ -1,6 +1,6 @@
 ---
 title: "Parse JSON:API queries, includes, and sparse fieldsets"
-description: "Parse JSON:API include, fields, and sort parameters in Java, then apply representation selection and policy. Query execution stays with your application."
+description: "Parse JSON:API query parameters in Java, include related resources, and select response fields with sparse fieldsets."
 ---
 
 # Parse JSON:API queries, includes, and sparse fieldsets {#query-and-representation}
@@ -8,9 +8,10 @@ description: "Parse JSON:API include, fields, and sort parameters in Java, then 
 A client wants the second page of published articles, sorted by title in descending order.
 For each article it asks for the title and author, with the author's details in `included`.
 
-Your application uses `filter`, `sort` and `page` to find the articles. Core uses
+Use `filter`, `sort` and `page` to select the articles. The writer uses
 [`include`](https://jsonapi.org/format/1.1/#fetching-includes) and
-[`fields`](https://jsonapi.org/format/1.1/#fetching-sparse-fieldsets) to write the response.
+[`fields`](https://jsonapi.org/format/1.1/#fetching-sparse-fieldsets) to choose which related
+resources and fields appear in the response.
 
 ## Parse a request
 
@@ -61,7 +62,7 @@ The parser does not trim names and distinguishes an empty value such as `include
 or `fields[articles]=` from an omitted parameter.
 
 A `QueryAllowList` can restrict include paths, fieldset names and sort fields (regardless of
-direction) during parsing. Check the caller's access to resources and fields separately.
+direction) during parsing.
 
 ## Apply selection with policy
 
@@ -73,8 +74,8 @@ and `people.name`. Pass the client's selection to `ResourceWriteOptions` for thi
 
 Use `Person`, `ArticleWithAuthor` and `ArticleView` from
 [Resources](resources.md#write-relationships-read-linkage). For a single request to
-`GET /articles/1?include=author&fields[articles]=title,author`, check access and load the
-article and its author. Then write the response:
+`GET /articles/1?include=author&fields[articles]=title,author`, supply the article with
+its author and pass the parsed selection to `writeOne`:
 
 ```java
 import com.kazforge.jsonapi.api.ResourceWriteOptions;
@@ -123,8 +124,8 @@ String json = selectedApi.resources().writeOne(article, options);
 ```
 
 The [ordinary article response](resources.md#write-relationships-read-linkage) already
-identifies Ada in `data.relationships.author.data`. Adding `include=author` gives the client
-her name too. Core writes the `Person` you supplied in `included[0]`.
+identifies Ada in `data.relationships.author.data`. With `include=author`, `writeOne` also
+writes the `Person` you supplied, including Ada's name, in `included[0]`.
 
 When you read the response, `readOneDocument` gives you both parts:
 
@@ -142,10 +143,6 @@ List<ResourceObject> included = result.included();
 
 `primaryArticle.author()` holds the identifier for `people` / `p1`. Look in `included`
 for the separate `ResourceObject` with Ada's name.
-
-!!! warning "Check access before loading related resources"
-    Authorize the requested resources and fields in your application. Keep the runtime policy
-    restrictive even if a broader `allowAll()` policy would let a particular query through.
 
 ### Omit attributes or relationships with sparse fieldsets
 
@@ -293,23 +290,21 @@ when you write the response.
 
 The first check needs only the declared types. It works even if a relationship will be null,
 empty or hidden by a fieldset. If two mappings share a JSON:API type, both must accept the
-requested fields when the paths reach both. Core skips fieldsets for types outside those
-paths. A raw identifier at the end of a path supplies no target schema.
+requested fields when the paths reach both. `validateRepresentation` skips fieldsets for
+types outside those paths. A raw identifier at the end of a path supplies no target schema.
 
 For a selection error, `JsonApiMappingException.parameterName()` identifies `include` or
-`fields[TYPE]`. A custom runtime without this check throws `UnsupportedOperationException`
-even for an empty selection.
+`fields[TYPE]`.
 
-## What stays with the application
+## Use the parsed parameters {#what-stays-with-the-application}
 
-| Parameter | Library result | Application work |
+| Parameter | Parser result | How to use it |
 |-----------|----------------|------------------|
-| `include`, `fields[TYPE]` | Representation selection | Authorize, load permitted data, apply runtime policy |
+| `include`, `fields[TYPE]` | Representation selection | Load the permitted resources and pass the selection to the writer |
 | `sort` | Ordered field/direction values | Map permitted names to actual query ordering |
 | `page`, `filter`, unknown parameters | Ordered opaque value lists | Define semantics, validate values, execute queries |
 
-The parser keeps repeated values for opaque parameters in request order. Your application
-builds page links and chooses HTTP statuses. On a parse failure, check
+The parser keeps repeated values for opaque parameters in request order. On a parse failure, check
 `JsonApiQueryException.diagnostic()` and [`parameterName()`](diagnostics.md#query-parameters).
 See [Build an error response](diagnostics.md#build-an-application-owned-error-response)
 for an example that returns `source.parameter`.

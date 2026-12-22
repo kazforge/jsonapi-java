@@ -5,9 +5,9 @@ description: "Read and write JSON:API 1.1 in Java 21+ with Jackson 3. Map DTOs, 
 
 # JSON:API 1.1 for Java 21+ {#jsonapi-java}
 
-`jsonapi-java` maps a [JSON:API 1.1](https://jsonapi.org/format/1.1/) request to a Java
-record and writes the response with Jackson 3. Core validates each document as it reads or
-writes it. You decide who can edit your data and how to save it.
+`jsonapi-java` reads and writes [JSON:API 1.1](https://jsonapi.org/format/1.1/) documents
+with Jackson 3. You can map resources to Java records or ordinary classes. The library
+validates documents on both reads and writes.
 
 [Write an article and read it back](getting-started.md) with `com.kazforge:jsonapi-java-jackson3`.
 Then [add an author](resources.md) and [serve the relationship](relationships-and-documents.md)
@@ -29,15 +29,12 @@ starts with a controller for the same example.
 | Find the request value that caused an error | [Diagnostics](diagnostics.md) |
 | Look up a method or annotation | [API Reference](api-reference.md) |
 
-## What Core does with a request {#application-boundaries}
+## Example: include the author of an article {#application-boundaries}
 
-For example, a client asks for `GET /articles/1?include=author`. The optional
-[query parser](query-and-representation.md) extracts `author`. Your application checks access
-and loads the article and its author. Core then writes the article in `data` and the author
-in `included` if your [policy](configuration.md#representation-policy) allows it.
-
-You can use Core with any HTTP or persistence framework. Your application handles media types,
-executes queries and applies updates. The optional Spring integration has its own release cycle.
+For `GET /articles/1?include=author`, the [query parser](query-and-representation.md#parse-a-request)
+extracts `author` as the requested relationship. If your [policy](configuration.md#representation-policy)
+allows it, `writeOne` can [include the author](query-and-representation.md#include-a-related-resource)
+in the response. The article appears in `data` and the author in `included`.
 
 ## Release status
 
@@ -50,7 +47,7 @@ Current release: **[1.2.0][current-release]**.
 <!-- x-release-please-end -->
 
 Find published artifacts on [Maven Central](https://central.sonatype.com/namespace/com.kazforge).
-See the [compatibility policy](getting-started.md#compatibility).
+Check the [Java and Jackson requirements](getting-started.md#compatibility).
 
 ## Project
 
@@ -59,5 +56,3 @@ See the [compatibility policy](getting-started.md#compatibility).
 [Apache-2.0 license](https://github.com/kazforge/jsonapi-java/blob/main/LICENSE) ·
 [Security reporting](https://github.com/kazforge/jsonapi-java/blob/main/SECURITY.md) ·
 [Contributing](https://github.com/kazforge/jsonapi-java/blob/main/CONTRIBUTING.md)
-
-Maven Central publications are signed and include per-module CycloneDX SBOMs.
