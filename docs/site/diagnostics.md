@@ -72,6 +72,9 @@ diagnosis and review them for sensitive data before logging.
 
 ### Reading a document
 
+With Jackson 3, `UncheckedIOException` means the input stream failed. Handle it separately
+from invalid request data.
+
 [`CodecFailureCategory`][codec-category] distinguishes decoding from validation.
 For `MALFORMED_JSON`, `UNEXPECTED_TOKEN` and `DUPLICATE_MEMBER`, `ruleCode()` is `null`.
 For `LOCAL_VALIDATION` and `AGGREGATE_VALIDATION`, check the [validation rule][validation-code].
@@ -164,7 +167,7 @@ See [query parsing](query-and-representation.md) for examples.
 
 ### Numeric source positions
 
-Every document read failure has a [`SourceLocation`][source-location]. It contains only
+Every `JsonApiDocumentReadException` has a [`SourceLocation`][source-location]. It contains only
 numbers, so you can locate a problem without recording the payload. Check `lineNumber()`,
 `columnNumber()`, `charOffset()` and `byteOffset()` individually. A negative value means
 that position is unavailable.

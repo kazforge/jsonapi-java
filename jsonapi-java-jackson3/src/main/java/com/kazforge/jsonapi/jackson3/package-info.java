@@ -13,8 +13,12 @@
  * <p>Every entry point starts from a caller-configured {@link
  * tools.jackson.databind.json.JsonMapper} and never mutates it. Configured Jackson remains
  * authoritative for property discovery, external names, and value conversion; JSON:API annotations
- * assign semantic roles. Advanced and Level-1 APIs follow Jackson 3's unchecked I/O and emission
- * model.
+ * assign semantic roles.
+ *
+ * <p>Advanced and Level-1 APIs leave caller-owned streams open. An {@link java.io.IOException} from
+ * an input stream is the cause of an {@link java.io.UncheckedIOException}. Malformed JSON raises a
+ * {@link com.kazforge.jsonapi.diagnostic.JsonApiDocumentReadException}. Output stream failures
+ * propagate as {@link tools.jackson.core.JacksonException}.
  *
  * <p>Shared document, mapping, representation, PATCH, and diagnostic contracts live in {@link
  * com.kazforge.jsonapi}.

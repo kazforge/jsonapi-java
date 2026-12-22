@@ -11,7 +11,9 @@ import com.kazforge.jsonapi.jackson3.internal.codec.JsonApiWireReader;
 import com.kazforge.jsonapi.jackson3.internal.codec.ReadLocationIndex;
 import com.kazforge.jsonapi.jackson3.internal.codec.ReadLocations;
 import java.io.FilterInputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.Objects;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
@@ -30,6 +32,8 @@ import tools.jackson.databind.json.JsonMapper;
  * InputStream} and {@link JsonParser} instances remain open.
  */
 public final class JsonApiDocumentReader {
+
+  private static final String STREAM_READ_FAILURE = "Failed to read JSON:API input stream";
 
   private final JsonMapper mapper;
   private final DocumentReadContext context;
@@ -73,6 +77,9 @@ public final class JsonApiDocumentReader {
   /**
    * Reads from a caller-owned UTF-8 stream. The stream is not closed; only the parser created for
    * this call is closed.
+   *
+   * @throws UncheckedIOException if the stream throws an {@link IOException}, including while
+   *     checking for trailing content
    */
   public JsonApiDocument readValue(InputStream utf8Stream) {
     Objects.requireNonNull(utf8Stream, "utf8Stream");
@@ -186,7 +193,27 @@ public final class JsonApiDocumentReader {
   }
 
   private static InputStream nonClosing(InputStream delegate) {
+    // Jackson also wraps some encoding errors as I/O failures. Translate only failures from the
+    // stream.
     return new FilterInputStream(delegate) {
+      @Override
+      public int read() {
+        try {
+          return super.read();
+        } catch (IOException ex) {
+          throw new UncheckedIOException(STREAM_READ_FAILURE, ex);
+        }
+      }
+
+      @Override
+      public int read(byte[] buffer, int offset, int length) {
+        try {
+          return super.read(buffer, offset, length);
+        } catch (IOException ex) {
+          throw new UncheckedIOException(STREAM_READ_FAILURE, ex);
+        }
+      }
+
       @Override
       public void close() {
         // Caller owns the underlying stream.
