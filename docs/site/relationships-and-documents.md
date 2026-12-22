@@ -139,7 +139,11 @@ reference whose resource carries a `lid` is rejected too. A plain typed referenc
 supplied identifier meta. Declare `RelationshipLinkage<ResourceReference<Person, UUID>, AuthorMeta>`
 to keep per-identifier metadata, or the same wrapper per element of a to-many relationship;
 relationship-level `@JsonApiRelationshipMeta` is independent. Use raw `ResourceIdentifier`, as on
-the endpoints above, for linkage that needs to retain local IDs or untyped identifier meta.
+the endpoints above, for linkage that needs to retain a local ID alongside `id`, or untyped
+identifier meta. The standalone endpoints require `id`: a `lid`-only identifier fails with
+`RESOURCE_ID_REQUIRED`. The only `lid`-only linkage that validates is a
+[create request](resources.md#optional-local-identifiers) relationship referring back to the
+primary resource by `lid`.
 
 ## Preserve document state {#preserve-document-state}
 
@@ -328,9 +332,11 @@ Neither core construction nor document validation executes application business 
 URIs, or checks persisted state.
 
 Links-only and meta-only relationships are valid response and general document forms, **not** valid
-replacements for supplied relationships in create (`readCreate`) or update (`readPatch`) requests.
-Supplied relationships must include `data`; otherwise validation fails with
-`RELATIONSHIP_DATA_REQUIRED`. Additive [resource link decorators](configuration.md#resource-link-decorators)
+replacements for supplied relationships on the primary resource in create (`readCreate`) or update
+(`readPatch`) requests. A supplied relationship on the primary resource must include `data`;
+otherwise validation fails with `RELATIONSHIP_DATA_REQUIRED`. Relationships on
+[included resources](https://jsonapi.org/format/1.1/#document-compound-documents) are exempt.
+Additive [resource link decorators](configuration.md#resource-link-decorators)
 can add `links` to an existing mapped relationship, but they cannot create a data-less relationship
 or remove linkage.
 
