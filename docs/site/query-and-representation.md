@@ -5,25 +5,17 @@ description: "Parse JSON:API include, fields, and sort parameters in Java, then 
 
 # Parse JSON:API queries, includes, and sparse fieldsets {#query-and-representation}
 
-Add `com.kazforge:jsonapi-java-query` at the same version as your adapter. This module has no
-Jackson or HTTP framework dependency.
+A client wants the second page of published articles, sorted by title in descending order.
+For each article it asks for the title and author, with the author's details in `included`.
 
-Turning an incoming query string into a shaped JSON:API response follows four steps:
-
-1. **Parse** the raw query string or decoded parameter map into a `JsonApiQuery`.
-2. **Extract** per-request `query.selection()` (`include` paths and `fields[TYPE]` sparse fieldsets), while handling `sort`, `page`, and `filter` in your application's query layer.
-3. **Pass** that `RepresentationSelection` in `ResourceWriteOptions` for one write call.
-4. **Serialize** your supplied DTOs through a `JsonApi` runtime whose `RepresentationPolicy` permits the requested includes and fields.
-
-The examples below reuse `Person`, `ArticleWithAuthor`, and `ArticleView` from
-[Resources](resources.md#write-relationships-read-linkage) and `selectedApi` from the
-[representation policy recipe](configuration.md#representation-policy). Output JSON is formatted
-for readability.
+Your application uses `filter`, `sort` and `page` to find the articles. Core uses
+[`include`](https://jsonapi.org/format/1.1/#fetching-includes) and
+[`fields`](https://jsonapi.org/format/1.1/#fetching-sparse-fieldsets) to write the response.
 
 ## Parse a request
 
-Suppose an HTTP request arrives with this raw query string (`requestQuery`), and your application
-parses it with `JsonApiQueryParser`:
+Add `com.kazforge:jsonapi-java-query` at the same version as your adapter. The parser runs
+independently of Jackson and your HTTP framework. Pass the original query string to `parseRaw`:
 
 ```java
 import com.kazforge.jsonapi.query.JsonApiQuery;
@@ -47,11 +39,10 @@ JsonApiQuery query = parser.parseRaw(requestQuery);
 | `query.filterParameters()` | `Map.of("filter[status]", List.of("published"))` |
 | `query.unprocessedParameters()` | `Map.of()` |
 
-These are parsed request values, not an executed persistence query. Parsing does not run sorting,
-filtering, pagination, or database queries.
+### When your framework has already decoded the parameters
 
-When an HTTP framework has already URL-decoded the query parameters into a multimap, call
-`parseDecoded` instead of `parseRaw` so values are not URL-decoded twice:
+Use `parseDecoded` to avoid decoding the values twice. For the rest of the guide we'll
+focus on the two parameters that control the response:
 
 ```java
 import java.util.List;
@@ -64,52 +55,26 @@ Map<String, List<String>> parameters = Map.of(
 JsonApiQuery selected = parser.parseDecoded(parameters);
 ```
 
-`selected.selection()` carries the same `include=author` and `fields[articles]=title,author`
-selection as `query.selection()` above.
+Both examples give you the same `selection()`. Each `include`, `sort` or `fields[TYPE]`
+parameter can occur once. Separate multiple names with commas and use the exact JSON names.
+The parser does not trim names and distinguishes an empty value such as `include=`
+or `fields[articles]=` from an omitted parameter.
 
-`include`, each `fields[TYPE]`, and `sort` require **one value occurrence**, with comma-separated
-tokens inside that value. Names are exact JSON:API wire tokens, not trimmed Java property names.
-Explicit empty values (`include=` or `fields[articles]=`) remain distinct from omitting the
-parameter. `QueryAllowList` can reject unpermitted include paths, fieldset names, or directionless
-sort tokens during parsing, but a successful parse grants no authorization to access a resource or
-field.
+A `QueryAllowList` can restrict include paths, fieldset names and sort fields (regardless of
+direction) during parsing. Check the caller's access to resources and fields separately.
 
 ## Apply selection with policy
 
-Runtime policy and per-write selection have separate scopes:
-
-- **`RepresentationPolicy`** is configured once on `selectedApi` (see
-  [Representation policy](configuration.md#representation-policy)), allowing `articles` to include
-  `author` and permitting the fields `articles.title`, `articles.author`, and `people.name`.
-- **`RepresentationSelection`** (`selected.selection()`) belongs to one write operation and is
-  passed via `ResourceWriteOptions`.
-
-### Validate the selection before changing data
-
-Before a mutation, check the selection against the **declared response resource type**. Pass the
-element type for a collection or the unwrapped type for a nullable response, retaining any generic
-arguments. Use the same configured runtime and selection for the subsequent write.
-
-```java
-selectedApi.resources().validateRepresentation(ArticleWithAuthor.class, selected.selection());
-```
-
-This checks the primary fieldset, include paths and depth, then the fieldsets of every declared
-mapped type reached along those paths. It works without a DTO, including when a relationship will
-be null, empty, or hidden by a fieldset. Each reached mapping must accept the requested fields,
-even if two mappings share a wire type. Unreached fieldsets are ignored; terminal raw linkage
-supplies no target schema. Selection failures carry `include` or `fields[TYPE]` in
-`JsonApiMappingException.parameterName()`. A custom runtime without validation support throws
-`UnsupportedOperationException` even for an empty selection.
-
-Validation does not load relationships or predict runtime subtypes, values, missing materialized
-references, identity conflicts, or the actual included-resource count. Those checks remain with
-the write.
+The [configuration example](configuration.md#representation-policy) builds `selectedApi` once.
+Its policy allows clients to include the author and request `articles.title`, `articles.author`
+and `people.name`. Pass the client's selection to `ResourceWriteOptions` for this response.
 
 ### Include a related resource
 
-Suppose your application has already loaded article `"1"` and its author `ada`. Pass
-`selected.selection()` in `ResourceWriteOptions` when writing the response:
+Use `Person`, `ArticleWithAuthor` and `ArticleView` from
+[Resources](resources.md#write-relationships-read-linkage). For a single request to
+`GET /articles/1?include=author&fields[articles]=title,author`, check access and load the
+article and its author. Then write the response:
 
 ```java
 import com.kazforge.jsonapi.api.ResourceWriteOptions;
@@ -157,21 +122,11 @@ String json = selectedApi.resources().writeOne(article, options);
 }
 ```
 
-Compare this with the default write in
-[Resources](resources.md#write-relationships-read-linkage):
+The [ordinary article response](resources.md#write-relationships-read-linkage) already
+identifies Ada in `data.relationships.author.data`. Adding `include=author` gives the client
+her name too. Core writes the `Person` you supplied in `included[0]`.
 
-- **Relationship linkage (`data.relationships.author.data`):** Written whenever the `author`
-  relationship is selected on `articles`, even without `include=author`. It carries only the
-  target's `type` (`"people"`) and `id` (`"p1"`).
-- **Included resource (`included[0]`):** Added at the top level only because the request selected
-  `include=author` and `selectedApi`'s `IncludePolicy` allowed `articles` → `author`. It serializes
-  the `Person` instance (`ada`) that your application supplied on `article`.
-
-Inclusion never fetches related objects automatically; your application loads permitted objects
-before calling `writeOne` or `writeNullableOne`.
-
-When reading that compound document back with `readOneDocument`, the primary DTO and `included`
-resources stay separate:
+When you read the response, `readOneDocument` gives you both parts:
 
 ```java
 import com.kazforge.jsonapi.api.ResourceDocument;
@@ -185,23 +140,18 @@ ArticleView primaryArticle = result.resource();
 List<ResourceObject> included = result.included();
 ```
 
-`primaryArticle.author()` still contains only the `ResourceIdentifier` for `"people"` / `"p1"`.
-`included` contains the separate core `ResourceObject` carrying Ada's `"name"` attribute; the
-binder does not inject `included` entries into DTO relationship fields.
+`primaryArticle.author()` holds the identifier for `people` / `p1`. Look in `included`
+for the separate `ResourceObject` with Ada's name.
 
-!!! warning "Selection is not permission"
-    An include request cannot override application representation policy. Policy is not a substitute
-    for endpoint/resource/field authorization. Do not copy an unrestricted `allowAll()` policy into a
-    public endpoint merely to make a query work.
+!!! warning "Check access before loading related resources"
+    Authorize the requested resources and fields in your application. Keep the runtime policy
+    restrictive even if a broader `allowAll()` policy would let a particular query through.
 
 ### Omit attributes or relationships with sparse fieldsets
 
-A sparse fieldset (`fields[TYPE]`) filters the mapped attributes and relationships written for every
-resource of that JSON:API `type` across both `data` and `included`. Resource types not mentioned in
-`fields` keep all of their mapped attributes and relationships.
-
-When a client requests only the article's `title` and omits `author` (`?fields[articles]=title`,
-with no `include` parameter):
+To return just the title, ask for `?fields[articles]=title`. This fieldset applies to every
+article in `data` and `included`. Other types keep all their mapped fields unless the client
+supplies a fieldset for them too.
 
 ```java
 JsonApiQuery titleOnlyQuery = parser.parseRaw("?fields[articles]=title");
@@ -229,9 +179,8 @@ Because `author` is omitted from `fields[articles]`, the writer skips `article.a
 }
 ```
 
-Conversely, selecting only the relationship (`?fields[articles]=author`) omits `title`. Because no
-attributes remain selected on `articles`, `"attributes"` is omitted and only `"relationships"` is
-written:
+To return the author identifier alone, request `?fields[articles]=author`.
+The response omits `attributes` because the client selected only a relationship.
 
 ```java
 JsonApiQuery authorOnlyQuery = parser.parseRaw("?fields[articles]=author");
@@ -283,10 +232,9 @@ String combinedJson = selectedApi.resources().writeOne(
 );
 ```
 
-`fields[articles]=title` removes `"relationships"` from the primary article, while `include=author`
-still traverses `article.author()` and writes Ada's `"people"` resource in `included` (if the query
-also supplied `fields[people]=name` or `fields[people]=`, that fieldset would filter the included
-`"people"` resource independently):
+The client gets the article title and Ada's details. The article itself has no
+`relationships` member. A separate `fields[people]` parameter would control which fields
+appear on Ada's resource:
 
 ```json
 {
@@ -309,22 +257,48 @@ also supplied `fields[people]=name` or `fields[people]=`, that fieldset would fi
 }
 ```
 
-During `writeOne`, the mapper records that `fields[articles]=title` removed the `"author"` linkage,
-so write-time validation permits `"people"` / `"p1"` in `included` under the JSON:API 1.1
-sparse-fieldset exemption to full linkage. When reading a raw JSON string later, default document
-validation has no record of the write-time fieldset and rejects unlinked `included` resources with
-`FULL_LINKAGE_VIOLATION` unless you read the document through `api.documents().read(...)` with
-`ValidationContext.defaults().withSparseFieldsetLinkageExemptions(...)` (see
-[Preserve document state](relationships-and-documents.md#preserve-document-state)).
+This is the [sparse fieldset exception to full linkage](https://jsonapi.org/format/1.1/#document-compound-documents).
+The writer knows why the link to Ada is missing. A reader given only the JSON lacks that
+information and reports `FULL_LINKAGE_VIOLATION`. If you know which links the fieldset removed,
+pass those exemptions to `ValidationContext.defaults().withSparseFieldsetLinkageExemptions(...)`
+when [reading the document](relationships-and-documents.md#preserve-document-state) with
+`api.documents().read(...)`.
 
 ### Include typed references {#including-typed-references}
 
-For a [typed resource reference](resources.md#typed-resource-references), the declared resource
-type defines the include path. Each non-null occurrence reached by a requested include must be
-materialized, even if a sparse fieldset omits the linkage or the same identity is already
-available elsewhere in the document. An identity-only occurrence fails the write with
-`INCLUDED_RESOURCE_NOT_MATERIALIZED`. An otherwise empty requested relationship still produces
-`"included": []` when there are no other included resources.
+With [typed references](resources.md#typed-resource-references), the declared resource type
+defines the include path. Supply the full resource at every non-null reference along that path,
+even if a fieldset hides the link or the same person appears elsewhere in the document.
+An ID alone fails the write with `INCLUDED_RESOURCE_NOT_MATERIALIZED`. If the requested
+relationship is empty and there are no other resources to include, the response has `"included": []`.
+
+### Validate the selection before changing data
+
+Suppose a client misspells `include=author` as `include=auther` on a PATCH request.
+If you wait until you write the response to check the path, the edit may already be saved. Validate the selection **before saving**. Here's the check for the valid
+`include=author` selection from the example above:
+
+```java
+selectedApi.resources().validateRepresentation(ArticleWithAuthor.class, selected.selection());
+```
+
+Pass the declared response type, keeping any generic arguments. For a collection use its
+element type. For a nullable response use the underlying type. Reuse this runtime and selection
+when you write the response.
+
+| When | What gets checked |
+| --- | --- |
+| Before saving | The primary fieldset, include paths, depth and fieldsets on each mapped type along those paths |
+| When writing | Runtime subtypes and values, missing related objects, identity conflicts and the actual number of included resources |
+
+The first check needs only the declared types. It works even if a relationship will be null,
+empty or hidden by a fieldset. If two mappings share a JSON:API type, both must accept the
+requested fields when the paths reach both. Core skips fieldsets for types outside those
+paths. A raw identifier at the end of a path supplies no target schema.
+
+For a selection error, `JsonApiMappingException.parameterName()` identifies `include` or
+`fields[TYPE]`. A custom runtime without this check throws `UnsupportedOperationException`
+even for an empty selection.
 
 ## What stays with the application
 
@@ -334,12 +308,11 @@ available elsewhere in the document. An identity-only occurrence fails the write
 | `sort` | Ordered field/direction values | Map permitted names to actual query ordering |
 | `page`, `filter`, unknown parameters | Ordered opaque value lists | Define semantics, validate values, execute queries |
 
-Parsing preserves repeated opaque values and encounter order. It does not calculate page links,
-interpret filters, run sorting, or choose an HTTP status. Query failures use `JsonApiQueryException`
-with `diagnostic()` and an optional `parameterName()`, separate from document/mapping failures.
-See [query attribution](diagnostics.md#query-parameters) for decoded parameter names and
-[application-owned error responses](diagnostics.md#build-an-application-owned-error-response) for
-selective use of `source.parameter`.
+The parser keeps repeated values for opaque parameters in request order. Your application
+builds page links and chooses HTTP statuses. On a parse failure, check
+`JsonApiQueryException.diagnostic()` and [`parameterName()`](diagnostics.md#query-parameters).
+See [Build an error response](diagnostics.md#build-an-application-owned-error-response)
+for an example that returns `source.parameter`.
 
 <!-- x-release-please-start-version -->
 See [`JsonApiQueryParser`](https://www.javadocs.dev/com.kazforge/jsonapi-java-query/1.2.0/com/kazforge/jsonapi/query/JsonApiQueryParser.html)

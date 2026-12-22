@@ -115,11 +115,11 @@ For a [create request](https://jsonapi.org/format/1.1/#crud-creating) without an
 [`writeCreateDocument`](resources.md#author-a-create-document) or
 [`readCreate`](resources.md#read-an-incoming-create-request).
 
-## Configure a runtime
+## Reuse your Jackson mapper {#configure-a-runtime}
 
 If you already have a Jackson 3 `JsonMapper`, pass it to `JsonApiJackson3.jsonApi(mapper)`
 in the [example above](#read-and-write-an-article). [Configure Jackson](configuration.md)
-first: it controls property visibility, attribute names, and value conversion.
+before creating `api` so the example uses your property names and value conversions.
 The factory leaves your mapper unchanged. Create `api` once and reuse it across threads.
 
 ## What the dependency includes {#choose-an-artifact}
@@ -140,7 +140,8 @@ for the current baseline.
 
 ## API reference and next steps
 
-Continue with [Resources](resources.md) to add an author or write a collection of articles.
+In [Resources](resources.md), you'll read a `POST /articles` request, assign the new article an ID
+and add an author.
 For direct access to the document model, see
 [Relationships and documents](relationships-and-documents.md#ordinary-or-advanced).
 

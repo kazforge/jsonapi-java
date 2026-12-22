@@ -5,38 +5,34 @@ description: "Configure jsonapi-java with Jackson 3: identifier conversion, rela
 
 # Configure the JSON:API Jackson runtime {#configuration}
 
-Use `JsonApiJackson3.jsonApi(mapper)` for the [default runtime](getting-started.md#configure-a-runtime):
-default identifier conversion and built-in relationship identifier targets, with include requests
-denied, no link decorators, and no default `jsonapi` object. Use `JsonApiJackson3.builder(mapper)`
-to change those choices through its five optional application-lifetime settings.
+If the [first example](getting-started.md#configure-a-runtime) already gives you the JSON you
+want, keep `JsonApiJackson3.jsonApi(mapper)`. It uses the built-in ID conversions and relationship
+types. By default, Core declines include requests and leaves links and `jsonapi` out of the
+document unless you supply them.
+
+Use `JsonApiJackson3.builder(mapper)` to change those defaults. For example, you can allow
+clients to [include the article's author](#representation-policy) or
+[add a self link](#resource-link-decorators) to each article.
 
 ## Choose the configuration scope
 
-| Application-lifetime runtime | One operation or request |
-|------------------------------|--------------------------|
-| Configured native Jackson `JsonMapper` | Include paths and sparse fieldsets |
-| Identifier conversion and custom linkage mappers | `ResourceWriteOptions` selection and document envelope |
-| Representation policy and traversal limits | Expected update endpoint identity |
-| Resource link decorators and optional `jsonapi.version` default | Explicit document read/validation context |
+| Configure once | Supply with each request |
+| --- | --- |
+| Jackson naming and conversion rules | Which fields and related resources the client requested |
+| ID conversion and relationship mappers | Document links, metadata and version overrides |
+| Allowed fields, includes and traversal limits | The expected type and ID for an update |
+| Link decorators and the default document version | How to interpret and validate the document |
 
-Configure Jackson and shared collaborators before constructing the runtime. Reuse the resulting
-immutable, thread-safe `JsonApi` across requests. Callbacks are retained and reused across calls;
-keep them safe for concurrent invocation and keep mutable request state outside them. Use the
-mutable builder only during setup.
+Build `JsonApi` once and share it across threads. Configure the mutable builder during setup.
+The runtime reuses your callbacks, so make them thread-safe and keep request data out of them.
 
-The sections below are **independent recipes**, not cumulative steps in an all-options runtime.
-Start each recipe with a fresh `builder` from the bootstrap setup below, and reuse the
-[`Article` record](getting-started.md#read-and-write-an-article) and the
-[article/people relationship DTOs](resources.md#write-relationships-read-linkage) unless a recipe
-declares its own DTO. Output JSON is formatted for readability.
+Each example starts with a fresh `builder` from the next section. Reuse
+[`Article`](getting-started.md#read-and-write-an-article) and the
+[author records](resources.md#write-relationships-read-linkage) where needed.
 
 ## Configure Jackson first
 
-Jackson controls property discovery, visibility, JSON property names, creators, mix-ins,
-serializers/deserializers, and value conversion. JSON:API annotations assign member roles to those
-properties. Jackson-ignored properties stay ignored, and attributes require role annotations.
-
-Suppose an article DTO includes a multi-word `bodyText` attribute:
+Suppose clients expect `body_text` for the `bodyText` attribute of this draft:
 
 ```java
 import com.kazforge.jsonapi.annotation.JsonApiAttribute;
@@ -51,8 +47,7 @@ public record ArticleDraft(
 ) {}
 ```
 
-To expose `bodyText` as `body_text` on the wire, configure Jackson's naming strategy before
-creating the builder or runtime:
+Set the naming strategy before passing the mapper to the builder:
 
 ```java
 import com.kazforge.jsonapi.api.JsonApi;
@@ -71,8 +66,7 @@ String draftJson = api.resources().writeOne(draft);
 ```
 
 With no optional builder settings, `builder.build()` uses the same defaults as
-`JsonApiJackson3.jsonApi(mapper)`. Default Jackson naming would write `bodyText` as `"bodyText"`;
-with `SNAKE_CASE`, `draftJson` uses `"body_text"`:
+`JsonApiJackson3.jsonApi(mapper)`. With `SNAKE_CASE`, `draftJson` looks like this:
 
 ```json
 {
@@ -87,24 +81,24 @@ with `SNAKE_CASE`, `draftJson` uses `"body_text"`:
 }
 ```
 
-Reading `draftJson` with `api.resources().readOne(draftJson, ArticleDraft.class)` binds
-`"body_text"` back to `bodyText`. Sparse-fieldset selections and representation-policy allowances
-must then use the wire name `body_text`, not the Java property name `bodyText`. Register
-application value serializers and deserializers on Jackson before runtime construction too;
-attribute conversion follows that configured mapper rather than a separate JSON:API conversion rule.
+Reading `draftJson` with `api.resources().readOne(draftJson, ArticleDraft.class)` maps
+`body_text` back to `bodyText`. Use the JSON name `body_text` in sparse fieldsets and
+field policies.
 
-Runtime construction derives the mappers it needs **without mutating the caller mapper**. Finish
-configuration first; do not rely on later caller-mapper changes propagating to an existing runtime.
+Jackson decides which properties are visible and how to create objects. Annotate each
+attribute you want to expose. JSON:API annotations cannot restore a property Jackson ignores.
+
+Configure mix-ins, serializers and deserializers before creating the runtime. Core derives its
+own mappers from yours, leaving the original unchanged. If you change the mapper later,
+create a new runtime to pick up the changes.
 
 ## Identifier conversion
 
-The default `identifierConverter` calls `toString()` on writes. On reads it returns the wire string
-unchanged, then the binder uses configured Jackson to coerce it to the declared Java identity type.
-For a [UUID resource id](resources.md#use-a-uuid-in-the-dto), Jackson already accepts the
-standard UUID string. Keep the default unless your application needs a different wire format.
+For a [UUID](resources.md#use-a-uuid-in-the-dto), keep the default converter.
+It calls `toString()` on writes and passes the JSON string to Jackson on reads.
+Jackson converts that string to the declared Java type.
 
-For example, an application can expose its internal identifier `"7"` as `"ref-7"` on the wire.
-Supply both directions, not just a write-side conversion:
+If clients know article `"7"` as `"ref-7"`, teach the runtime how to convert it in both directions:
 
 ```java
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
@@ -149,26 +143,23 @@ Read that document back into `Article`:
 Article readBack = api.resources().readOne(refJson, Article.class);
 ```
 
-`readBack.id()` is `"7"`, while `readBack.title()` is `"Working with JSON:API"`. On writes, the
-converter formats `id` and `lid` values extracted from mapped domain objects—including related
-domain objects written as relationship linkage—while direct `ResourceIdentifier` linkage keeps its
-supplied wire identifiers unchanged. On reads and PATCH binding, the configured `parse` method
-applies to mapped resource `id` and `lid` properties; reading relationship linkage into
-`ResourceIdentifier` keeps the wire identifiers without invoking `parse`. `id` and `lid` remain
-separate protocol roles with no fallback between them. Choose a format appropriate for every mapped
-domain identity on that runtime, not an article-only prefix on a runtime also used for people.
+`readBack.id()` is `"7"` and `readBack.title()` is `"Working with JSON:API"`.
+Choose a format that works for every resource sharing this runtime, including people.
 
-[Typed resource references](resources.md#typed-resource-references) use the same converter to
-format either variant's persistent ID. Input binding checks the declared resource's wire type,
-then passes the parsed ID through that resource's configured Jackson ID-property deserializer
-or coercion. No linkage mapper registration is needed.
+| Where the ID appears | How Core converts it |
+| --- | --- |
+| Mapped `id` and `lid` properties | Formats each separately on writes, including related objects. Calls `parse` on reads and PATCH binding. Neither ID substitutes for the other. |
+| Raw `ResourceIdentifier` | Keeps the supplied strings in both directions. |
+| [Typed reference](resources.md#typed-resource-references) | Formats the persistent ID for both variants. On input, checks the resource type and passes the parsed ID to Jackson for conversion using the target's ID property. |
+
+Typed references work with the converter alone. Register a linkage mapper if you want to
+bind the identifier to a class of your own.
 
 ## Custom relationship linkage targets
 
-The `linkageMappers` registry is empty by default. Flat reads can use `ResourceIdentifier` and its
-built-in optional/collection/array shapes. Register a mapper when an application DTO instead needs
-its own reference type—for example, an `AuthorReference`, not a fully loaded `Person`. Each public
-record below is a separate Java type, normally declared in its own file:
+The default reader supports `ResourceIdentifier`, including optional values, collections
+and arrays. Suppose your service expects an `AuthorReference`. Define the two records below
+in separate files:
 
 ```java
 import com.kazforge.jsonapi.annotation.JsonApiAttribute;
@@ -212,17 +203,13 @@ ArticleReferenceView view = api.resources().readOne(
 AuthorReference author = view.author();
 ```
 
-`author` is `new AuthorReference("people", "p1")` instead of a `ResourceIdentifier`. Registration
-is keyed by the relationship target class (`AuthorReference.class`), not the owning article class
-or the wire resource type. This mapper is deliberately for to-one author references; support other
-linkage shapes explicitly if you use the same target in to-many properties.
+`author` now holds `new AuthorReference("people", "p1")`. Register the mapper under the Java
+type you want back, here `AuthorReference.class`. This example handles one author. To use
+the same class for co-authors, handle to-many linkage too.
 
-This is the only builder setting whose callback uses a Jackson-specific type: `targetType` is
-Jackson's `tools.jackson.databind.JavaType`, even when the lambda does not use it. The mapper converts
-relationship identifiers into DTO values on reads and when binding PATCH changes. It neither
-serializes relationships on writes nor reads `included` or fetches related objects. Your application
-owns any lookup; use representation selection and policy to include already available author objects
-on writes.
+The mapper converts relationship identifiers on reads and when binding PATCH requests.
+Its `targetType` argument is a Jackson `tools.jackson.databind.JavaType`. To return an author's
+details, load the person in your application and include them when writing the response.
 
 ## Representation policy
 
@@ -236,13 +223,12 @@ limits. Policy controls what a request may select; pass the actual selection sep
 | `maxIncludeDepth` | `10` | Maximum number of segments in an include path (`author` is 1; `author.articles` is 2) |
 | `maxIncludedResources` | `100` | Maximum distinct resources emitted in `included`, not the primary-resource count |
 
-Both limits accept zero but reject negative values. Depth zero rejects any nonempty include path;
-count zero permits no included resources. Exceeding a limit fails mapping rather than silently
-truncating the response. Repeated encounters of the same included identity do not consume another
-slot.
+Both limits must be zero or greater. A depth of zero rules out nonempty include paths.
+A count of zero rules out included resources. Core counts each identity once and fails
+the write if a limit is exceeded.
 
-For the [article/people model](resources.md#write-relationships-read-linkage), allow one-hop author
-inclusion and a small requested field vocabulary:
+For the [article example](resources.md#write-relationships-read-linkage), allow clients to
+include an author and request the article title, author relationship and person's name:
 
 ```java
 import com.kazforge.jsonapi.representation.FieldAllowance;
@@ -266,30 +252,26 @@ RepresentationPolicy policy = RepresentationPolicy.defaults()
 JsonApi selectedApi = builder.representationPolicy(policy).build();
 ```
 
-Before this change, `include=author` fails under the default deny-includes policy. Now that request
-is permitted, and `fields[articles]=title,author` is permitted too. Without an include selection,
-the author is still only linkage, not an included resource. See
-[apply selection with policy](query-and-representation.md#apply-selection-with-policy) to pass a
-parsed selection to `selectedApi` and observe the resulting JSON document.
+Clients can now request `include=author&fields[articles]=title,author`. Without `include`,
+the `author` relationship still carries Ada's identifier. [Write a response](query-and-representation.md#apply-selection-with-policy)
+using `selectedApi` to see both the article and its author.
 
-Include allowances pair the **owning resource type** with the relationship's **wire name**. A nested
-path needs permission at every segment: `author.articles` would also need the `people` / `articles`
-allowance and a depth of at least 2. Field allowances pair resource type with field wire name.
-An unknown or denied requested name fails rather than being silently removed. Inclusion traverses
-the objects your application supplies.
+Each step in a path needs permission. To support `author.articles`, also allow `articles`
+on `people` and raise the depth limit to at least two. Use the JSON names for relationships
+and fields. Core rejects unknown or denied names.
 
-!!! warning "Field policy is not global redaction or authorization"
-    Field policy checks only names in a supplied sparse fieldset. **With no fieldset, mapped fields
-    are still written**, even with `FieldPolicy.denyAll()`. An explicitly empty fieldset selects no
-    attributes or relationships and performs no per-field checks. Identity and resource meta are
-    separate from field selection. Use appropriate DTOs and application authorization for sensitive
-    data; do not use a field allow-list as an unconditional output filter.
+!!! warning "Authorize access before writing the response"
+    Field policy checks only the names the client requests. **Omitting the fieldset writes
+    all mapped fields**, even with `FieldPolicy.denyAll()`. Choose a DTO that exposes only
+    data this caller can see.
+
+    An empty fieldset selects no attributes or relationships, so there are no field names
+    to check. Identity and resource metadata are independent of the fieldset.
 
 ## Resource link decorators
 
-The `decorators` registry is empty by default. Use it when mapped resources need application-owned
-links without putting endpoint construction into DTO annotations. For the `Article` from
-[getting started](getting-started.md#read-and-write-an-article):
+To add `/articles/1` as a self link to the [article](getting-started.md#read-and-write-an-article),
+register a decorator for `Article.class`. The registry starts empty.
 
 ```java
 import com.kazforge.jsonapi.core.model.Link;
@@ -329,15 +311,16 @@ Writing article `"1"` now adds a resource-level `links` object inside `data`:
 }
 ```
 
-This example assumes path-safe article IDs; your application owns URI construction and encoding.
+This example assumes IDs are safe to use in a URL path. Encode other IDs when building the URI.
+The registry matches the exact raw Java class, so register subclasses separately.
 
-Lookup is an exact match on the effective raw domain class; subclasses need their own registration.
-Decoration is additive and limited to resource links and links on already-mapped relationships. It
-does not create relationships or change linkage, meta, inclusion, or document-level links.
+Decorators add links to resources and existing relationships. They leave linkage, metadata,
+inclusion and document links unchanged. To create a relationship containing only links,
+use the [document model](relationships-and-documents.md#links-only-and-meta-only-relationships).
 
-Relationship decoration keys use the **logical Java/Jackson property identity**, unlike representation
-selections and allowances. For a property `author` renamed to `article-author` on the wire, use
-`author` in `ResourceDecoration.builder().relationship(...)`; mapping resolves the wire name.
+For a Java property `author` exposed as `article-author`, use `author` in
+`ResourceDecoration.builder().relationship(...)`. Use `article-author` in fieldsets and
+include paths.
 
 ## Optional document version default
 
@@ -372,14 +355,9 @@ String versionedJson = api.resources().writeOne(
 This default applies to `api.resources()` writes, including collections and create/update authoring.
 `api.documents()` and `api.relationships()` writes do not inherit this default.
 
-A per-write `DocumentEnvelope` can either inherit or replace that configured default:
-
-- When the envelope's `jsonapi` component is absent (`null`)—such as `ResourceWriteOptions.defaults()`
-  or an envelope that supplies only `meta` or `links`—the write inherits the configured
-  `{"version": "1.1"}` default.
-- When the envelope supplies an explicit `JsonApiObject`, it replaces the configured default
-  completely (with no merge). For example, `JsonApiObject.empty()` writes an empty `jsonapi`
-  object for that call:
+A `DocumentEnvelope` with only `links` or `meta` inherits the default, as does
+`ResourceWriteOptions.defaults()`. Supplying a `JsonApiObject` replaces the whole default
+for that write. For example, pass `JsonApiObject.empty()` to return an empty object:
 
 ```java
 import com.kazforge.jsonapi.api.ResourceWriteOptions;
@@ -393,28 +371,23 @@ ResourceWriteOptions options = ResourceWriteOptions.defaults()
 String json = api.resources().writeOne(new Article("1", "Working with JSON:API"), options);
 ```
 
-In `json`, the top-level `"jsonapi"` member is `{}` rather than `{"version": "1.1"}`, while
-`"data"` is unchanged.
+The result contains `"jsonapi": {}` with the same `data`. The version describes the JSON:API
+protocol. Your HTTP layer handles content negotiation, extensions and profiles separately.
 
-`jsonapi.version` advertises the document's protocol version. It does not configure the library
-artifact version, business API versioning, HTTP content negotiation, or extension/profile support.
+## Choose options for one request {#supply-operation-scoped-values-at-the-call}
 
-## Supply operation-scoped values at the call
-
-`ResourceWriteOptions` carries selection and envelope; representation policy belongs to the runtime.
-Its defaults leave include requests, fieldsets, and envelope members absent. Omitted selections
-remain distinct from explicitly empty requests.
-
-Keep task details on their owning pages:
+`ResourceWriteOptions.defaults()` leaves the selection and document members unspecified.
+An explicit empty fieldset or include request has its own meaning. These examples show where
+to supply each option:
 
 | Per-operation value | Task |
 |---------------------|------|
 | Include paths, sparse fieldsets, and `ResourceWriteOptions` | [Apply selection with policy](query-and-representation.md#apply-selection-with-policy) |
-| Document links, meta, and explicit `jsonapi` | [Top-level state](resources.md#top-level-state) |
-| Expected identity for update writes | [Author an update document](resources.md#author-an-update-document) |
+| Document links, meta, and explicit `jsonapi` | [Add metadata and links](resources.md#top-level-state) |
+| Expected identity for update writes | [Build an update request](resources.md#author-an-update-document) |
 | Expected identity for validated PATCH reads | [Validate endpoint identity](patches.md#validate-endpoint-identity) |
 | Explicit document read/validation context | [Preserve document state](relationships-and-documents.md#preserve-document-state) |
 
 For requirements beyond these `JsonApi` settings, see
-[choose an application or Jackson-specific API](relationships-and-documents.md#ordinary-or-advanced)
+[Which API should I use?](relationships-and-documents.md#ordinary-or-advanced)
 and the relevant Javadoc.
