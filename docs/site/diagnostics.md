@@ -72,9 +72,6 @@ diagnosis and review them for sensitive data before logging.
 
 ### Reading a document
 
-With Jackson 3, `UncheckedIOException` means the input stream failed. Handle it separately
-from invalid request data.
-
 [`CodecFailureCategory`][codec-category] distinguishes decoding from validation.
 For `MALFORMED_JSON`, `UNEXPECTED_TOKEN` and `DUPLICATE_MEMBER`, `ruleCode()` is `null`.
 For `LOCAL_VALIDATION` and `AGGREGATE_VALIDATION`, check the [validation rule][validation-code].
@@ -82,6 +79,10 @@ For `LOCAL_VALIDATION` and `AGGREGATE_VALIDATION`, check the [validation rule][v
 For example, the [create request](resources.md#read-an-incoming-create-request) has no ID.
 Reading it with `readOne` instead of `readCreate` gives `AGGREGATE_VALIDATION` and
 `RESOURCE_ID_REQUIRED` at `/data/id`. That path names the **missing** member.
+
+If `readCreate` throws `UncheckedIOException` while reading the body of `POST /articles`,
+the input stream failed. This can happen even after the closing `}` of a valid document,
+so don't report `MALFORMED_JSON` to the client.
 
 ### Mapping a resource
 

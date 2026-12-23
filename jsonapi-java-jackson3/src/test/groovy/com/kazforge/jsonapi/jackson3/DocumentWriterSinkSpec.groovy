@@ -5,7 +5,6 @@ import java.io.OutputStream
 import java.io.Writer
 import java.nio.charset.StandardCharsets
 
-import tools.jackson.core.JacksonException
 import tools.jackson.databind.json.JsonMapper
 
 import com.kazforge.jsonapi.core.model.Attributes
@@ -215,7 +214,7 @@ class DocumentWriterSinkSpec extends Specification {
     mapper.readTree(out.bytes()) == mapper.readTree('{"meta":{"count":2}}')
   }
 
-  def "writer leaves caller-owned sinks open when emission fails"() {
+  def "writer preserves the I/O cause and leaves caller-owned sinks open"() {
     given:
     def writer = JsonApiJackson3.writer(JsonMapper.builder().build(), ValidationContext.defaults())
     def document = JsonApiDocument.withMeta(Meta.of([count: 1]))
@@ -226,14 +225,18 @@ class DocumentWriterSinkSpec extends Specification {
     writer.writeValue(stream, document)
 
     then:
-    thrown(JacksonException)
+    def streamFailure = thrown(UncheckedIOException)
+    streamFailure.cause.is(stream.failure)
+    !streamFailure.message.contains('private')
     !stream.closed
 
     when:
     writer.writeValue(chars, document)
 
     then:
-    thrown(JacksonException)
+    def charsFailure = thrown(UncheckedIOException)
+    charsFailure.cause.is(chars.failure)
+    !charsFailure.message.contains('private')
     !chars.closed
   }
 
@@ -293,16 +296,17 @@ class DocumentWriterSinkSpec extends Specification {
   }
 
   private static final class FailingCloseTrackingOutputStream extends OutputStream {
+    final IOException failure = new IOException('private sink detail')
     boolean closed
 
     @Override
     void write(int value) throws IOException {
-      throw new IOException('synthetic output failure')
+      throw failure
     }
 
     @Override
     void write(byte[] source, int offset, int length) throws IOException {
-      throw new IOException('synthetic output failure')
+      throw failure
     }
 
     @Override
@@ -312,11 +316,12 @@ class DocumentWriterSinkSpec extends Specification {
   }
 
   private static final class FailingCloseTrackingWriter extends Writer {
+    final IOException failure = new IOException('private sink detail')
     boolean closed
 
     @Override
     void write(char[] source, int offset, int length) throws IOException {
-      throw new IOException('synthetic writer failure')
+      throw failure
     }
 
     @Override

@@ -9,11 +9,13 @@ import java.io.FilterOutputStream;
 import java.io.FilterWriter;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 import tools.jackson.core.JsonGenerator;
+import tools.jackson.core.exc.JacksonIOException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -30,7 +32,9 @@ import tools.jackson.databind.json.JsonMapper;
  * share one composition path.
  *
  * <p>Caller-provided {@link OutputStream} and {@link Writer} sinks remain caller-owned and are
- * never closed. The caller owns the buffering and flushing lifecycle of layers it supplies.
+ * never closed. The caller owns the buffering and flushing lifecycle of layers it supplies. An
+ * {@link IOException} from either sink is the cause of an {@link UncheckedIOException}. Other
+ * Jackson serialization failures propagate unchanged.
  */
 public final class JsonApiDocumentWriter {
 
@@ -79,7 +83,7 @@ public final class JsonApiDocumentWriter {
     Objects.requireNonNull(out, "out");
     Objects.requireNonNull(document, DOCUMENT_PARAM);
     validator.validate(document, context);
-    mapper.writeValue(nonClosing(out), document);
+    writeToSink(() -> mapper.writeValue(nonClosing(out), document));
   }
 
   /**
@@ -91,7 +95,7 @@ public final class JsonApiDocumentWriter {
     Objects.requireNonNull(out, "out");
     Objects.requireNonNull(document, DOCUMENT_PARAM);
     validator.validate(document, context);
-    mapper.writeValue(nonClosing(out), document);
+    writeToSink(() -> mapper.writeValue(nonClosing(out), document));
   }
 
   /**
@@ -129,7 +133,8 @@ public final class JsonApiDocumentWriter {
    */
   public void writeValue(OutputStream out, MappedDocument mapped) {
     Objects.requireNonNull(out, "out");
-    mapper.writeValue(nonClosing(out), validatedDocument(mapped));
+    JsonApiDocument document = validatedDocument(mapped);
+    writeToSink(() -> mapper.writeValue(nonClosing(out), document));
   }
 
   /**
@@ -140,7 +145,8 @@ public final class JsonApiDocumentWriter {
    */
   public void writeValue(Writer out, MappedDocument mapped) {
     Objects.requireNonNull(out, "out");
-    mapper.writeValue(nonClosing(out), validatedDocument(mapped));
+    JsonApiDocument document = validatedDocument(mapped);
+    writeToSink(() -> mapper.writeValue(nonClosing(out), document));
   }
 
   /**
@@ -151,6 +157,14 @@ public final class JsonApiDocumentWriter {
   public void writeValue(JsonGenerator generator, MappedDocument mapped) {
     Objects.requireNonNull(generator, "generator");
     mapper.writeValue(generator, validatedDocument(mapped));
+  }
+
+  private static void writeToSink(Runnable write) {
+    try {
+      write.run();
+    } catch (JacksonIOException ex) {
+      throw new UncheckedIOException("Failed to write JSON:API document", ex.getCause());
+    }
   }
 
   /**

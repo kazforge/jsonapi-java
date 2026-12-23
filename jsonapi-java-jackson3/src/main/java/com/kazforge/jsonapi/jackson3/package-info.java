@@ -15,10 +15,10 @@
  * authoritative for property discovery, external names, and value conversion; JSON:API annotations
  * assign semantic roles.
  *
- * <p>Advanced and Level-1 APIs leave caller-owned streams open. An {@link java.io.IOException} from
- * an input stream is the cause of an {@link java.io.UncheckedIOException}. Malformed JSON raises a
- * {@link com.kazforge.jsonapi.diagnostic.JsonApiDocumentReadException}. Output stream failures
- * propagate as {@link tools.jackson.core.JacksonException}.
+ * <p>Advanced and Level-1 APIs leave caller-owned streams and writers open. If a read or write
+ * fails with an {@link java.io.IOException}, the adapter throws {@link
+ * java.io.UncheckedIOException} with the original exception as its cause. Malformed JSON raises
+ * {@link com.kazforge.jsonapi.diagnostic.JsonApiDocumentReadException}.
  *
  * <p>Shared document, mapping, representation, PATCH, and diagnostic contracts live in {@link
  * com.kazforge.jsonapi}.

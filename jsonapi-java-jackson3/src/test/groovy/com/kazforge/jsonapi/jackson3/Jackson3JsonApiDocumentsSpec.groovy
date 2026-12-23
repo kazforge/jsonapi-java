@@ -10,11 +10,13 @@ import com.kazforge.jsonapi.document.DocumentReadContext
 import com.kazforge.jsonapi.fixtures.domainwrite.Article
 import com.kazforge.jsonapi.jackson3.CloseTrackingFixtures.TrackingInputStream
 import com.kazforge.jsonapi.jackson3.CloseTrackingFixtures.TrackingOutputStream
+import com.kazforge.jsonapi.mapping.MappedDocument
 import com.kazforge.jsonapi.representation.RepresentationPolicy
 import com.kazforge.jsonapi.representation.RepresentationSelection
 import spock.lang.Shared
 import spock.lang.Specification
-import tools.jackson.core.JacksonException
+import tools.jackson.core.StreamWriteConstraints
+import tools.jackson.core.exc.StreamConstraintsException
 import tools.jackson.core.io.IOContext
 import tools.jackson.core.io.InputDecorator
 import tools.jackson.core.json.JsonFactory
@@ -148,15 +150,37 @@ class Jackson3JsonApiDocumentsSpec extends Specification {
     'an invalid UCS-4 BOM' | ''            | [0, 0, 0xff, 0xfe] as byte[]
   }
 
-  def "stream write still reports a Jackson failure for a broken sink"() {
+  def "a failed output stream reports an I/O failure for #kind documents"() {
     given:
+    def document = JsonApiDocument.withMeta(Meta.of([count: 2]))
     def out = OutputStream.nullOutputStream()
     out.close()
 
     when:
-    jsonApi.documents().write(JsonApiDocument.withMeta(Meta.of([count: 2])), out)
+    jsonApi.documents().write(mapped ? new MappedDocument(document, Set.of()) : document, out)
 
     then:
-    thrown(JacksonException)
+    def failure = thrown(UncheckedIOException)
+    failure.cause instanceof IOException
+
+    where:
+    kind     | mapped
+    'plain'  | false
+    'mapped' | true
+  }
+
+  def "exceeding a Jackson write constraint remains a serialization failure"() {
+    given:
+    def constraints = StreamWriteConstraints.builder().maxNestingDepth(1).build()
+    def factory = JsonFactory.builder().streamWriteConstraints(constraints).build()
+    def api = JsonApiJackson3.jsonApi(JsonMapper.builder(factory).build())
+    def out = new TrackingOutputStream(new ByteArrayOutputStream())
+
+    when:
+    api.documents().write(JsonApiDocument.withMeta(Meta.of([count: 2])), out)
+
+    then:
+    thrown(StreamConstraintsException)
+    !out.closed
   }
 }
