@@ -190,6 +190,7 @@ public final class JsonApiDocumentWriter {
       public void write(int value) {
         try {
           out.write(value);
+          writeFailure = null;
         } catch (IOException ex) {
           writeFailure = new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
           throw writeFailure;
@@ -200,6 +201,7 @@ public final class JsonApiDocumentWriter {
       public void write(byte[] source, int offset, int length) {
         try {
           out.write(source, offset, length);
+          writeFailure = null;
         } catch (IOException ex) {
           writeFailure = new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
           throw writeFailure;
@@ -231,6 +233,7 @@ public final class JsonApiDocumentWriter {
       public void write(char[] source, int offset, int length) {
         try {
           delegate.write(source, offset, length);
+          writeFailure = null;
         } catch (IOException ex) {
           writeFailure = new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
           throw writeFailure;

@@ -281,6 +281,40 @@ class DocumentWriterSinkSpec extends Specification {
     ' '    | new StringWriter()          | new FailingCloseTrackingWriter()
   }
 
+  def "a successful decorator retry leaves a later flush failure visible to the caller"() {
+    given:
+    UncheckedIOException recovered
+    def decorator = [decorate: { IOContext context, output ->
+        try {
+          output.write(32)
+        } catch (UncheckedIOException failure) {
+          recovered = failure
+          sink.failWrite = false
+          output.write(32)
+        }
+        return output
+      }] as OutputDecorator
+    def factory = JsonFactory.builder().outputDecorator(decorator).build()
+    def writer = flushingWriter(JsonMapper.builder(factory))
+    def document = JsonApiDocument.withMeta(Meta.of([count: 1]))
+
+    when:
+    writer.writeValue(sink, document)
+
+    then:
+    def exception = thrown(UncheckedIOException)
+    exception.cause.is(sink.flushFailure)
+    recovered.cause.is(sink.failure)
+    recovered.suppressed.length == 0
+    !sink.closed
+
+    where:
+    sink << [
+      new FailingCloseTrackingOutputStream(),
+      new FailingCloseTrackingWriter()
+    ]
+  }
+
   def "a serializer's own I/O failure propagates unchanged when the output stream is healthy"() {
     given:
     def mapper = JsonMapper.builder().addMixIn(JsonApiDocument, DocumentMixIn).build()
@@ -371,8 +405,8 @@ class DocumentWriterSinkSpec extends Specification {
         '{"data":{"type":"articles","id":"1","attributes":{"title":"JSON:API paints my bikeshed!"}}}')
   }
 
-  private static JsonApiDocumentWriter flushingWriter() {
-    def mapper = JsonMapper.builder()
+  private static JsonApiDocumentWriter flushingWriter(JsonMapper.Builder builder = JsonMapper.builder()) {
+    def mapper = builder
         .disable(StreamWriteFeature.AUTO_CLOSE_TARGET)
         .enable(StreamWriteFeature.FLUSH_PASSED_TO_STREAM)
         .build()
