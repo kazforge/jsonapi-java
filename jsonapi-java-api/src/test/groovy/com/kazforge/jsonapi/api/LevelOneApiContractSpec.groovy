@@ -1,5 +1,7 @@
 package com.kazforge.jsonapi.api
 
+import com.kazforge.jsonapi.core.aggregate.ValidationContext
+import com.kazforge.jsonapi.core.model.JsonApiDocument
 import com.kazforge.jsonapi.core.model.JsonApiObject
 import com.kazforge.jsonapi.core.model.Links
 import com.kazforge.jsonapi.core.model.Meta
@@ -10,6 +12,7 @@ import com.kazforge.jsonapi.document.DocumentReadContext
 import com.kazforge.jsonapi.representation.RepresentationSelection
 import spock.lang.Specification
 
+import java.io.OutputStream
 import java.lang.reflect.Type
 import java.lang.reflect.InvocationHandler
 
@@ -193,6 +196,33 @@ class LevelOneApiContractSpec extends Specification {
     JsonApiPatches.getMethod("readCommand", String, Class) != null
     JsonApiPatches.getMethod("bindPatch", com.kazforge.jsonapi.core.model.JsonApiDocument, Class) != null
     JsonApiPatches.getMethod("bindCommand", com.kazforge.jsonapi.core.model.JsonApiDocument, Class) != null
+  }
+
+  def "context-aware document writes are additive defaults for custom implementations"() {
+    given:
+    def jsonMethod = JsonApiDocuments.getMethod("write", JsonApiDocument, ValidationContext)
+    def streamMethod = JsonApiDocuments.getMethod(
+        "write", JsonApiDocument, ValidationContext, OutputStream)
+    def legacy = [:] as JsonApiDocuments
+    def document = JsonApiDocument.withMeta(Meta.of([count: 2]))
+    def context = ValidationContext.defaults()
+
+    expect:
+    jsonMethod.isDefault()
+    streamMethod.isDefault()
+
+    when:
+    InvocationHandler.invokeDefault(legacy, jsonMethod, document, context)
+
+    then:
+    thrown(UnsupportedOperationException)
+
+    when:
+    InvocationHandler.invokeDefault(
+        legacy, streamMethod, document, context, new ByteArrayOutputStream())
+
+    then:
+    thrown(UnsupportedOperationException)
   }
 
   def "custom implementations fail closed for explicit representation validation"() {

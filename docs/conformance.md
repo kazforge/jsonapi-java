@@ -132,7 +132,7 @@ Schema provenance, pins, and fixture-specific invariants live in the
 | Homogeneous resource reads | supported | One-resource and collection operations are strict; incompatible primary shapes are not coerced |
 | Resource, create, and update writes | supported | Select the corresponding core validation usage; expected update identity is explicit |
 | Relationship operations | supported | Separate strict to-one, explicit-null, and to-many linkage documents |
-| Raw document operations | supported | Preserve explicit semantic read context and validate before writing |
+| Raw document operations | supported | Preserve explicit semantic read and write validation contexts and validate before writing |
 | PATCH projections | supported | Typed DTO and low-level command paths |
 | Runtime versus operation configuration | supported | Policy, decoration, linkage, identifier conversion, and optional defaults are application-lifetime; selection and envelopes are per operation |
 | Caller mapper ownership | supported | Runtimes do not mutate configured mapper instances |
