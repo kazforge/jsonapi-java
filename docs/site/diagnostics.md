@@ -80,6 +80,10 @@ For example, the [create request](resources.md#read-an-incoming-create-request) 
 Reading it with `readOne` instead of `readCreate` gives `AGGREGATE_VALIDATION` and
 `RESOURCE_ID_REQUIRED` at `/data/id`. That path names the **missing** member.
 
+If `readCreate` throws `UncheckedIOException` while reading the body of `POST /articles`,
+the input stream failed. This can happen even after the closing `}` of a valid document,
+so don't report `MALFORMED_JSON` to the client.
+
 ### Mapping a resource
 
 Even a valid document can fail to bind to a Java class. Look up the
@@ -164,7 +168,7 @@ See [query parsing](query-and-representation.md) for examples.
 
 ### Numeric source positions
 
-Every document read failure has a [`SourceLocation`][source-location]. It contains only
+Every `JsonApiDocumentReadException` has a [`SourceLocation`][source-location]. It contains only
 numbers, so you can locate a problem without recording the payload. Check `lineNumber()`,
 `columnNumber()`, `charOffset()` and `byteOffset()` individually. A negative value means
 that position is unavailable.

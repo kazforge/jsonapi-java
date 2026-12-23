@@ -185,6 +185,11 @@ String responseJson = api.documents().write(document);
 This time [`data` is absent](#null-to-one-linkage). `hasDataMember()` returns `false`,
 `data()` returns Java `null` and `meta()` holds the total.
 
+If your HTTP client gives you an `InputStream`, you can read the response directly
+with `api.documents().read(in, resourceContext)`. To write the document to an
+`OutputStream`, use `api.documents().write(document, out)`. The Jackson 3 adapter
+leaves both streams open and throws `UncheckedIOException` if either stream fails.
+
 ### Read a relationship with top-level links
 
 An object with only `type` and `id` could be a resource or an identifier. An empty array
@@ -412,8 +417,6 @@ a status, public message and source when a library call fails.
 | Bind primary and included resources to different DTO classes | Jackson 3 typed document reader with a `ResourceTypeRegistry` |
 
 The typed document reader binds included resources separately from DTO relationships.
-`JsonApi` leaves your streams open. With Jackson 3, an I/O failure during
-`api.documents().write(document, out)` raises a `JacksonException`.
 
 <!-- x-release-please-start-version -->
 The Jackson-specific factories are on

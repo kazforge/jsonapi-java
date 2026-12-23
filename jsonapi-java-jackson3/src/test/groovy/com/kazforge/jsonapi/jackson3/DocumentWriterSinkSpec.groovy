@@ -5,7 +5,15 @@ import java.io.OutputStream
 import java.io.Writer
 import java.nio.charset.StandardCharsets
 
-import tools.jackson.core.JacksonException
+import tools.jackson.core.JsonGenerator
+import tools.jackson.core.StreamWriteFeature
+import tools.jackson.core.exc.JacksonIOException
+import tools.jackson.core.io.IOContext
+import tools.jackson.core.io.OutputDecorator
+import tools.jackson.core.json.JsonFactory
+import tools.jackson.databind.SerializationContext
+import tools.jackson.databind.ValueSerializer
+import tools.jackson.databind.annotation.JsonSerialize
 import tools.jackson.databind.json.JsonMapper
 
 import com.kazforge.jsonapi.core.model.Attributes
@@ -215,7 +223,7 @@ class DocumentWriterSinkSpec extends Specification {
     mapper.readTree(out.bytes()) == mapper.readTree('{"meta":{"count":2}}')
   }
 
-  def "writer leaves caller-owned sinks open when emission fails"() {
+  def "writer preserves the I/O cause and leaves caller-owned sinks open"() {
     given:
     def writer = JsonApiJackson3.writer(JsonMapper.builder().build(), ValidationContext.defaults())
     def document = JsonApiDocument.withMeta(Meta.of([count: 1]))
@@ -226,15 +234,144 @@ class DocumentWriterSinkSpec extends Specification {
     writer.writeValue(stream, document)
 
     then:
-    thrown(JacksonException)
+    def streamFailure = thrown(UncheckedIOException)
+    streamFailure.cause.is(stream.failure)
+    !streamFailure.message.contains('private')
     !stream.closed
 
     when:
     writer.writeValue(chars, document)
 
     then:
-    thrown(JacksonException)
+    def charsFailure = thrown(UncheckedIOException)
+    charsFailure.cause.is(chars.failure)
+    !charsFailure.message.contains('private')
     !chars.closed
+  }
+
+  def "writes from a Jackson output decorator follow the same I/O contract"() {
+    given:
+    def decorator = [decorate: { IOContext context, sink ->
+        sink.write(prefix)
+        return sink
+      }] as OutputDecorator
+    def factory = JsonFactory.builder().outputDecorator(decorator).build()
+    def mapper = JsonMapper.builder(factory).disable(StreamWriteFeature.AUTO_CLOSE_TARGET).build()
+    def writer = JsonApiJackson3.writer(mapper)
+    def document = JsonApiDocument.withMeta(Meta.of([count: 1]))
+
+    when:
+    writer.writeValue(healthy, document)
+
+    then:
+    healthy.toString() == ' {"meta":{"count":1}}'
+
+    when:
+    writer.writeValue(failing, document)
+
+    then:
+    def exception = thrown(UncheckedIOException)
+    exception.cause.is(failing.failure)
+    !failing.closed
+
+    where:
+    prefix | healthy                     | failing
+    32     | new ByteArrayOutputStream() | new FailingCloseTrackingOutputStream()
+    32     | new StringWriter()          | new FailingCloseTrackingWriter()
+    ' '    | new StringWriter()          | new FailingCloseTrackingWriter()
+  }
+
+  def "a successful decorator retry leaves a later flush failure visible to the caller"() {
+    given:
+    UncheckedIOException recovered
+    def decorator = [decorate: { IOContext context, output ->
+        try {
+          output.write(32)
+        } catch (UncheckedIOException failure) {
+          recovered = failure
+          sink.failWrite = false
+          output.write(32)
+        }
+        return output
+      }] as OutputDecorator
+    def factory = JsonFactory.builder().outputDecorator(decorator).build()
+    def writer = flushingWriter(JsonMapper.builder(factory))
+    def document = JsonApiDocument.withMeta(Meta.of([count: 1]))
+
+    when:
+    writer.writeValue(sink, document)
+
+    then:
+    def exception = thrown(UncheckedIOException)
+    exception.cause.is(sink.flushFailure)
+    recovered.cause.is(sink.failure)
+    recovered.suppressed.length == 0
+    !sink.closed
+
+    where:
+    sink << [
+      new FailingCloseTrackingOutputStream(),
+      new FailingCloseTrackingWriter()
+    ]
+  }
+
+  def "a serializer's own I/O failure propagates unchanged when the output stream is healthy"() {
+    given:
+    def mapper = JsonMapper.builder().addMixIn(JsonApiDocument, DocumentMixIn).build()
+    def api = JsonApiJackson3.jsonApi(mapper)
+    def document = JsonApiDocument.withMeta(Meta.of([count: 1]))
+
+    when:
+    api.documents().write(document, new ByteArrayOutputStream())
+
+    then:
+    def exception = thrown(JacksonIOException)
+    exception.cause.message == 'serializer failure'
+  }
+
+  def "a flush failure during generator cleanup is suppressed on the original write failure"() {
+    given:
+    def writer = flushingWriter()
+    // Small documents stay buffered until close. Large ones fail during serialization.
+    def document = JsonApiDocument.withMeta(Meta.of([title: 'x' * titleLength]))
+
+    when:
+    writer.writeValue(sink, document)
+
+    then:
+    def exception = thrown(UncheckedIOException)
+    exception.cause.is(sink.failure)
+    exception.suppressed.length == 1
+    exception.suppressed[0] instanceof UncheckedIOException
+    exception.suppressed[0].cause.is(sink.flushFailure)
+    !sink.closed
+
+    where:
+    titleLength | sink
+    1           | new FailingCloseTrackingOutputStream()
+    1           | new FailingCloseTrackingWriter()
+    100_000     | new FailingCloseTrackingOutputStream()
+    100_000     | new FailingCloseTrackingWriter()
+  }
+
+  def "a flush failure after a successful write keeps its original cause"() {
+    given:
+    def document = JsonApiDocument.withMeta(Meta.of([count: 1]))
+
+    when:
+    flushingWriter().writeValue(sink, document)
+
+    then:
+    def exception = thrown(UncheckedIOException)
+    exception.cause.is(sink.flushFailure)
+    !exception.message.contains('private')
+    !sink.closed
+
+    where:
+    sink << [
+      new FailingCloseTrackingOutputStream(failWrite: false),
+      new FailingCloseTrackingWriter(failWrite: false)
+    ]
   }
 
   def "writer leaves a caller-created JsonGenerator open for the caller to close"() {
@@ -268,6 +405,24 @@ class DocumentWriterSinkSpec extends Specification {
         '{"data":{"type":"articles","id":"1","attributes":{"title":"JSON:API paints my bikeshed!"}}}')
   }
 
+  private static JsonApiDocumentWriter flushingWriter(JsonMapper.Builder builder = JsonMapper.builder()) {
+    def mapper = builder
+        .disable(StreamWriteFeature.AUTO_CLOSE_TARGET)
+        .enable(StreamWriteFeature.FLUSH_PASSED_TO_STREAM)
+        .build()
+    return JsonApiJackson3.writer(mapper)
+  }
+
+  @JsonSerialize(using = FailingDocumentSerializer)
+  private abstract static class DocumentMixIn {}
+
+  static class FailingDocumentSerializer extends ValueSerializer<JsonApiDocument> {
+    @Override
+    void serialize(JsonApiDocument document, JsonGenerator generator, SerializationContext context) {
+      throw JacksonIOException.construct(new IOException('serializer failure'))
+    }
+  }
+
   private static final class BulkOnlyOutputStream extends OutputStream {
     private final ByteArrayOutputStream delegate = new ByteArrayOutputStream()
     private int bulkWriteCount
@@ -293,16 +448,28 @@ class DocumentWriterSinkSpec extends Specification {
   }
 
   private static final class FailingCloseTrackingOutputStream extends OutputStream {
+    final IOException failure = new IOException('private sink detail')
+    final IOException flushFailure = new IOException('private flush detail')
+    boolean failWrite = true
     boolean closed
 
     @Override
     void write(int value) throws IOException {
-      throw new IOException('synthetic output failure')
+      if (failWrite) {
+        throw failure
+      }
     }
 
     @Override
     void write(byte[] source, int offset, int length) throws IOException {
-      throw new IOException('synthetic output failure')
+      if (failWrite) {
+        throw failure
+      }
+    }
+
+    @Override
+    void flush() throws IOException {
+      throw flushFailure
     }
 
     @Override
@@ -312,16 +479,21 @@ class DocumentWriterSinkSpec extends Specification {
   }
 
   private static final class FailingCloseTrackingWriter extends Writer {
+    final IOException failure = new IOException('private sink detail')
+    final IOException flushFailure = new IOException('private flush detail')
+    boolean failWrite = true
     boolean closed
 
     @Override
     void write(char[] source, int offset, int length) throws IOException {
-      throw new IOException('synthetic writer failure')
+      if (failWrite) {
+        throw failure
+      }
     }
 
     @Override
-    void flush() {
-      // No buffered state: this double fails on write before any flush path is exercised.
+    void flush() throws IOException {
+      throw flushFailure
     }
 
     @Override
