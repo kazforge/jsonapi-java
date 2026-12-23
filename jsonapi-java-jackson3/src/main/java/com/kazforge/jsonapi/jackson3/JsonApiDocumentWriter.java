@@ -6,7 +6,6 @@ import com.kazforge.jsonapi.core.model.JsonApiDocument;
 import com.kazforge.jsonapi.core.model.ResourceIdentity;
 import com.kazforge.jsonapi.mapping.MappedDocument;
 import java.io.FilterOutputStream;
-import java.io.FilterWriter;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
@@ -222,29 +221,12 @@ public final class JsonApiDocumentWriter {
    * reader's non-closing input handling: the caller owns the underlying sink.
    */
   private static Writer nonClosing(Writer delegate) {
-    return new FilterWriter(delegate) {
-      @Override
-      public void write(int value) {
-        try {
-          out.write(value);
-        } catch (IOException ex) {
-          throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
-        }
-      }
-
+    // Writer routes single characters and strings through the same bulk write.
+    return new Writer(delegate) {
       @Override
       public void write(char[] source, int offset, int length) {
         try {
-          out.write(source, offset, length);
-        } catch (IOException ex) {
-          throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
-        }
-      }
-
-      @Override
-      public void write(String source, int offset, int length) {
-        try {
-          out.write(source, offset, length);
+          delegate.write(source, offset, length);
         } catch (IOException ex) {
           throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
         }
@@ -253,7 +235,7 @@ public final class JsonApiDocumentWriter {
       @Override
       public void flush() {
         try {
-          out.flush();
+          delegate.flush();
         } catch (IOException ex) {
           throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
         }
