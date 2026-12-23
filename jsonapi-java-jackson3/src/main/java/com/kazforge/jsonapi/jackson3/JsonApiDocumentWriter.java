@@ -15,7 +15,6 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 import tools.jackson.core.JsonGenerator;
-import tools.jackson.core.exc.JacksonIOException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -40,6 +39,7 @@ public final class JsonApiDocumentWriter {
 
   private static final String DOCUMENT_PARAM = "document";
   private static final String MAPPED_PARAM = "mapped";
+  private static final String STREAM_WRITE_FAILURE = "Failed to write JSON:API document";
 
   private final JsonMapper mapper;
   private final ValidationContext context;
@@ -83,7 +83,7 @@ public final class JsonApiDocumentWriter {
     Objects.requireNonNull(out, "out");
     Objects.requireNonNull(document, DOCUMENT_PARAM);
     validator.validate(document, context);
-    writeToSink(() -> mapper.writeValue(nonClosing(out), document));
+    mapper.writeValue(nonClosing(out), document);
   }
 
   /**
@@ -95,7 +95,7 @@ public final class JsonApiDocumentWriter {
     Objects.requireNonNull(out, "out");
     Objects.requireNonNull(document, DOCUMENT_PARAM);
     validator.validate(document, context);
-    writeToSink(() -> mapper.writeValue(nonClosing(out), document));
+    mapper.writeValue(nonClosing(out), document);
   }
 
   /**
@@ -133,8 +133,7 @@ public final class JsonApiDocumentWriter {
    */
   public void writeValue(OutputStream out, MappedDocument mapped) {
     Objects.requireNonNull(out, "out");
-    JsonApiDocument document = validatedDocument(mapped);
-    writeToSink(() -> mapper.writeValue(nonClosing(out), document));
+    mapper.writeValue(nonClosing(out), validatedDocument(mapped));
   }
 
   /**
@@ -145,8 +144,7 @@ public final class JsonApiDocumentWriter {
    */
   public void writeValue(Writer out, MappedDocument mapped) {
     Objects.requireNonNull(out, "out");
-    JsonApiDocument document = validatedDocument(mapped);
-    writeToSink(() -> mapper.writeValue(nonClosing(out), document));
+    mapper.writeValue(nonClosing(out), validatedDocument(mapped));
   }
 
   /**
@@ -157,14 +155,6 @@ public final class JsonApiDocumentWriter {
   public void writeValue(JsonGenerator generator, MappedDocument mapped) {
     Objects.requireNonNull(generator, "generator");
     mapper.writeValue(generator, validatedDocument(mapped));
-  }
-
-  private static void writeToSink(Runnable write) {
-    try {
-      write.run();
-    } catch (JacksonIOException ex) {
-      throw new UncheckedIOException("Failed to write JSON:API document", ex.getCause());
-    }
   }
 
   /**
@@ -194,8 +184,30 @@ public final class JsonApiDocumentWriter {
   private static OutputStream nonClosing(OutputStream delegate) {
     return new FilterOutputStream(delegate) {
       @Override
-      public void write(byte[] source, int offset, int length) throws IOException {
-        out.write(source, offset, length);
+      public void write(int value) {
+        try {
+          out.write(value);
+        } catch (IOException ex) {
+          throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
+        }
+      }
+
+      @Override
+      public void write(byte[] source, int offset, int length) {
+        try {
+          out.write(source, offset, length);
+        } catch (IOException ex) {
+          throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
+        }
+      }
+
+      @Override
+      public void flush() {
+        try {
+          out.flush();
+        } catch (IOException ex) {
+          throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
+        }
       }
 
       @Override
@@ -211,6 +223,42 @@ public final class JsonApiDocumentWriter {
    */
   private static Writer nonClosing(Writer delegate) {
     return new FilterWriter(delegate) {
+      @Override
+      public void write(int value) {
+        try {
+          out.write(value);
+        } catch (IOException ex) {
+          throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
+        }
+      }
+
+      @Override
+      public void write(char[] source, int offset, int length) {
+        try {
+          out.write(source, offset, length);
+        } catch (IOException ex) {
+          throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
+        }
+      }
+
+      @Override
+      public void write(String source, int offset, int length) {
+        try {
+          out.write(source, offset, length);
+        } catch (IOException ex) {
+          throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
+        }
+      }
+
+      @Override
+      public void flush() {
+        try {
+          out.flush();
+        } catch (IOException ex) {
+          throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
+        }
+      }
+
       @Override
       public void close() {
         // Caller owns the underlying writer.
