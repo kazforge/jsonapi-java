@@ -46,7 +46,8 @@ import tools.jackson.databind.json.JsonMapper;
  * configured application-lifetime default on {@link JsonApiResources} writes, while an explicit
  * value always wins completely. Raw document and minimal linkage writes remain explicit. The
  * relationship facet explicitly composes identifier decoding with the relationship endpoint role;
- * the ordinary response writer stays on the resource endpoint role for resources and raw documents.
+ * the ordinary response writer stays on the resource endpoint role for resources, while raw
+ * document writes accept an explicit validation context for other endpoint rules.
  */
 public final class Jackson3JsonApi implements JsonApi {
 

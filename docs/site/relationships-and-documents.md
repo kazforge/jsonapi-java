@@ -190,7 +190,7 @@ with `api.documents().read(in, resourceContext)`. To write the document to an
 `OutputStream`, use `api.documents().write(document, out)`. The Jackson 3 adapter
 leaves both streams open and throws `UncheckedIOException` if either stream fails.
 
-### Read a relationship with top-level links
+### Read and write a relationship with top-level links
 
 An object with only `type` and `id` could be a resource or an identifier. An empty array
 is ambiguous for the same reason. `DocumentReadContext` tells the reader how to interpret
@@ -234,10 +234,21 @@ JsonApiDocument linkage = api.documents().read(linkageBody, linkageContext);
 `self` and `related`. Set `PrimaryDataContext.RELATIONSHIP` explicitly here because
 `DocumentReadContext.identifierDefaults()` still checks resource endpoint rules.
 
-!!! warning "Writing a document with a related link"
-    `api.documents().write(...)` checks resource endpoint rules. It accepts top-level `meta`
-    and `links.self`. Writing the example above fails with `INVALID_LINKS_CONTEXT` at
-    `/links/related`. For create and update requests, use [resource operations](resources.md).
+Write the document back with the same relationship validation context:
+
+```java
+String written = api.documents().write(linkage, relationshipValidation);
+```
+
+To write it to an `OutputStream` instead, pass the context before the stream:
+
+```java
+api.documents().write(linkage, relationshipValidation, out);
+```
+
+Without a validation context, `write` assumes a resource endpoint. It accepts `links.self`
+and `meta`, but rejects `links.related` with `INVALID_LINKS_CONTEXT` at `/links/related`.
+For create and update requests, use [resource operations](resources.md).
 
 ## Links-only and meta-only relationships
 

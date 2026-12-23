@@ -2,11 +2,16 @@ package com.kazforge.jsonapi.jackson3
 
 import java.nio.charset.StandardCharsets
 
+import com.kazforge.jsonapi.core.aggregate.ValidationContext
 import com.kazforge.jsonapi.core.model.JsonApiDocument
 import com.kazforge.jsonapi.core.model.Meta
+import com.kazforge.jsonapi.core.validation.JsonApiValidationException
+import com.kazforge.jsonapi.core.validation.PrimaryDataContext
+import com.kazforge.jsonapi.core.validation.ValidationRuleCode
 import com.kazforge.jsonapi.diagnostic.CodecFailureCategory
 import com.kazforge.jsonapi.diagnostic.JsonApiDocumentReadException
 import com.kazforge.jsonapi.document.DocumentReadContext
+import com.kazforge.jsonapi.document.PrimaryDataKind
 import com.kazforge.jsonapi.fixtures.domainwrite.Article
 import com.kazforge.jsonapi.jackson3.CloseTrackingFixtures.TrackingInputStream
 import com.kazforge.jsonapi.jackson3.CloseTrackingFixtures.TrackingOutputStream
@@ -45,6 +50,79 @@ class Jackson3JsonApiDocumentsSpec extends Specification {
     then:
     written.contains('"id":"1"')
     jsonApi.documents().read(written, DocumentReadContext.resourceDefaults()).meta() == mapped.document().meta()
+  }
+
+  def "context-aware writes round-trip #description with top-level links and meta"() {
+    given:
+    def relationshipContext = relationshipReadContext()
+    def validationContext = relationshipValidationContext()
+    def document = jsonApi.documents().read(json, relationshipContext)
+    def out = new TrackingOutputStream(new ByteArrayOutputStream())
+
+    when:
+    def text = jsonApi.documents().write(document, validationContext)
+    jsonApi.documents().write(document, validationContext, out)
+
+    then:
+    mapper.readTree(text) == mapper.readTree(json)
+    mapper.readTree(out.bytes()) == mapper.readTree(json)
+    jsonApi.documents().read(text, relationshipContext) == document
+    jsonApi.documents().read(new ByteArrayInputStream(out.bytes()), relationshipContext) == document
+    !out.closed
+
+    where:
+    description             | json
+    'to-one linkage'        | '''{"data":{"type":"people","id":"p1"},"links":{"self":"/articles/1/relationships/author","related":"/articles/1/author"},"meta":{"version":1}}'''
+    'explicit null linkage' | '''{"data":null,"links":{"self":"/articles/1/relationships/author","related":"/articles/1/author"},"meta":{"reason":"empty"}}'''
+    'to-many linkage'       | '''{"data":[{"type":"people","id":"p1"},{"type":"people","id":"p2"}],"links":{"self":"/articles/1/relationships/authors","related":"/articles/1/authors"},"meta":{"version":1}}'''
+  }
+
+  def "resource context still rejects top-level related on every write overload"() {
+    given:
+    def json = '''{"data":{"type":"people","id":"p1"},"links":{"self":"/articles/1/relationships/author","related":"/articles/1/author"}}'''
+    def document = jsonApi.documents().read(json, relationshipReadContext())
+    def out = new TrackingOutputStream(new ByteArrayOutputStream())
+
+    when:
+    invokeWrite(mode, document, out)
+
+    then:
+    def ex = thrown(JsonApiValidationException)
+    ex.ruleCode() == ValidationRuleCode.INVALID_LINKS_CONTEXT
+    ex.jsonPointer() == '/links/related'
+    !out.closed
+    skipOutputCheck || out.bytes().length == 0
+
+    where:
+    mode                       | skipOutputCheck
+    'defaultString'            | true
+    'explicitResourceString'   | true
+    'defaultStream'            | false
+    'explicitResourceStream'   | false
+  }
+
+  private void invokeWrite(String mode, JsonApiDocument document, TrackingOutputStream out) {
+    if (mode == 'defaultString') {
+      jsonApi.documents().write(document)
+    } else if (mode == 'explicitResourceString') {
+      jsonApi.documents().write(document, ValidationContext.defaults())
+    } else if (mode == 'defaultStream') {
+      jsonApi.documents().write(document, out)
+    } else if (mode == 'explicitResourceStream') {
+      jsonApi.documents().write(document, ValidationContext.defaults(), out)
+    } else {
+      throw new IllegalArgumentException("Unknown mode: " + mode)
+    }
+  }
+
+  private static ValidationContext relationshipValidationContext() {
+    return ValidationContext.defaults()
+        .withPrimaryDataContext(PrimaryDataContext.RELATIONSHIP)
+  }
+
+  private static DocumentReadContext relationshipReadContext() {
+    return DocumentReadContext.of(
+        relationshipValidationContext(), PrimaryDataKind.RESOURCE_IDENTIFIER)
   }
 
   def "stream sinks mirror string results without closing caller streams"() {
