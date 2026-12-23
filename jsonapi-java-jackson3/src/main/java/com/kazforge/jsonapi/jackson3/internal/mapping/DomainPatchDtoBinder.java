@@ -237,7 +237,8 @@ public final class DomainPatchDtoBinder implements TypedPatchBackend<MappingProp
     var mapping = cache.resolve(type);
     var definition = toDefinition(mapping);
     binder.validatePatchDtoDeclaration(definition, type.getRawClass(), type);
-    if (definition.identifier() == null
+    var identifier = definition.identifier();
+    if (identifier == null
         || mapping.localIdProperty() != null
         || definition.resourceMeta() != null
         || !definition.relationshipMetaProperties().isEmpty()) {
@@ -271,17 +272,24 @@ public final class DomainPatchDtoBinder implements TypedPatchBackend<MappingProp
               references);
       if (!(shape
           instanceof
-          ReadRelationshipShape.Reference<?>(boolean many, String targetType, var ignored))) {
+          ReadRelationshipShape.Reference<?>(
+              boolean many,
+              String targetType,
+              Class<?> targetClass,
+              var ignored))) {
         return Optional.empty();
       }
       relationships.add(
-          new ResourceDescription.Linkage(relationship.jsonapiName(), targetType, many, null));
+          new ResourceDescription.Linkage(
+              relationship.jsonapiName(), targetType, many, null, targetClass));
     }
     return Optional.of(
         new ResourceDescription(
             ResourceDescription.Use.TYPED_PATCH,
             definition.resourceType(),
             attributes,
-            relationships));
+            relationships,
+            new ResourceDescription.Identifier(
+                identifier.logicalName(), identifier.declaredType().getRawClass())));
   }
 }

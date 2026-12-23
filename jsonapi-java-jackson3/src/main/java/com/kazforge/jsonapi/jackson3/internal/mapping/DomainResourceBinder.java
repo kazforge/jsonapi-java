@@ -241,17 +241,27 @@ public final class DomainResourceBinder
       if (!relationship.bindable()
           || !(readRelationshipShape(relationship)
               instanceof
-              ReadRelationshipShape.Reference<?>(boolean many, String targetType, var ignored))) {
+              ReadRelationshipShape.Reference<?>(
+                  boolean many,
+                  String targetType,
+                  Class<?> targetClass,
+                  var ignored))) {
         return Optional.empty();
       }
       relationships.add(
-          new ResourceDescription.Linkage(relationship.jsonapiName(), targetType, many, null));
+          new ResourceDescription.Linkage(
+              relationship.jsonapiName(), targetType, many, null, targetClass));
     }
+    ResourceDescription.Identifier identifier =
+        id == null
+            ? null
+            : new ResourceDescription.Identifier(id.logicalName(), id.token().type().getRawClass());
     return Optional.of(
         new ResourceDescription(
             ResourceDescription.Use.CREATE_READ,
             definition.resourceType(),
             attributes,
-            relationships));
+            relationships,
+            identifier));
   }
 }

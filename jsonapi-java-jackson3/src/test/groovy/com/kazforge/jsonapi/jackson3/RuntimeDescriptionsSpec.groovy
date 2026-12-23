@@ -2,14 +2,20 @@ package com.kazforge.jsonapi.jackson3
 
 import com.kazforge.jsonapi.annotation.JsonApiResource
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
+import com.kazforge.jsonapi.fixtures.contract.RenamedKeyArticle
+import com.kazforge.jsonapi.fixtures.contract.UuidArticle
 import com.kazforge.jsonapi.fixtures.domainpatch.ConventionalIdPatch
 import com.kazforge.jsonapi.fixtures.domainread.ArticleCreateRequest
+import com.kazforge.jsonapi.fixtures.domainread.FlatDefaultedArticle
+import com.kazforge.jsonapi.fixtures.domainwrite.RelationshipContainerFixtures.ArticleWithOptionalId
 import com.kazforge.jsonapi.fixtures.generic.ParameterizedBindingFixtures.GenericPatch
 import com.kazforge.jsonapi.fixtures.generic.ParameterizedBindingFixtures.GenericValue
 import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.Article
 import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.ArticlePatch
 import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.Person
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription.Identifier
 import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription.Linkage
+import com.kazforge.jsonapi.mapping.IdentifierConverter
 import com.kazforge.jsonapi.mapping.ResourceReference
 import com.kazforge.jsonapi.patch.PatchPresence
 import spock.lang.Specification
@@ -33,10 +39,60 @@ class RuntimeDescriptionsSpec extends Specification {
 
     expect:
     create.resourceType() == "articles"
+    create.identifier() == null
     create.attributes()*.name() == ["title"]
     create.attributes().first().logicalName() == "title"
     create.attributes().first().explicitNull() == UNKNOWN
     api.resources().readCreate(body, ArticleCreateRequest).title() == "News"
+  }
+
+  def "descriptions expose identifier identity across records and ordinary DTOs"() {
+    given:
+    def create = api.describe(RenamedKeyArticle, CREATE_READ).orElseThrow()
+    def patch = api.describe(RenamedKeyArticle, TYPED_PATCH).orElseThrow()
+    def write = api.describe(RenamedKeyArticle, RESOURCE_WRITE).orElseThrow()
+    def ordinary = api.describe(FlatDefaultedArticle, RESOURCE_WRITE).orElseThrow()
+
+    expect:
+    create.identifier() == new Identifier("articleKey", String)
+    patch.identifier() == new Identifier("articleKey", String)
+    write.identifier() == new Identifier("articleKey", String)
+    ordinary.identifier() == new Identifier("id", String)
+  }
+
+  def "identifier hints preserve Java types under custom identifier conversion"() {
+    given:
+    def id = UUID.fromString("63c265ab-4019-498b-a697-c0af1c689cbc")
+    def converter = [
+      convert: { UUID value -> value == null ? null : "id-" + value },
+      parse: { String wire ->
+        wire == null ? null : UUID.fromString(wire.substring(3))
+      }
+    ] as IdentifierConverter
+    def configured = JsonApiJackson3.builder(JsonMapper.builder().build())
+        .identifierConverter(converter)
+        .build()
+
+    when:
+    def create = configured.describe(UuidArticle, CREATE_READ).orElseThrow()
+    def patch = configured.describe(UuidArticle.Patch, TYPED_PATCH).orElseThrow()
+    def write = configured.describe(UuidArticle, RESOURCE_WRITE).orElseThrow()
+
+    then:
+    create.identifier() == new Identifier("id", UUID)
+    patch.identifier() == new Identifier("id", UUID)
+    write.identifier() == new Identifier("id", UUID)
+    configured.resources().writeOne(new UuidArticle(id, "T")).contains('"id":"id-' + id + '"')
+  }
+
+  def "optional identifiers expose the raw Optional Java hint"() {
+    expect:
+    api.describe(ArticleWithOptionalId, CREATE_READ).orElseThrow().identifier() ==
+        new Identifier("id", Optional)
+    api.describe(ArticleWithOptionalId, TYPED_PATCH).orElseThrow().identifier() ==
+        new Identifier("id", Optional)
+    api.describe(ArticleWithOptionalId, RESOURCE_WRITE).orElseThrow().identifier() ==
+        new Identifier("id", Optional)
   }
 
   def "the same configured target type drives both descriptions, binding and writing"() {
@@ -55,19 +111,22 @@ class RuntimeDescriptionsSpec extends Specification {
     def dto = configured.patches().readPatch(input, ArticlePatch)
 
     then:
+    create.identifier() == new Identifier("id", String)
     create.relationships() == [
-      new Linkage("author", "writers", false, null),
-      new Linkage("reviewers", "writers", true, null)
+      new Linkage("author", "writers", false, null, Person),
+      new Linkage("reviewers", "writers", true, null, Person)
     ]
     created.author().id() == uuid
     api.describe(Article, CREATE_READ).orElseThrow().relationships().first().targetType() == "people"
+    patch.identifier() == new Identifier("id", String)
     patch.relationships() == [
-      new Linkage("written-by", "writers", false, null),
-      new Linkage("reviewers", "writers", true, null)
+      new Linkage("written-by", "writers", false, null, Person),
+      new Linkage("reviewers", "writers", true, null, Person)
     ]
+    write.identifier() == new Identifier("id", String)
     write.relationships() == [
-      new Linkage("author", "writers", false, Person),
-      new Linkage("reviewers", "writers", true, Person)
+      new Linkage("author", "writers", false, Person, Person),
+      new Linkage("reviewers", "writers", true, Person, Person)
     ]
     api.describe(Article, RESOURCE_WRITE).orElseThrow().relationships().first().targetType() == "people"
     dto.author().value().id() == uuid
