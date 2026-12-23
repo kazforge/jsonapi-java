@@ -6,13 +6,24 @@ import org.jspecify.annotations.Nullable;
 /**
  * Immutable view of one configured mapping before validation, field selection, decoration or
  * inclusion. The resource type and member names are JSON:API wire names. IDs use wire strings. Java
- * type hints cannot determine JSON kinds, coercion or property-specific serialization.
+ * type hints, including the optional identifier identity, cannot determine wire kinds, coercion or
+ * property-specific serialization.
  */
 public record ResourceDescription(
-    Use use, String resourceType, List<Attribute> attributes, List<Linkage> relationships) {
+    Use use,
+    String resourceType,
+    List<Attribute> attributes,
+    List<Linkage> relationships,
+    @Nullable Identifier identifier) {
   public ResourceDescription {
     attributes = List.copyOf(attributes);
     relationships = List.copyOf(relationships);
+  }
+
+  /** Creates a description without resolved identifier metadata. */
+  public ResourceDescription(
+      Use use, String resourceType, List<Attribute> attributes, List<Linkage> relationships) {
+    this(use, resourceType, attributes, relationships, null);
   }
 
   /** Selects the create reader, typed PATCH binder or resource writer. */
@@ -52,10 +63,27 @@ public record ResourceDescription(
       ExplicitNull explicitNull) {}
 
   /**
+   * The mapped persistent identifier property, with its logical Java name and Java type hint. The
+   * wire identifier remains a JSON string regardless of this type.
+   */
+  public record Identifier(String logicalName, Class<?> javaHint) {}
+
+  /**
    * Bare typed linkage has a wire relationship name and a target resource type. Empty linkage is
    * null for one and [] for many. PATCH tracks omission. The optional write target is a class hint
-   * for a related resource and does not imply inclusion.
+   * for a related resource and does not imply inclusion. The optional target hint is the resolved
+   * related resource mapping class for typed linkage; runtime descriptions always supply it, and
+   * only the four-argument constructor leaves it null.
    */
   public record Linkage(
-      String name, String targetType, boolean toMany, @Nullable Class<?> writeTarget) {}
+      String name,
+      String targetType,
+      boolean toMany,
+      @Nullable Class<?> writeTarget,
+      @Nullable Class<?> targetHint) {
+    /** Creates linkage without target mapping metadata. */
+    public Linkage(String name, String targetType, boolean toMany, @Nullable Class<?> writeTarget) {
+      this(name, targetType, toMany, writeTarget, null);
+    }
+  }
 }

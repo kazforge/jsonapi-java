@@ -550,7 +550,8 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
   /** Describes the declared mapping before field selection, decoration or inclusion. */
   public Optional<ResourceDescription> describe(JavaType type) {
     var definition = definition(type);
-    if (definition.identifier() == null
+    var identifier = definition.identifier();
+    if (identifier == null
         || definition.localId() != null
         || definition.resourceMeta() != null
         || !definition.relationshipMeta().isEmpty()) {
@@ -574,18 +575,22 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
       }
       var location = RelationshipMetaSupport.relationshipLocation(relationship.token());
       var target = ResourceReferenceType.resolve(declared, location);
+      var targetClass = target.resource().getRawClass();
       relationships.add(
           new ResourceDescription.Linkage(
               relationship.jsonapiName(),
               referenceWireType(target, location),
               many,
-              target.resource().getRawClass()));
+              targetClass,
+              targetClass));
     }
     return Optional.of(
         new ResourceDescription(
             ResourceDescription.Use.RESOURCE_WRITE,
             definition.resourceType(),
             attributes,
-            relationships));
+            relationships,
+            new ResourceDescription.Identifier(
+                identifier.logicalName(), identifier.token().type().getRawClass())));
   }
 }

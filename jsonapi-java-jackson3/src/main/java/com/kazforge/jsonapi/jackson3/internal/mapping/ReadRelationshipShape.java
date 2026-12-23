@@ -47,7 +47,8 @@ sealed interface ReadRelationshipShape<T>
   record Direct<T>(boolean toMany) implements ReadRelationshipShape<T> {}
 
   /** Built-in typed identity target; the native binding applies once per occurrence. */
-  record Reference<T>(boolean toMany, String targetType, ReferenceBinding binding)
+  record Reference<T>(
+      boolean toMany, String targetType, Class<?> targetClass, ReferenceBinding binding)
       implements ReadRelationshipShape<T> {}
 
   @FunctionalInterface

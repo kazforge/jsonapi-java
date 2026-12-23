@@ -50,6 +50,7 @@ final class ResourceReferenceReader {
     return new ReadRelationshipShape.Reference<>(
         toMany,
         wireType,
+        reference.resource().getRawClass(),
         (identifier, index, wrapped) ->
             bind(reference, wireType, idProperty, location, identifier, index, wrapped));
   }
