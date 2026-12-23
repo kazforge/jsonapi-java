@@ -297,13 +297,9 @@ class DocumentWriterSinkSpec extends Specification {
 
   def "a flush failure during generator cleanup is suppressed on the original write failure"() {
     given:
-    def mapper = JsonMapper.builder()
-        .disable(StreamWriteFeature.AUTO_CLOSE_TARGET)
-        .enable(StreamWriteFeature.FLUSH_PASSED_TO_STREAM)
-        .build()
-    def writer = JsonApiJackson3.writer(mapper)
-    // Exceed the generator buffer so the first write fails before cleanup starts.
-    def document = JsonApiDocument.withMeta(Meta.of([title: 'x' * 100_000]))
+    def writer = flushingWriter()
+    // Small documents stay buffered until close. Large ones fail during serialization.
+    def document = JsonApiDocument.withMeta(Meta.of([title: 'x' * titleLength]))
 
     when:
     writer.writeValue(sink, document)
@@ -317,9 +313,30 @@ class DocumentWriterSinkSpec extends Specification {
     !sink.closed
 
     where:
+    titleLength | sink
+    1           | new FailingCloseTrackingOutputStream()
+    1           | new FailingCloseTrackingWriter()
+    100_000     | new FailingCloseTrackingOutputStream()
+    100_000     | new FailingCloseTrackingWriter()
+  }
+
+  def "a flush failure after a successful write keeps its original cause"() {
+    given:
+    def document = JsonApiDocument.withMeta(Meta.of([count: 1]))
+
+    when:
+    flushingWriter().writeValue(sink, document)
+
+    then:
+    def exception = thrown(UncheckedIOException)
+    exception.cause.is(sink.flushFailure)
+    !exception.message.contains('private')
+    !sink.closed
+
+    where:
     sink << [
-      new FailingCloseTrackingOutputStream(),
-      new FailingCloseTrackingWriter()
+      new FailingCloseTrackingOutputStream(failWrite: false),
+      new FailingCloseTrackingWriter(failWrite: false)
     ]
   }
 
@@ -352,6 +369,14 @@ class DocumentWriterSinkSpec extends Specification {
     then:
     mapper.readTree(sink.toByteArray()) == mapper.readTree(
         '{"data":{"type":"articles","id":"1","attributes":{"title":"JSON:API paints my bikeshed!"}}}')
+  }
+
+  private static JsonApiDocumentWriter flushingWriter() {
+    def mapper = JsonMapper.builder()
+        .disable(StreamWriteFeature.AUTO_CLOSE_TARGET)
+        .enable(StreamWriteFeature.FLUSH_PASSED_TO_STREAM)
+        .build()
+    return JsonApiJackson3.writer(mapper)
   }
 
   @JsonSerialize(using = FailingDocumentSerializer)
@@ -391,16 +416,21 @@ class DocumentWriterSinkSpec extends Specification {
   private static final class FailingCloseTrackingOutputStream extends OutputStream {
     final IOException failure = new IOException('private sink detail')
     final IOException flushFailure = new IOException('private flush detail')
+    boolean failWrite = true
     boolean closed
 
     @Override
     void write(int value) throws IOException {
-      throw failure
+      if (failWrite) {
+        throw failure
+      }
     }
 
     @Override
     void write(byte[] source, int offset, int length) throws IOException {
-      throw failure
+      if (failWrite) {
+        throw failure
+      }
     }
 
     @Override
@@ -417,11 +447,14 @@ class DocumentWriterSinkSpec extends Specification {
   private static final class FailingCloseTrackingWriter extends Writer {
     final IOException failure = new IOException('private sink detail')
     final IOException flushFailure = new IOException('private flush detail')
+    boolean failWrite = true
     boolean closed
 
     @Override
     void write(char[] source, int offset, int length) throws IOException {
-      throw failure
+      if (failWrite) {
+        throw failure
+      }
     }
 
     @Override

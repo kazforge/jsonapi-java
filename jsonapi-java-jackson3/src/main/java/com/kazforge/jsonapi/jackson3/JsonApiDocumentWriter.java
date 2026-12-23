@@ -6,6 +6,7 @@ import com.kazforge.jsonapi.core.model.JsonApiDocument;
 import com.kazforge.jsonapi.core.model.ResourceIdentity;
 import com.kazforge.jsonapi.mapping.MappedDocument;
 import java.io.FilterOutputStream;
+import java.io.Flushable;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
@@ -13,6 +14,7 @@ import java.io.Writer;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -182,12 +184,15 @@ public final class JsonApiDocumentWriter {
    */
   private static OutputStream nonClosing(OutputStream delegate) {
     return new FilterOutputStream(delegate) {
+      private @Nullable UncheckedIOException writeFailure;
+
       @Override
       public void write(int value) {
         try {
           out.write(value);
         } catch (IOException ex) {
-          throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
+          writeFailure = new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
+          throw writeFailure;
         }
       }
 
@@ -196,17 +201,14 @@ public final class JsonApiDocumentWriter {
         try {
           out.write(source, offset, length);
         } catch (IOException ex) {
-          throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
+          writeFailure = new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
+          throw writeFailure;
         }
       }
 
       @Override
       public void flush() {
-        try {
-          out.flush();
-        } catch (IOException ex) {
-          throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
-        }
+        flushSink(out, writeFailure);
       }
 
       @Override
@@ -223,22 +225,21 @@ public final class JsonApiDocumentWriter {
   private static Writer nonClosing(Writer delegate) {
     // Writer routes single characters and strings through the same bulk write.
     return new Writer(delegate) {
+      private @Nullable UncheckedIOException writeFailure;
+
       @Override
       public void write(char[] source, int offset, int length) {
         try {
           delegate.write(source, offset, length);
         } catch (IOException ex) {
-          throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
+          writeFailure = new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
+          throw writeFailure;
         }
       }
 
       @Override
       public void flush() {
-        try {
-          delegate.flush();
-        } catch (IOException ex) {
-          throw new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
-        }
+        flushSink(delegate, writeFailure);
       }
 
       @Override
@@ -246,5 +247,18 @@ public final class JsonApiDocumentWriter {
         // Caller owns the underlying writer.
       }
     };
+  }
+
+  private static void flushSink(Flushable sink, @Nullable UncheckedIOException writeFailure) {
+    try {
+      sink.flush();
+    } catch (IOException ex) {
+      UncheckedIOException flushFailure = new UncheckedIOException(STREAM_WRITE_FAILURE, ex);
+      if (writeFailure == null) {
+        throw flushFailure;
+      }
+      // Jackson can flush during close before it rethrows a failed buffered write.
+      writeFailure.addSuppressed(flushFailure);
+    }
   }
 }
