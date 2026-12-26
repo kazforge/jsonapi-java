@@ -33,9 +33,9 @@ starts with a controller for the same example.
 
 <!-- x-release-please-start-version -->
 
-Current release: **[1.2.0][current-release]**.
+Current release: **[1.3.0][current-release]**.
 
-[current-release]: https://github.com/kazforge/jsonapi-java/releases/tag/v1.2.0
+[current-release]: https://github.com/kazforge/jsonapi-java/releases/tag/v1.3.0
 
 <!-- x-release-please-end -->
 

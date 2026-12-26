@@ -217,7 +217,7 @@ before using `content`. For the [request that clears the subtitle](#2-explicit-n
 
 <!-- x-release-please-start-version -->
 For wrappers that use getters or a static factory, see
-[`@JsonApiPatchPresence`](https://www.javadocs.dev/com.kazforge/jsonapi-java-annotations/1.2.0/com/kazforge/jsonapi/annotation/JsonApiPatchPresence.html).
+[`@JsonApiPatchPresence`](https://www.javadocs.dev/com.kazforge/jsonapi-java-annotations/1.3.0/com/kazforge/jsonapi/annotation/JsonApiPatchPresence.html).
 <!-- x-release-please-end -->
 
 For Jakarta Validation constraints on `T`, register a `ValueExtractor` for your wrapper that
@@ -392,12 +392,12 @@ For the [title change](#1-omitted-field-and-supplied-replacement), the command i
 article `"1"` and lists only the change to `title`.
 
 <!-- x-release-please-start-version -->
-[`bindCommand`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/api/JsonApiPatches.html#bindCommand(com.kazforge.jsonapi.core.model.JsonApiDocument,java.lang.Class))
+[`bindCommand`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/api/JsonApiPatches.html#bindCommand(com.kazforge.jsonapi.core.model.JsonApiDocument,java.lang.Class))
 is the pre-validated counterpart to `readCommand`, binding a `JsonApiDocument` into a
 `PatchCommand<T>` without re-parsing or revalidation. When an ordinary DTO contains a traversable
 bean attribute or resource/relationship `meta`, the low-level command represents supplied nested
 changes as a recursive
-[`StructuredPatch`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/patch/StructuredPatch.html)
+[`StructuredPatch`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/patch/StructuredPatch.html)
 while keeping containers atomic.
 <!-- x-release-please-end -->
 
@@ -411,11 +411,11 @@ See [Diagnostics](diagnostics.md) for failure details.
 
 <!-- x-release-please-start-version -->
 See
-[`JsonApiPatches`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/api/JsonApiPatches.html),
-[`PatchPresence`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/patch/PatchPresence.html),
-[`PatchCommand`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/patch/PatchCommand.html),
-[`PatchChange`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/patch/PatchChange.html),
+[`JsonApiPatches`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/api/JsonApiPatches.html),
+[`PatchPresence`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/patch/PatchPresence.html),
+[`PatchCommand`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/patch/PatchCommand.html),
+[`PatchChange`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/patch/PatchChange.html),
 and
-[`StructuredPatch`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/patch/StructuredPatch.html)
+[`StructuredPatch`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/patch/StructuredPatch.html)
 for exact contracts.
 <!-- x-release-please-end -->
