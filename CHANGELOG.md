@@ -5,6 +5,19 @@ Consumer-visible changes for the unified release train shared by the
 [ADR-014](docs/adr/014-unified-release-train.md); release-please maintains future
 entries. Tags are named `v<version>`.
 
+## [1.3.0](https://github.com/kazforge/jsonapi-java/compare/v1.2.0...v1.3.0) (2026-12-26)
+
+
+### Features
+
+* **api:** support context-aware document writes ([2b5734f](https://github.com/kazforge/jsonapi-java/commit/2b5734f7f4810853059cae56fdef894c28c0dd85))
+* **jackson3:** expose identifier metadata in resource descriptions ([f2b025c](https://github.com/kazforge/jsonapi-java/commit/f2b025c2bf8e947f3c82fff9d8cbec686905d499))
+
+
+### Bug Fixes
+
+* **jackson3:** report stream I/O failures consistently on reads and writes ([6b6d876](https://github.com/kazforge/jsonapi-java/commit/6b6d876603a2776aa04002991b117c72883d758f))
+
 ## [1.2.0](https://github.com/kazforge/jsonapi-java/compare/v1.1.0...v1.2.0) (2026-12-20)
 
 
