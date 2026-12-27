@@ -1,23 +1,35 @@
 package com.kazforge.jsonapi.jackson3
 
 import com.kazforge.jsonapi.annotation.JsonApiResource
+import com.kazforge.jsonapi.api.ResourceWriteOptions
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
+import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
 import com.kazforge.jsonapi.fixtures.contract.RenamedKeyArticle
 import com.kazforge.jsonapi.fixtures.contract.UuidArticle
+import com.kazforge.jsonapi.fixtures.domainpatch.ArticlePatch as IdentifierPatch
 import com.kazforge.jsonapi.fixtures.domainpatch.ConventionalIdPatch
 import com.kazforge.jsonapi.fixtures.domainread.ArticleCreateRequest
+import com.kazforge.jsonapi.fixtures.domainread.FlatArticle
 import com.kazforge.jsonapi.fixtures.domainread.FlatDefaultedArticle
+import com.kazforge.jsonapi.fixtures.domainwrite.Person as Author
 import com.kazforge.jsonapi.fixtures.domainwrite.RelationshipContainerFixtures.ArticleWithOptionalId
 import com.kazforge.jsonapi.fixtures.generic.ParameterizedBindingFixtures.GenericPatch
 import com.kazforge.jsonapi.fixtures.generic.ParameterizedBindingFixtures.GenericValue
+import com.kazforge.jsonapi.fixtures.localid.LocalIdentityRelationshipArticle
+import com.kazforge.jsonapi.fixtures.sparsefieldset.ArticleWithRenamedAuthor
 import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.Article
 import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.ArticlePatch
+import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.Node
+import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.NodeArticle
 import com.kazforge.jsonapi.jackson3.ResourceReferenceFixtures.Person
+import com.kazforge.jsonapi.jackson3.mapping.RelationshipLinkageMapper
 import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription.Identifier
 import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription.Linkage
 import com.kazforge.jsonapi.mapping.IdentifierConverter
 import com.kazforge.jsonapi.mapping.ResourceReference
 import com.kazforge.jsonapi.patch.PatchPresence
+import com.kazforge.jsonapi.representation.RepresentationSelection
+import groovy.json.JsonSlurper
 import spock.lang.Specification
 import tools.jackson.core.type.TypeReference
 import tools.jackson.databind.json.JsonMapper
@@ -93,6 +105,73 @@ class RuntimeDescriptionsSpec extends Specification {
         new Identifier("id", Optional)
     api.describe(ArticleWithOptionalId, RESOURCE_WRITE).orElseThrow().identifier() ==
         new Identifier("id", Optional)
+  }
+
+  def "direct relationships use the configured wire names without granting inclusion"() {
+    given:
+    def configured = JsonApiJackson3.jsonApi(JsonMapper.builder().addMixIn(Author, Writers).build())
+    def article = new ArticleWithRenamedAuthor("1", "News", new Author("2", "Ada"))
+
+    when:
+    def write = configured.describe(ArticleWithRenamedAuthor, RESOURCE_WRITE).orElseThrow()
+    def document = new JsonSlurper().parseText(configured.resources().writeOne(article))
+
+    then:
+    write.resourceType() == "articles"
+    write.attributes()*.name() == ["title"]
+    write.relationships() == [
+      new Linkage("written-by", "writers", false, Author, Author)
+    ]
+    document.data.type == write.resourceType()
+    document.data.relationships == ["written-by": [data: [type: "writers", id: "2"]]]
+    !document.containsKey("included")
+
+    when:
+    def selection = RepresentationSelection.builder().include("written-by").build()
+    configured.resources().writeOne(article, ResourceWriteOptions.defaults().withSelection(selection))
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.DENIED_RELATIONSHIP_INCLUDE
+  }
+
+  def "a direct collection describes its element even when that class has an untyped relationship"() {
+    given:
+    def article = new NodeArticle("1", [
+      new Node("2", null),
+      new Node("3", null)
+    ])
+
+    when:
+    def write = api.describe(NodeArticle, RESOURCE_WRITE).orElseThrow()
+    def document = new JsonSlurper().parseText(api.resources().writeOne(article))
+
+    then:
+    write.relationships() == [
+      new Linkage("nodes", "nodes", true, Node, Node)
+    ]
+    document.data.relationships.nodes.data == [
+      [type: "nodes", id: "2"],
+      [type: "nodes", id: "3"]
+    ]
+    api.describe(Node, RESOURCE_WRITE).isEmpty()
+  }
+
+  def "a custom create mapper does not constrain linkage to the write type"() {
+    given:
+    def authorMapper = { linkage, type ->
+      new Author(linkage.identifier().id(), null)
+    } as RelationshipLinkageMapper
+    def configured = JsonApiJackson3.builder(JsonMapper.builder().build())
+        .linkageMappers([(Author): authorMapper])
+        .build()
+    def input = '{"data":{"type":"articles","relationships":{"written-by":{"data":{"type":"writers","id":"2"}}}}}'
+
+    expect:
+    configured.describe(ArticleWithRenamedAuthor, CREATE_READ).isEmpty()
+    configured.resources().readCreate(input, ArticleWithRenamedAuthor).author().id() == "2"
+    configured.describe(ArticleWithRenamedAuthor, RESOURCE_WRITE).orElseThrow()
+        .relationships().first().targetType() == "people"
   }
 
   def "the same configured target type drives both descriptions, binding and writing"() {
@@ -182,7 +261,10 @@ class RuntimeDescriptionsSpec extends Specification {
     expect:
     api.describe(OrdinaryPatchFixtures.Roles, TYPED_PATCH).isEmpty()
     api.describe(Person, RESOURCE_WRITE).isEmpty()
-    api.describe(ResourceReferenceFixtures.NodeArticle, RESOURCE_WRITE).isEmpty()
+    api.describe(LocalIdentityRelationshipArticle, RESOURCE_WRITE).isEmpty()
+    api.describe(FlatArticle, RESOURCE_WRITE).isEmpty()
+    api.describe(FlatArticle, CREATE_READ).isEmpty()
+    api.describe(IdentifierPatch, TYPED_PATCH).isEmpty()
   }
 
   def "invalid declarations retain the original diagnostic"() {
