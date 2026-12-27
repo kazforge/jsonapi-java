@@ -153,9 +153,11 @@ public final class Jackson3JsonApi implements JsonApi {
    * Describes one resolved DTO or resource type using this runtime's configured reader or writer.
    * Pass the element type for a collection. No instance is created or serialized.
    *
+   * <p>All uses support bare typed references. Writes also support direct relationships to mapped
+   * resources. Create DTOs may omit identity.
+   *
    * <p>Returns empty when the mapping cannot be described as a whole, including local IDs, mapped
-   * metadata and relationships other than bare typed references. Create DTOs may omit identity.
-   * Invalid declarations encountered during resolution retain their mapping diagnostics.
+   * metadata and untyped linkage. Invalid declarations retain their mapping diagnostics.
    *
    * @param type concrete class or resolved parameterized type
    * @param use binding or writing operation to describe

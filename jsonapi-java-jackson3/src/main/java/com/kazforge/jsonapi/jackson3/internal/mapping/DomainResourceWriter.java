@@ -6,6 +6,7 @@ import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
 import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
+import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription.Linkage;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
 import com.kazforge.jsonapi.mapping.ResourceDecoratorRegistry;
 import com.kazforge.jsonapi.mapping.ResourceReference;
@@ -567,22 +568,13 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
                     ResourceDescription.Omission.UNSPECIFIED,
                     ResourceDescription.ExplicitNull.UNKNOWN))
             .toList();
-    var relationships = new ArrayList<ResourceDescription.Linkage>();
+    var relationships = new ArrayList<Linkage>();
     for (var relationship : definition.relationships()) {
-      if (!(relationshipShape(relationship)
-          instanceof RelationshipShape.Reference<JavaType>(boolean many, JavaType declared))) {
+      var linkage = describeRelationship(relationship);
+      if (linkage == null) {
         return Optional.empty();
       }
-      var location = RelationshipMetaSupport.relationshipLocation(relationship.token());
-      var target = ResourceReferenceType.resolve(declared, location);
-      var targetClass = target.resource().getRawClass();
-      relationships.add(
-          new ResourceDescription.Linkage(
-              relationship.jsonapiName(),
-              referenceWireType(target, location),
-              many,
-              targetClass,
-              targetClass));
+      relationships.add(linkage);
     }
     return Optional.of(
         new ResourceDescription(
@@ -592,5 +584,30 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
             relationships,
             new ResourceDescription.Identifier(
                 identifier.logicalName(), identifier.token().type().getRawClass())));
+  }
+
+  private @Nullable Linkage describeRelationship(WriteProperty<MappingProperty> relationship) {
+    var shape = relationshipShape(relationship);
+    JavaType target;
+    String wireType;
+    if (shape instanceof RelationshipShape.Reference<JavaType> reference) {
+      var location = RelationshipMetaSupport.relationshipLocation(relationship.token());
+      var resolved = ResourceReferenceType.resolve(reference.declaredReference(), location);
+      target = resolved.resource();
+      wireType = referenceWireType(resolved, location);
+    } else {
+      target = shape.ordinaryTarget();
+      if (target == null || !target.isConcrete() || cache.findResourceTypeName(target) == null) {
+        return null;
+      }
+      var mapping = mappingFor(target);
+      if (mapping.localIdProperty() != null) {
+        return null;
+      }
+      wireType = mapping.resourceType();
+    }
+    var targetClass = target.getRawClass();
+    return new Linkage(
+        relationship.jsonapiName(), wireType, shape.toMany(), targetClass, targetClass);
   }
 }

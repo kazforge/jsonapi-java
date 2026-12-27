@@ -68,9 +68,9 @@ var patch = runtime.describe(ArticlePatch.class, ResourceDescription.Use.TYPED_P
 
 Choose `CREATE_READ`, `TYPED_PATCH` or `RESOURCE_WRITE` for the operation. The immutable result
 optionally describes the mapped identifier's logical name and Java type hint, plus attributes and
-bare typed reference linkage. PATCH distinguishes omission from explicit null. Typed references
-expose the resolved target mapping hint where available; a write target class does not guarantee
-inclusion. Identifiers remain JSON strings on the wire regardless of their Java type. Property
+bare typed references. Write descriptions also cover direct to-one and to-many resource relationships.
+The target class identifies the declared mapping without granting inclusion. PATCH distinguishes
+omission from explicit null. Identifiers remain JSON strings regardless of their Java type. Property
 codecs, validation constraints and field selection remain outside the description.
 
 An unsupported mapping returns `Optional.empty()` instead of a partial description. Invalid
