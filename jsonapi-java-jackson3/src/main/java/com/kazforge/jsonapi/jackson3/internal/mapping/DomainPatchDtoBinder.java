@@ -173,9 +173,20 @@ public final class DomainPatchDtoBinder
   private TypedPatchDefinition<ReadMappingProperty, JavaType> definition(
       ReadResourceMapping mapping, JavaType targetType) {
     rejectLocalIdPresenceWrapper(mapping.localIdProperty(), targetType);
+    ReadMappingProperty identifier = mapping.identifierProperty();
+    if (identifier != null && !identifier.deserializable()) {
+      throw new JsonApiMappingException(
+          MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY,
+          targetType.getRawClass(),
+          ID_LOCATION,
+          "PATCH DTO identifier '"
+              + identifier.logicalName()
+              + "' has no effective deserialization target on "
+              + targetType.getRawClass().getName());
+    }
     return new TypedPatchDefinition<>(
         mapping.resourceType(),
-        typedOrNull(mapping.identifierProperty(), false, targetType),
+        typedOrNull(identifier, false, targetType),
         typedProperties(mapping.attributes(), false, targetType),
         typedProperties(mapping.relationships(), false, targetType),
         typedOrNull(mapping.resourceMeta(), true, targetType),
@@ -219,16 +230,17 @@ public final class DomainPatchDtoBinder
   private TypedPatchProperty<ReadMappingProperty, JavaType> typedProperty(
       ReadMappingProperty property, boolean meta, JavaType owner) {
     JavaType declared = property.type();
+    JavaType declaredType = property.definition().getPrimaryType();
     AnnotatedMember mutator = property.definition().getMutator();
     AnnotatedMember wrapperMember =
         property.serializationMember() != null ? property.serializationMember() : mutator;
-    requireValidWrapper(property, owner, declared, wrapperMember);
+    requireValidWrapper(property, owner, declaredType, wrapperMember);
     return new TypedPatchProperty<>(
         property,
         property.metadata(),
         declared,
         WrapperCustomization.isPatchPresence(declared),
-        WrapperCustomization.has(mapper, declared, property.serializationMember(), mutator),
+        WrapperCustomization.has(mapper, declaredType, property.serializationMember(), mutator),
         meta && wholeMetaTarget.validTypedPatchTarget(declared));
   }
 

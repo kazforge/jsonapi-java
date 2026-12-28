@@ -5,14 +5,17 @@ import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.CreatorOnly
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.GetterOnlyApplicationPresence
+import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.IncludedView
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.LocalIdPresence
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.NestedSetterOnly
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ReadOnlyLabel
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ReadOnlyTitle
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ReadablePresence
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ReadableVerificationWithSetterOnly
+import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.RefinedAttribute
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.SetterOnlyPresence
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.SetterOnlyTitle
+import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ViewExcludedIdentifier
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.WriteOnlyPlainSecret
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.WriteOnlySecret
 import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription
@@ -220,6 +223,59 @@ class InputOnlyPatchDtoBindingSpec extends Specification {
       new ResourceDescription.Attribute(
       "title", "title", String, TRACKED, ResourceDescription.ExplicitNull.ACCEPTED)
     ]
+  }
+
+  def "a property-level deserialization refinement on an ordinary attribute is rejected"() {
+    when:
+    api.patches().readPatch(
+        '{"data":{"type":"items","id":"1","attributes":{"profile":{"name":"N","email":"E"}}}}',
+        RefinedAttribute)
+
+    then:
+    def bindFailure = thrown(JsonApiMappingException)
+    bindFailure.diagnostic() == MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE
+    bindFailure.propertyPath() == "/attributes/profile"
+
+    when:
+    api.describe(RefinedAttribute, ResourceDescription.Use.TYPED_PATCH)
+
+    then:
+    def describeFailure = thrown(JsonApiMappingException)
+    describeFailure.diagnostic() == MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE
+    describeFailure.propertyPath() == "/attributes/profile"
+  }
+
+  def "a setter-only identifier excluded by the active view is rejected"() {
+    given:
+    def mapper = JsonMapper.builder().defaultDeserializationView(IncludedView).build()
+    def viewApi = JsonApiJackson3.jsonApi(mapper)
+
+    when:
+    viewApi.patches().readPatch(
+        '{"data":{"type":"items","id":"1","attributes":{"title":"T"}}}', ViewExcludedIdentifier)
+
+    then:
+    def bindFailure = thrown(JsonApiMappingException)
+    bindFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
+    bindFailure.propertyPath() == "/id"
+
+    when:
+    viewApi.describe(ViewExcludedIdentifier, ResourceDescription.Use.TYPED_PATCH)
+
+    then:
+    def describeFailure = thrown(JsonApiMappingException)
+    describeFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
+    describeFailure.propertyPath() == "/id"
+  }
+
+  def "a setter-only identifier remains supported when visible"() {
+    when:
+    def dto = api.patches().readPatch(
+        '{"data":{"type":"items","id":"1","attributes":{"title":"T"}}}', ViewExcludedIdentifier)
+
+    then:
+    dto.idValue() == "1"
+    dto.titleValue() == PatchPresence.present("T")
   }
 
   def "a supplied read-only wrapped attribute is not applied"() {

@@ -2,6 +2,7 @@ package com.kazforge.jsonapi.jackson3;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonView;
 import com.kazforge.jsonapi.annotation.JsonApiAttribute;
 import com.kazforge.jsonapi.annotation.JsonApiId;
 import com.kazforge.jsonapi.annotation.JsonApiLocalId;
@@ -12,6 +13,7 @@ import com.kazforge.jsonapi.annotation.JsonApiRelationship;
 import com.kazforge.jsonapi.annotation.JsonApiResource;
 import com.kazforge.jsonapi.core.model.ResourceIdentifier;
 import com.kazforge.jsonapi.patch.PatchPresence;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * Typed PATCH DTO shapes whose annotated members accept input without a readable accessor. Each
@@ -216,6 +218,59 @@ public final class InputOnlyPatchFixtures {
       @JsonApiId String id,
       @JsonApiLocalId PatchPresence<String> localId,
       @JsonApiAttribute PatchPresence<String> title) {}
+
+  /** Ordinary attribute whose setter refines the declared type through Jackson. */
+  @JsonApiResource(type = "items")
+  public static final class RefinedAttribute {
+    @JsonApiId public String id;
+
+    private StructuredRecursionFixtures.BaseProfile profile;
+
+    @JsonApiAttribute
+    public StructuredRecursionFixtures.BaseProfile getProfile() {
+      return profile;
+    }
+
+    @JsonDeserialize(as = StructuredRecursionFixtures.ExtendedProfile.class)
+    public void setProfile(StructuredRecursionFixtures.BaseProfile profile) {
+      this.profile = profile;
+    }
+
+    public StructuredRecursionFixtures.BaseProfile profileValue() {
+      return profile;
+    }
+  }
+
+  public interface IncludedView {}
+
+  public interface ExcludedView {}
+
+  /** Setter-only identifier excluded from the active deserialization view. */
+  @JsonApiResource(type = "items")
+  public static final class ViewExcludedIdentifier {
+    private String id;
+    private PatchPresence<String> title;
+
+    @JsonApiId
+    @JsonView(ExcludedView.class)
+    public void setId(String id) {
+      this.id = id;
+    }
+
+    @JsonApiAttribute
+    @JsonView(IncludedView.class)
+    public void setTitle(PatchPresence<String> title) {
+      this.title = title;
+    }
+
+    public String idValue() {
+      return id;
+    }
+
+    public PatchPresence<String> titleValue() {
+      return title;
+    }
+  }
 
   /** Presence-wrapped attribute Jackson declares read-only; it must stay rejected on input. */
   @JsonApiResource(type = "items")
