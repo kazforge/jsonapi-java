@@ -46,24 +46,6 @@ public final class MappingDefinitionCache {
   }
 
   /**
-   * Resolves the mapping for {@code javaType}, preserving full parameterization so property types
-   * introspect with type variables bound (for example {@code GenericPatch<String>} resolves its
-   * members as {@code String}). The cache key already holds the {@link JavaType}, so distinct
-   * parameterizations of the same raw class map independently.
-   */
-  ResourceMapping resolve(JavaType javaType) {
-    SerializationConfig config = mapper.serializationConfig();
-    int configHash = configHash(config);
-    CacheKey key = new CacheKey(javaType, configHash);
-    ResourceMapping existing = cache.get(key);
-    if (existing != null) {
-      return existing;
-    }
-    Class<?> rawType = javaType.getRawClass();
-    return cache.computeIfAbsent(key, cacheKey -> computeMapping(rawType, javaType, config));
-  }
-
-  /**
    * Resolves a write mapping and memoizes the generic-member validation result using the same
    * complete-type and serialization-configuration key as the mapping cache.
    */
@@ -83,10 +65,10 @@ public final class MappingDefinitionCache {
   }
 
   /**
-   * Resolves the deserialization-oriented property view used by ordinary flat reads. This cache is
-   * deliberately separate from {@link #cache}: write mapping remains serialization-oriented and
-   * continues to own resource writing. Create reads use a distinct read key so their relaxed
-   * identity requirement cannot affect strict reads.
+   * Resolves the deserialization-oriented property view used by ordinary flat reads and typed PATCH
+   * DTOs. This cache is deliberately separate from {@link #cache}: write mapping remains
+   * serialization-oriented and continues to own resource writing. Create reads use a distinct read
+   * key so their relaxed identity requirement cannot affect strict reads.
    */
   ReadResourceMapping resolveRead(JavaType javaType) {
     return resolveRead(javaType, true);
@@ -208,20 +190,6 @@ public final class MappingDefinitionCache {
       }
     }
     return new EffectiveReadProperties(targets, creatorExternalNames(bean, activeView));
-  }
-
-  /**
-   * Effective creator external names for an arbitrary type, resolved from the configured bean
-   * deserializer without building a full read mapping. Typed PATCH DTO construction reuses this so
-   * missing-creator-input classification stays message-independent like flat reads.
-   */
-  java.util.Set<String> creatorPropertyNames(JavaType javaType) {
-    ValueDeserializer<?> deserializer =
-        mapper._deserializationContext().findNonContextualValueDeserializer(javaType);
-    if (!(deserializer instanceof BeanDeserializerBase bean)) {
-      return java.util.Set.of();
-    }
-    return creatorExternalNames(bean, mapper.deserializationConfig().getActiveView());
   }
 
   private static java.util.Set<String> creatorExternalNames(

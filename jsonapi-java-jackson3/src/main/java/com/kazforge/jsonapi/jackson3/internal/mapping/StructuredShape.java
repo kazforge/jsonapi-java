@@ -96,6 +96,7 @@ record StructuredShape<T>(List<Member<T>> members) {
       boolean presenceAttempt,
       boolean wrapperCustomization,
       boolean deserializationCustomization,
+      boolean excludedByView,
       @Nullable MemberReader reader) {
 
     public Member {

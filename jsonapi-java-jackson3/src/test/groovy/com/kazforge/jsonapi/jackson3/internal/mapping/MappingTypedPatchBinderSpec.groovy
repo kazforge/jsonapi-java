@@ -287,7 +287,7 @@ class MappingTypedPatchBinderSpec extends Specification {
         String targetType,
         Map<String, Object> properties,
         Class<?> rawType,
-        TypedPatchProperty<String, String> identifier) {
+        TypedPatchDefinition<String, String> definition) {
       callOrder << "construct"
       constructedProperties = properties
       return "constructed"

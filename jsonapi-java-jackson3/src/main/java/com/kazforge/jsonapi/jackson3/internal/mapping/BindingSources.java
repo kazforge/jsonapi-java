@@ -106,7 +106,7 @@ final class BindingSources {
   <T> BoundResource<T> patch(
       T dto,
       ResourceObject resource,
-      TypedPatchDefinition<MappingProperty, JavaType> definition,
+      TypedPatchDefinition<ReadMappingProperty, JavaType> definition,
       JavaType dtoType) {
     Map<String, SettableBeanProperty> effective = effectiveProperties(dtoType);
     Map<String, Node> children = new LinkedHashMap<>();
@@ -139,7 +139,7 @@ final class BindingSources {
   private void addPatch(
       Map<String, Node> children,
       ResourceObject resource,
-      @Nullable TypedPatchProperty<MappingProperty, JavaType> property,
+      @Nullable TypedPatchProperty<ReadMappingProperty, JavaType> property,
       Map<String, SettableBeanProperty> effective) {
     if (property != null) {
       children.put(

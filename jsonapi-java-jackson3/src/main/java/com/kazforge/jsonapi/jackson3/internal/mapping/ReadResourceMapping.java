@@ -6,7 +6,7 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * JSON:API role and wire metadata for ordinary flat reads.
+ * JSON:API role and wire metadata for inbound binding: ordinary flat reads and typed PATCH DTOs.
  *
  * <p>Unlike {@link ResourceMapping}, this mapping is resolved from Jackson's effective
  * deserialization model and records whether each mapped property has a bindable effective property.

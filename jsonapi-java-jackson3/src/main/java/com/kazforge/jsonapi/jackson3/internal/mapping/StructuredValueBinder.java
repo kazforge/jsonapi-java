@@ -18,6 +18,7 @@ import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.DeserializationConfig;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.JavaType;
+import tools.jackson.databind.PropertyName;
 import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.deser.bean.BeanDeserializerBase;
 import tools.jackson.databind.introspect.AnnotatedClass;
@@ -213,7 +214,7 @@ final class StructuredValueBinder
       JavaType type, DeserializationConfig config) {
     DeserializationContext context = mapper._deserializationContext();
     ValueDeserializer<?> deserializer = context.findRootValueDeserializer(type);
-    if (!(deserializer instanceof BeanDeserializerBase)) {
+    if (!(deserializer instanceof BeanDeserializerBase bean)) {
       return null;
     }
     ClassIntrospector introspector = config.classIntrospectorInstance();
@@ -221,6 +222,7 @@ final class StructuredValueBinder
     BeanDescription beanDescription =
         introspector.introspectForDeserialization(type, annotatedClass);
     List<StructuredShape.Member<JavaType>> members = new ArrayList<>();
+    Class<?> activeView = config.getActiveView();
     for (BeanPropertyDefinition definition : beanDescription.findProperties()) {
       if (definition.getMutator() == null && !definition.hasConstructorParameter()) {
         continue;
@@ -228,6 +230,11 @@ final class StructuredValueBinder
       JavaType memberType = definition.getPrimaryType();
       AnnotatedMember serializationMember = definition.getAccessor();
       AnnotatedMember deserializationMember = definition.getMutator();
+      var effectiveProperty = bean.findProperty(PropertyName.construct(definition.getName()));
+      boolean excludedByView =
+          activeView != null
+              && effectiveProperty != null
+              && !effectiveProperty.visibleInView(activeView);
       members.add(
           new StructuredShape.Member<>(
               definition.getInternalName(),
@@ -242,6 +249,7 @@ final class StructuredValueBinder
                       mapper, memberType, serializationMember, deserializationMember),
               hasDeserializationCustomization(
                   memberType, serializationMember, deserializationMember),
+              excludedByView,
               reader(serializationMember)));
     }
     return new StructuredShape<>(members);
@@ -291,8 +299,13 @@ final class StructuredValueBinder
     };
   }
 
+  /**
+   * Verifies that construction preserved the prepared presence of one top-level member by reading
+   * it back through its serialization-side accessor. A member without a readable accessor is an
+   * input-only declaration: it cannot be read back and is not verified.
+   */
   void verifyMember(
-      Object dto, MappingProperty property, @Nullable Object input, Class<?> rawType) {
+      Object dto, ReadMappingProperty property, @Nullable Object input, Class<?> rawType) {
     if (property.role() == PropertyRole.RELATIONSHIP && !PresenceWrapper.marked(property.type())) {
       return;
     }
@@ -307,7 +320,7 @@ final class StructuredValueBinder
         presenceCheck(
             property.type(),
             input,
-            reader(property.accessor()),
+            reader(property.serializationMember()),
             ResolvedTypeSupport.location(property));
     if (check != null) check.verify(dto, rawType);
   }
@@ -319,6 +332,10 @@ final class StructuredValueBinder
       @Nullable Object input,
       @Nullable MemberReader accessor,
       MappingLocation location) {
+    // An input-only member has no readable accessor; its constructed value cannot be inspected.
+    if (accessor == null) {
+      return null;
+    }
     PresenceMarker wrapper = input instanceof PresenceMarker marker ? marker : null;
     Object expected = wrapper == null ? input : wrapper.value();
     var children =
@@ -435,7 +452,8 @@ final class StructuredValueBinder
             ? config.getPropertyNamingStrategy().hashCode()
             : 0;
     result = 31 * result + config.getDefaultVisibilityChecker().hashCode();
-    return result;
+    Class<?> activeView = config.getActiveView();
+    return 31 * result + (activeView == null ? 0 : activeView.hashCode());
   }
 
   /**

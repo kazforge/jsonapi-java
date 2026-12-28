@@ -53,6 +53,7 @@ final class MappingFakeStructuredShapeBackend implements StructuredShapeBackend<
             || declaredType.startsWith("omitted:"),
         wrapperCustomization,
         deserializationCustomization,
+        false,
         null);
   }
 
