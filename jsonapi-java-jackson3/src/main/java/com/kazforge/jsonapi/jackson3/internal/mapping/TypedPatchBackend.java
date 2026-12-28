@@ -37,7 +37,10 @@ interface TypedPatchBackend<P, T> {
    */
   void validateRelationshipLinkageMeta(TypedPatchDefinition<P, T> definition, Class<?> rawType);
 
-  /** Whether an ordinary attribute has a matching, writable reference target. */
+  /**
+   * Whether an ordinary attribute declares a reference target a PATCH DTO may carry. Whether a
+   * supplied member is actually bindable is a separate native fact on {@link TypedPatchProperty}.
+   */
   boolean acceptsOrdinaryAttribute(T targetType, TypedPatchProperty<P, T> property);
 
   /**
