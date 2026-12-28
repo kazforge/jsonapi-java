@@ -291,8 +291,13 @@ final class StructuredValueBinder
     };
   }
 
+  /**
+   * Verifies that construction preserved the prepared presence of one top-level member by reading
+   * it back through its serialization-side accessor. A member without a readable accessor is an
+   * input-only declaration: it cannot be read back and is not verified.
+   */
   void verifyMember(
-      Object dto, MappingProperty property, @Nullable Object input, Class<?> rawType) {
+      Object dto, ReadMappingProperty property, @Nullable Object input, Class<?> rawType) {
     if (property.role() == PropertyRole.RELATIONSHIP && !PresenceWrapper.marked(property.type())) {
       return;
     }
@@ -307,7 +312,7 @@ final class StructuredValueBinder
         presenceCheck(
             property.type(),
             input,
-            reader(property.accessor()),
+            reader(property.serializationMember()),
             ResolvedTypeSupport.location(property));
     if (check != null) check.verify(dto, rawType);
   }
@@ -319,6 +324,10 @@ final class StructuredValueBinder
       @Nullable Object input,
       @Nullable MemberReader accessor,
       MappingLocation location) {
+    // An input-only member has no readable accessor; its constructed value cannot be inspected.
+    if (accessor == null) {
+      return null;
+    }
     PresenceMarker wrapper = input instanceof PresenceMarker marker ? marker : null;
     Object expected = wrapper == null ? input : wrapper.value();
     var children =

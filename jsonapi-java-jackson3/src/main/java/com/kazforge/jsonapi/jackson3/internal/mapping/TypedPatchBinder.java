@@ -78,7 +78,7 @@ final class TypedPatchBinder<P, T> {
     bindRelationships(resource, definition, properties, rawType);
     bindResourceMeta(resource, definition, properties, rawType);
     bindRelationshipMeta(resource, definition, properties, rawType);
-    return backend.construct(targetType, properties, rawType, definition.identifier());
+    return backend.construct(targetType, properties, rawType, definition);
   }
 
   /** Resource-relative wire location of one top-level PATCH DTO attribute. */

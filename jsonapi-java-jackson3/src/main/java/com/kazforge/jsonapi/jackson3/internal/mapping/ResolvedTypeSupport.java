@@ -34,7 +34,7 @@ final class ResolvedTypeSupport {
     return null;
   }
 
-  static MappingLocation location(MappingProperty property) {
+  static MappingLocation location(SemanticPropertyCarrier property) {
     return switch (property.role()) {
       case ID -> MappingLocation.of("id");
       case LOCAL_ID -> MappingLocation.of("lid");

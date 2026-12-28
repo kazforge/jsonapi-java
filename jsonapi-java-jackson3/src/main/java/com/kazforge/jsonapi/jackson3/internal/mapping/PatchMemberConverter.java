@@ -196,7 +196,7 @@ final class PatchMemberConverter {
    * RelationshipLinkageBinder}.
    */
   @Nullable Object convertRelationshipForPatchDto(
-      MappingProperty property,
+      ReadMappingProperty property,
       RelationshipData data,
       JavaType innerType,
       ResourceReferenceReader references) {
@@ -275,7 +275,7 @@ final class PatchMemberConverter {
    * PatchPresence} inner type its shape and mapper selection are resolved against.
    */
   private record PatchDtoLinkageProperty(
-      MappingProperty property, JavaType innerType, ResourceReferenceReader references)
+      ReadMappingProperty property, JavaType innerType, ResourceReferenceReader references)
       implements RelationshipBindingProperty {
 
     @Override

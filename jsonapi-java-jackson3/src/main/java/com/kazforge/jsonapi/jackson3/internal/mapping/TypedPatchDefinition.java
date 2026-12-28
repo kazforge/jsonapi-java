@@ -1,5 +1,6 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
@@ -10,13 +11,12 @@ import org.jspecify.annotations.Nullable;
  * plus the mapped {@code id} identity, ordered attribute and relationship properties, optional
  * resource meta, and matched relationship-meta properties.
  *
- * <p>It is projected from the adapter's serialization-oriented typed DTO mapping (the same member
- * set, names, ordering, declared types, and declaration/visibility decisions the typed binder
- * already used), deliberately separate from the deserialization-oriented {@link
- * PatchResourceDefinition} and {@link ReadResourceDefinition} projections. Attribute and
- * relationship properties keep their mapping order; each relationship-meta property carries the
- * matched target relationship's JSON:API name in its semantic metadata. Lists are defensively
- * copied so a definition is an immutable snapshot.
+ * <p>It is projected from the adapter's deserialization-oriented typed DTO mapping (the same member
+ * set, names, ordering, effective types, and bindability the configured inbound model reports),
+ * deliberately separate from the {@link PatchResourceDefinition} and {@link ReadResourceDefinition}
+ * projections. Attribute and relationship properties keep their mapping order; each
+ * relationship-meta property carries the matched target relationship's JSON:API name in its
+ * semantic metadata. Lists are defensively copied so a definition is an immutable snapshot.
  *
  * <p>This type is unsupported implementation detail for backend cooperation, not consumer SPI, and
  * must not appear in supported backend public signatures.
@@ -41,5 +41,20 @@ record TypedPatchDefinition<P, T>(
     attributes = List.copyOf(attributes);
     relationships = List.copyOf(relationships);
     relationshipMetaProperties = List.copyOf(relationshipMetaProperties);
+  }
+
+  /** Every mapped property in contract order: identity, attributes, relationships, meta. */
+  public List<TypedPatchProperty<P, T>> members() {
+    List<TypedPatchProperty<P, T>> members = new ArrayList<>();
+    if (identifier != null) {
+      members.add(identifier);
+    }
+    members.addAll(attributes);
+    members.addAll(relationships);
+    if (resourceMeta != null) {
+      members.add(resourceMeta);
+    }
+    members.addAll(relationshipMetaProperties);
+    return List.copyOf(members);
   }
 }

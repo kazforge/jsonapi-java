@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
  * Thin backend capability boundary required by the shared typed PATCH DTO orchestrator.
  *
  * <p>Only native mechanics live here: declared relationship-linkage identifier-meta target
- * validation against the serialization-oriented typed mapping, wire-identifier parsing, configured
+ * validation against the effective typed mapping, wire-identifier parsing, configured
  * relationship-linkage conversion for the typed path, and the single final native bean construction
  * (including construction-path extraction and identifier-construction failure reclassification).
  * Resource-type matching, typed declaration preflight, synthetic property-map and {@code
@@ -60,12 +60,12 @@ interface TypedPatchBackend<P, T> {
    * Performs the single final native bean construction from the synthetic property map, including
    * construction-path extraction and identifier-construction failure reclassification.
    *
-   * @param identifier the mapped identity role, used to reclassify a construction failure caused by
-   *     the wire identifier; may be {@code null} only when the definition has no identity role
+   * @param definition the resolved typed definition whose identity role is used to reclassify a
+   *     construction failure caused by the wire identifier
    */
   Object construct(
       T targetType,
       Map<String, @Nullable Object> properties,
       Class<?> rawType,
-      @Nullable TypedPatchProperty<P, T> identifier);
+      TypedPatchDefinition<P, T> definition);
 }

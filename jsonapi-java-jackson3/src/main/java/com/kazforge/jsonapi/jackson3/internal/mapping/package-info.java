@@ -6,8 +6,8 @@
  *
  * <ul>
  *   <li>definition and property introspection: {@link MappingDefinitionCache} and {@link
- *       MappingDefinitionResolver} resolve {@link ResourceMapping} for writes/typed PATCH and
- *       {@link ReadResourceMapping} for reads/command PATCH. {@link SemanticProperty} owns roles
+ *       MappingDefinitionResolver} resolve {@link ResourceMapping} for writes and {@link
+ *       ReadResourceMapping} for reads and both PATCH paths. {@link SemanticProperty} owns roles
  *       and names; {@link MappingDefinitionInvariants} owns resource-level declaration rules;
  *   <li>resource writes: {@link DomainResourceWriter} supplies configured Jackson mechanics to
  *       {@link BasicResourceWriter} through {@link WriteResourceBackend}; {@link
