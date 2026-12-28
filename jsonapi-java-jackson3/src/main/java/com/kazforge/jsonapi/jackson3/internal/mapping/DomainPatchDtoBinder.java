@@ -236,6 +236,9 @@ public final class DomainPatchDtoBinder
     AnnotatedMember wrapperMember =
         property.serializationMember() != null ? property.serializationMember() : mutator;
     requireValidWrapper(property, owner, declaredType, wrapperMember);
+    if (property.role() == PropertyRole.RELATIONSHIP && property.serializationMember() != null) {
+      ResolvedTypeSupport.requireResolvedReference(owner, property, property.serializationMember());
+    }
     boolean patchPresence = WrapperCustomization.isPatchPresence(declared);
     if (patchPresence
         && !property.deserializable()

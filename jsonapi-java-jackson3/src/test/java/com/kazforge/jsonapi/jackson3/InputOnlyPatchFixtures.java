@@ -12,7 +12,9 @@ import com.kazforge.jsonapi.annotation.JsonApiPatchPresence.Value;
 import com.kazforge.jsonapi.annotation.JsonApiRelationship;
 import com.kazforge.jsonapi.annotation.JsonApiResource;
 import com.kazforge.jsonapi.core.model.ResourceIdentifier;
+import com.kazforge.jsonapi.mapping.ResourceReference;
 import com.kazforge.jsonapi.patch.PatchPresence;
+import java.util.UUID;
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.JsonNode;
@@ -352,9 +354,49 @@ public final class InputOnlyPatchFixtures {
       PatchPresence<String> title =
           titleNode != null && titleNode.get("present").booleanValue()
               ? PatchPresence.present(
-                  titleNode.get("value").isNull() ? null : titleNode.get("value").stringValue())
+                  titleNode.get("value").isNull()
+                      ? null
+                      : "custom:" + titleNode.get("value").stringValue())
               : PatchPresence.omitted();
       return new WholeDeserializedPatch(id, title);
     }
+  }
+
+  @JsonApiResource(type = "items")
+  public static final class GetterOnlyWildcardRelationship {
+    @JsonApiId public String id;
+
+    @JsonApiRelationship
+    public PatchPresence<ResourceReference<? extends ResourceReferenceFixtures.Person, UUID>>
+        getAuthor() {
+      return PatchPresence.omitted();
+    }
+  }
+
+  @JsonApiResource(type = "items")
+  public static final class ViewExcludedNestedPresence {
+    @JsonApiId
+    @JsonView(IncludedView.class)
+    public String id;
+
+    private PatchPresence<ViewAddress> address;
+
+    @JsonApiAttribute
+    @JsonView(IncludedView.class)
+    public void setAddress(PatchPresence<ViewAddress> address) {
+      this.address = address;
+    }
+
+    public PatchPresence<ViewAddress> addressValue() {
+      return address;
+    }
+  }
+
+  public static final class ViewAddress {
+    @JsonView(IncludedView.class)
+    public PatchPresence<String> city = PatchPresence.omitted();
+
+    @JsonView(ExcludedView.class)
+    public PatchPresence<String> street = PatchPresence.omitted();
   }
 }

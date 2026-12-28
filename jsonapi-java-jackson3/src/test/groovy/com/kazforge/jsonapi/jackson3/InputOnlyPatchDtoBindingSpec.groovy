@@ -5,6 +5,7 @@ import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.CreatorOnly
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.GetterOnlyApplicationPresence
+import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.GetterOnlyWildcardRelationship
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.IncludedView
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.LocalIdPresence
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.NestedSetterOnly
@@ -16,6 +17,7 @@ import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.RefinedAttribute
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.SetterOnlyPresence
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.SetterOnlyTitle
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ViewExcludedIdentifier
+import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ViewExcludedNestedPresence
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ViewExcludedSetterOnlyPresence
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.WholeDeserializedPatch
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.WriteOnlyPlainSecret
@@ -26,6 +28,7 @@ import com.kazforge.jsonapi.patch.PatchPresence
 import groovy.json.JsonSlurper
 import spock.lang.Specification
 import spock.lang.Unroll
+import tools.jackson.databind.DeserializationFeature
 import tools.jackson.databind.json.JsonMapper
 
 import static com.kazforge.jsonapi.jackson3.mapping.ResourceDescription.Omission.TRACKED
@@ -304,6 +307,51 @@ class InputOnlyPatchDtoBindingSpec extends Specification {
     describeFailure.propertyPath() == "/attributes/title"
   }
 
+  def "a getter-only wildcard relationship is rejected even when omitted"() {
+    when:
+    api.patches().readPatch('{"data":{"type":"items","id":"1"}}', GetterOnlyWildcardRelationship)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.UNRESOLVED_GENERIC_TYPE
+    failure.propertyPath() == "/relationships/author/data"
+
+    when:
+    api.describe(GetterOnlyWildcardRelationship, ResourceDescription.Use.TYPED_PATCH)
+
+    then:
+    def describeFailure = thrown(JsonApiMappingException)
+    describeFailure.diagnostic() == MappingDiagnostic.UNRESOLVED_GENERIC_TYPE
+    describeFailure.propertyPath() == "/relationships/author/data"
+  }
+
+  def "a supplied nested presence excluded by the active view is rejected"() {
+    given:
+    def viewApi = JsonApiJackson3.jsonApi(JsonMapper.builder()
+        .defaultDeserializationView(IncludedView)
+        .disable(DeserializationFeature.FAIL_ON_UNEXPECTED_VIEW_PROPERTIES)
+        .build())
+
+    when:
+    viewApi.patches().readPatch(
+        '{"data":{"type":"items","id":"1","attributes":{"address":{"street":"S"}}}}',
+        ViewExcludedNestedPresence)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
+    failure.propertyPath() == "/attributes/address/street"
+
+    when:
+    def dto = viewApi.patches().readPatch(
+        '{"data":{"type":"items","id":"1","attributes":{"address":{"city":"C"}}}}',
+        ViewExcludedNestedPresence)
+
+    then:
+    dto.addressValue().value().city == PatchPresence.present("C")
+    dto.addressValue().value().street == PatchPresence.omitted()
+  }
+
   def "a whole-DTO custom deserializer keeps typed PATCH binding and description"() {
     when:
     def dto = api.patches().readPatch(
@@ -311,7 +359,7 @@ class InputOnlyPatchDtoBindingSpec extends Specification {
 
     then:
     dto.id() == "1"
-    dto.title() == PatchPresence.present("T")
+    dto.title() == PatchPresence.present("custom:T")
 
     when:
     def omitted =
