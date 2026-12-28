@@ -431,5 +431,5 @@ The typed document reader binds included resources separately from DTO relations
 
 <!-- x-release-please-start-version -->
 The Jackson-specific factories are on
-[`JsonApiJackson3`](https://www.javadocs.dev/com.kazforge/jsonapi-java-jackson3/1.2.0/com/kazforge/jsonapi/jackson3/JsonApiJackson3.html).
+[`JsonApiJackson3`](https://www.javadocs.dev/com.kazforge/jsonapi-java-jackson3/1.3.0/com/kazforge/jsonapi/jackson3/JsonApiJackson3.html).
 <!-- x-release-please-end -->
