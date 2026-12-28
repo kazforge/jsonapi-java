@@ -20,7 +20,7 @@ Add `jsonapi-java-jackson3` from
     }
 
     dependencies {
-        implementation("com.kazforge:jsonapi-java-jackson3:1.2.0")
+        implementation("com.kazforge:jsonapi-java-jackson3:1.3.0")
     }
     ```
 
@@ -31,7 +31,7 @@ Add `jsonapi-java-jackson3` from
         <dependency>
             <groupId>com.kazforge</groupId>
             <artifactId>jsonapi-java-jackson3</artifactId>
-            <version>1.2.0</version>
+            <version>1.3.0</version>
         </dependency>
     </dependencies>
     ```
@@ -43,8 +43,8 @@ Add `jsonapi-java-jackson3` from
 Use **Java 21+**. The dependency includes Jackson 3. If your build manages Jackson versions,
 use `jackson-databind` 3.1.7 or a newer compatible 3.x version.
 <!-- x-release-please-start-version -->
-See the [Jackson 3 support policy](https://github.com/kazforge/jsonapi-java/blob/v1.2.0/jsonapi-java-jackson3/README.md#jackson-support)
-and the [public API compatibility guarantee](https://github.com/kazforge/jsonapi-java/blob/v1.2.0/README.md#get-started).
+See the [Jackson 3 support policy](https://github.com/kazforge/jsonapi-java/blob/v1.3.0/jsonapi-java-jackson3/README.md#jackson-support)
+and the [public API compatibility guarantee](https://github.com/kazforge/jsonapi-java/blob/v1.3.0/README.md#get-started).
 <!-- x-release-please-end -->
 
 ## Write an article and read it back {#read-and-write-an-article}
@@ -141,7 +141,7 @@ For direct access to the document model, see
 [Relationships and documents](relationships-and-documents.md#ordinary-or-advanced).
 
 <!-- x-release-please-start-version -->
-The [API Reference](api-reference.md) links rendered Javadoc for the **1.2.0** release, including
-[`JsonApi`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/api/JsonApi.html)
-and [`JsonApiJackson3`](https://www.javadocs.dev/com.kazforge/jsonapi-java-jackson3/1.2.0/com/kazforge/jsonapi/jackson3/JsonApiJackson3.html).
+The [API Reference](api-reference.md) links rendered Javadoc for the **1.3.0** release, including
+[`JsonApi`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/api/JsonApi.html)
+and [`JsonApiJackson3`](https://www.javadocs.dev/com.kazforge/jsonapi-java-jackson3/1.3.0/com/kazforge/jsonapi/jackson3/JsonApiJackson3.html).
 <!-- x-release-please-end -->

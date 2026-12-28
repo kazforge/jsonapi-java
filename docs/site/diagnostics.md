@@ -234,17 +234,17 @@ For an invalid fieldset the helper adds the parameter name when available. It re
 usual error handler deal with those cases.
 
 <!-- x-release-please-start-version -->
-[read-exception]: https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/diagnostic/JsonApiDocumentReadException.html
-[mapping-exception]: https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/diagnostic/JsonApiMappingException.html
-[validation-exception]: https://www.javadocs.dev/com.kazforge/jsonapi-java-core/1.2.0/com/kazforge/jsonapi/core/validation/JsonApiValidationException.html
-[query-exception]: https://www.javadocs.dev/com.kazforge/jsonapi-java-query/1.2.0/com/kazforge/jsonapi/query/JsonApiQueryException.html
-[codec-category]: https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/diagnostic/CodecFailureCategory.html
-[validation-code]: https://www.javadocs.dev/com.kazforge/jsonapi-java-core/1.2.0/com/kazforge/jsonapi/core/validation/ValidationRuleCode.html
-[mapping-code]: https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/diagnostic/MappingDiagnostic.html
-[query-code]: https://www.javadocs.dev/com.kazforge/jsonapi-java-query/1.2.0/com/kazforge/jsonapi/query/QueryDiagnostic.html
-[mapping-location]: https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/diagnostic/MappingLocation.html
-[source-location]: https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/diagnostic/SourceLocation.html
-[error-source]: https://www.javadocs.dev/com.kazforge/jsonapi-java-core/1.2.0/com/kazforge/jsonapi/core/model/ErrorSource.html
-[error-object]: https://www.javadocs.dev/com.kazforge/jsonapi-java-core/1.2.0/com/kazforge/jsonapi/core/model/ErrorObject.html
+[read-exception]: https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/diagnostic/JsonApiDocumentReadException.html
+[mapping-exception]: https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/diagnostic/JsonApiMappingException.html
+[validation-exception]: https://www.javadocs.dev/com.kazforge/jsonapi-java-core/1.3.0/com/kazforge/jsonapi/core/validation/JsonApiValidationException.html
+[query-exception]: https://www.javadocs.dev/com.kazforge/jsonapi-java-query/1.3.0/com/kazforge/jsonapi/query/JsonApiQueryException.html
+[codec-category]: https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/diagnostic/CodecFailureCategory.html
+[validation-code]: https://www.javadocs.dev/com.kazforge/jsonapi-java-core/1.3.0/com/kazforge/jsonapi/core/validation/ValidationRuleCode.html
+[mapping-code]: https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/diagnostic/MappingDiagnostic.html
+[query-code]: https://www.javadocs.dev/com.kazforge/jsonapi-java-query/1.3.0/com/kazforge/jsonapi/query/QueryDiagnostic.html
+[mapping-location]: https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/diagnostic/MappingLocation.html
+[source-location]: https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/diagnostic/SourceLocation.html
+[error-source]: https://www.javadocs.dev/com.kazforge/jsonapi-java-core/1.3.0/com/kazforge/jsonapi/core/model/ErrorSource.html
+[error-object]: https://www.javadocs.dev/com.kazforge/jsonapi-java-core/1.3.0/com/kazforge/jsonapi/core/model/ErrorObject.html
 <!-- x-release-please-end -->
 [error-spec]: https://jsonapi.org/format/1.1/#error-objects

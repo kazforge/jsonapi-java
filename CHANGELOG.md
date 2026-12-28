@@ -5,6 +5,22 @@ Consumer-visible changes for the unified release train shared by the
 [ADR-014](docs/adr/014-unified-release-train.md); release-please maintains future
 entries. Tags are named `v<version>`.
 
+## [1.3.0](https://github.com/kazforge/jsonapi-java/compare/v1.2.0...v1.3.0) (2026-12-28)
+
+
+### Features
+
+* **api:** support context-aware document writes ([2b5734f](https://github.com/kazforge/jsonapi-java/commit/2b5734f7f4810853059cae56fdef894c28c0dd85))
+* **jackson3:** expose identifier metadata in resource descriptions ([f2b025c](https://github.com/kazforge/jsonapi-java/commit/f2b025c2bf8e947f3c82fff9d8cbec686905d499))
+* **jackson3:** support input-only members in typed PATCH DTOs ([320213e](https://github.com/kazforge/jsonapi-java/commit/320213ed65158c563e5c89dfccab2ce91416230d))
+
+
+### Bug Fixes
+
+* **jackson3:** describe direct resource relationships on writes ([8582810](https://github.com/kazforge/jsonapi-java/commit/85828109c32749edafed199674d49e13d083ce1e))
+* **jackson3:** reject supplied read-only PATCH attributes ([7f0cdc5](https://github.com/kazforge/jsonapi-java/commit/7f0cdc5f1408bb064339119cc9d73a3557fe5f45))
+* **jackson3:** report stream I/O failures consistently on reads and writes ([6b6d876](https://github.com/kazforge/jsonapi-java/commit/6b6d876603a2776aa04002991b117c72883d758f))
+
 ## [1.2.0](https://github.com/kazforge/jsonapi-java/compare/v1.1.0...v1.2.0) (2026-12-20)
 
 

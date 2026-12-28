@@ -362,6 +362,6 @@ Jackson ignores a hidden property even if it has `@JsonApiAttribute`.
 <!-- x-release-please-start-version -->
 See [Diagnostics](diagnostics.md#what-failed) to distinguish invalid documents from DTO mapping
 failures. For generic types and stream overloads, see
-[`JsonApiResources`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/api/JsonApiResources.html)
+[`JsonApiResources`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/api/JsonApiResources.html)
 in the API reference. Streams you supply stay open.
 <!-- x-release-please-end -->

@@ -316,7 +316,7 @@ See [Build an error response](diagnostics.md#build-an-application-owned-error-re
 for an example that returns `source.parameter`.
 
 <!-- x-release-please-start-version -->
-See [`JsonApiQueryParser`](https://www.javadocs.dev/com.kazforge/jsonapi-java-query/1.2.0/com/kazforge/jsonapi/query/JsonApiQueryParser.html)
-and [`RepresentationPolicy`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.2.0/com/kazforge/jsonapi/representation/RepresentationPolicy.html)
+See [`JsonApiQueryParser`](https://www.javadocs.dev/com.kazforge/jsonapi-java-query/1.3.0/com/kazforge/jsonapi/query/JsonApiQueryParser.html)
+and [`RepresentationPolicy`](https://www.javadocs.dev/com.kazforge/jsonapi-java-api/1.3.0/com/kazforge/jsonapi/representation/RepresentationPolicy.html)
 for exact parsing and policy contracts.
 <!-- x-release-please-end -->
