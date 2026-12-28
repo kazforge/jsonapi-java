@@ -399,4 +399,21 @@ public final class InputOnlyPatchFixtures {
     @JsonView(ExcludedView.class)
     public PatchPresence<String> street = PatchPresence.omitted();
   }
+
+  @JsonApiResource(type = "items")
+  public record ReadableViewAddress(
+      @JsonApiId @JsonView(IncludedView.class) String id,
+      @JsonApiAttribute @JsonView(IncludedView.class)
+          PatchPresence<ViewAddressWithDefault> address) {}
+
+  public static final class ViewAddressWithDefault {
+    @JsonView(IncludedView.class)
+    public PatchPresence<String> city = PatchPresence.omitted();
+
+    @JsonView(ExcludedView.class)
+    public PatchPresence<String> street = PatchPresence.omitted();
+
+    @JsonView(ExcludedView.class)
+    public String label = "default";
+  }
 }

@@ -12,6 +12,7 @@ import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.NestedSetterOnly
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ReadOnlyLabel
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ReadOnlyTitle
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ReadablePresence
+import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ReadableViewAddress
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ReadableVerificationWithSetterOnly
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.RefinedAttribute
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.SetterOnlyPresence
@@ -350,6 +351,24 @@ class InputOnlyPatchDtoBindingSpec extends Specification {
     then:
     dto.addressValue().value().city == PatchPresence.present("C")
     dto.addressValue().value().street == PatchPresence.omitted()
+  }
+
+  def "an omitted ordinary nested member outside the view must not retain a default"() {
+    given:
+    def viewApi = JsonApiJackson3.jsonApi(JsonMapper.builder()
+        .defaultDeserializationView(IncludedView)
+        .disable(DeserializationFeature.FAIL_ON_UNEXPECTED_VIEW_PROPERTIES)
+        .build())
+
+    when:
+    viewApi.patches().readPatch(
+        '{"data":{"type":"items","id":"1","attributes":{"address":{"city":"C"}}}}',
+        ReadableViewAddress)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE
+    failure.propertyPath() == "/attributes/address/label"
   }
 
   def "a whole-DTO custom deserializer keeps typed PATCH binding and description"() {

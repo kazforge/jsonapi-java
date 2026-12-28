@@ -368,15 +368,14 @@ final class StructuredValueBinder
     if (shape == null) return List.of();
     List<PresenceCheck> checks = new ArrayList<>();
     for (var child : shape.members()) {
-      if (child.excludedByView()) {
-        continue;
-      }
+      // Excluded wrappers have no construction input but still represent omission for read-back.
+      @Nullable Object input =
+          child.excludedByView() && child.patchPresence()
+              ? marker(child.declaredType(), false, null)
+              : values.get(child.wireName());
       var check =
           presenceCheck(
-              child.declaredType(),
-              values.get(child.wireName()),
-              child.reader(),
-              location.append(child.wireName()));
+              child.declaredType(), input, child.reader(), location.append(child.wireName()));
       if (check != null) checks.add(check);
     }
     return checks;
