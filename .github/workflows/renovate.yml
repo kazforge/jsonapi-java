@@ -38,7 +38,7 @@ jobs:
         uses: renovatebot/github-action@6207c0d561960041bfbfef7521f6603c895b286a # v48.0.4
         with:
           token: ${{ steps.app-token.outputs.token }}
-          renovate-image: ghcr.io/renovatebot/renovate:45.56.2@sha256:60480bd7ef0919c07d031180ff98427daf108d2596f5fa15c91bd3bdc44e6f97
+          renovate-image: ghcr.io/renovatebot/renovate:45.57.0@sha256:bd340e80c21aa82141ee3d6c5514ab161cb373caa92e38dde32cf4268a26a392
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_ALLOWED_UNSAFE_EXECUTIONS: gradleWrapper
