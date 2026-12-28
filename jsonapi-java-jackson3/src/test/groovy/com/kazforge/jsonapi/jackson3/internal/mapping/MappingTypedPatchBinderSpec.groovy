@@ -89,7 +89,7 @@ class MappingTypedPatchBinderSpec extends Specification {
         "articles",
         property(PropertyRole.ID, "id", "id", "id"),
         [
-          new TypedPatchProperty<>("title", attribute("title", "title"), "String", false, false, false)
+          new TypedPatchProperty<>("title", attribute("title", "title"), "String", false, false, false, true)
         ],
         [],
         null,
@@ -112,7 +112,7 @@ class MappingTypedPatchBinderSpec extends Specification {
         "articles",
         property(PropertyRole.ID, "id", "id", "id"),
         [
-          new TypedPatchProperty<>("title", attribute("title", "title"), "PatchPresence", true, true, false)
+          new TypedPatchProperty<>("title", attribute("title", "title"), "PatchPresence", true, true, false, true)
         ],
         [],
         null,
@@ -123,7 +123,7 @@ class MappingTypedPatchBinderSpec extends Specification {
         property(PropertyRole.ID, "id", "id", "id"),
         [],
         [],
-        new TypedPatchProperty<>("meta", metaProperty(), "PatchPresence", true, false, false),
+        new TypedPatchProperty<>("meta", metaProperty(), "PatchPresence", true, false, false, true),
         [])
 
     when:
@@ -150,7 +150,7 @@ class MappingTypedPatchBinderSpec extends Specification {
         "articles",
         property(PropertyRole.ID, "id", "id", "id"),
         [
-          new TypedPatchProperty<>("title", attribute("title", "title"), "PatchPresence", true, false, false)
+          new TypedPatchProperty<>("title", attribute("title", "title"), "PatchPresence", true, false, false, true)
         ],
         [],
         null,
@@ -176,7 +176,7 @@ class MappingTypedPatchBinderSpec extends Specification {
         "articles",
         property(PropertyRole.ID, "id", "id", "id"),
         [
-          new TypedPatchProperty<>("title", attribute("title", "title"), "PatchPresence", true, false, false)
+          new TypedPatchProperty<>("title", attribute("title", "title"), "PatchPresence", true, false, false, true)
         ],
         [],
         null,
@@ -234,7 +234,8 @@ class MappingTypedPatchBinderSpec extends Specification {
         "PatchPresence",
         role != PropertyRole.ID,
         false,
-        role == PropertyRole.RESOURCE_META || role == PropertyRole.RELATIONSHIP_META)
+        role == PropertyRole.RESOURCE_META || role == PropertyRole.RELATIONSHIP_META,
+        true)
   }
 
   private static SemanticProperty attribute(String logicalName, String jsonapiName) {

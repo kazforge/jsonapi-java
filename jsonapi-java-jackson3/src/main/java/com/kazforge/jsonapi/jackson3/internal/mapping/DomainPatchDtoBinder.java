@@ -39,9 +39,10 @@ import tools.jackson.databind.json.JsonMapper;
  * model ({@link ReadResourceMapping}), the same authority as flat reads and command PATCH. A member
  * needs a configured deserialization target, not a readable accessor: setter-only, creator-only,
  * and Jackson write-only members bind normally. Serialization-only declarations stay in the
- * definition as non-bindable members so a supplied ordinary read-only attribute still fails
- * declaration preflight. The serialization-oriented {@link ResourceMapping} is untouched and
- * remains the authority for outgoing resources.
+ * definition as non-bindable members, so omitting a read-only attribute stays valid while supplying
+ * it fails with {@link MappingDiagnostic#NON_DESERIALIZABLE_PROPERTY} at its attribute path. The
+ * serialization-oriented {@link ResourceMapping} is untouched and remains the authority for
+ * outgoing resources.
  *
  * <p>Typed relationship-linkage cardinality, null/empty short-circuiting, direct identifier
  * copying, and wrapper occurrence orchestration are shared with flat read and low-level PATCH
@@ -119,6 +120,9 @@ public final class DomainPatchDtoBinder
     }
     var attributes = new ArrayList<ResourceDescription.Attribute>();
     for (var attribute : definition.attributes()) {
+      if (!attribute.bindable()) {
+        continue;
+      }
       var payload =
           attribute.patchPresence()
               ? structuredBinder.patchPresenceInner(attribute.declaredType())
@@ -240,11 +244,8 @@ public final class DomainPatchDtoBinder
       ResolvedTypeSupport.requireResolvedReference(owner, property, property.serializationMember());
     }
     boolean patchPresence = WrapperCustomization.isPatchPresence(declared);
-    if (patchPresence
-        && !property.deserializable()
-        && property.serializationMember() == null
-        && mutator != null
-        && hasBeanDeserialization(owner)) {
+    boolean bindable = property.deserializable() || !hasBeanDeserialization(owner);
+    if (patchPresence && !bindable && property.serializationMember() == null && mutator != null) {
       throw new JsonApiMappingException(
           MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY,
           owner.getRawClass(),
@@ -260,7 +261,8 @@ public final class DomainPatchDtoBinder
         declared,
         patchPresence,
         WrapperCustomization.has(mapper, declaredType, property.serializationMember(), mutator),
-        meta && wholeMetaTarget.validTypedPatchTarget(declared));
+        meta && wholeMetaTarget.validTypedPatchTarget(declared),
+        bindable);
   }
 
   private boolean hasBeanDeserialization(JavaType targetType) {
@@ -310,8 +312,7 @@ public final class DomainPatchDtoBinder
   @Override
   public boolean acceptsOrdinaryAttribute(
       JavaType targetType, TypedPatchProperty<ReadMappingProperty, JavaType> property) {
-    return structuredBinder.ordinaryReference(property.declaredType())
-        && property.token().deserializable();
+    return structuredBinder.ordinaryReference(property.declaredType());
   }
 
   @Override
@@ -346,7 +347,11 @@ public final class DomainPatchDtoBinder
               mapping.creatorPropertyNames());
       for (TypedPatchProperty<ReadMappingProperty, JavaType> property : definition.members()) {
         Object input = properties.get(property.externalName());
-        if (input instanceof PresenceMarker || property.token().role() == PropertyRole.ATTRIBUTE) {
+        boolean attribute = property.token().role() == PropertyRole.ATTRIBUTE;
+        if (attribute && !property.bindable()) {
+          continue;
+        }
+        if (input instanceof PresenceMarker || attribute) {
           structuredBinder.verifyMember(dto, property.token(), input, rawType);
         }
       }

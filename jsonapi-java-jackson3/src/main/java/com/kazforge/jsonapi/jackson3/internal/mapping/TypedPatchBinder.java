@@ -26,9 +26,11 @@ import org.jspecify.annotations.Nullable;
  * relationship meta, then handoff to native DTO construction. The preflight covers the complete
  * typed declaration before identity is required or any supplied member is bound. Supplied unknown
  * members fail with {@link MappingDiagnostic#UNKNOWN_PATCH_MEMBER} at their escaped supplied wire
- * name. Omitted attributes bind to null or {@code PatchPresence.omitted()}. Relationship meta
- * participates only when the relationship carries {@code data}; document {@code included} is never
- * read.
+ * name. A supplied attribute without an effective deserialization target fails with {@link
+ * MappingDiagnostic#NON_DESERIALIZABLE_PROPERTY} at its attribute path, whether it is plain or
+ * presence-wrapped; omitting it stays valid. Omitted attributes bind to null or {@code
+ * PatchPresence.omitted()}. Relationship meta participates only when the relationship carries
+ * {@code data}; document {@code included} is never read.
  *
  * <p>Native mechanics stay backend-owned and are reached through {@link TypedPatchBackend}:
  * declared relationship-linkage identifier-meta target validation, wire-identifier parsing,
@@ -93,8 +95,8 @@ final class TypedPatchBinder<P, T> {
   }
 
   /**
-   * Attributes also accept writable, nullable references. Relationships and meta retain their
-   * strict wrapper requirements. Unannotated properties do not participate.
+   * Attributes also accept nullable references. Relationships and meta retain their strict wrapper
+   * requirements. Unannotated properties do not participate.
    */
   void validatePatchDtoDeclaration(
       TypedPatchDefinition<P, T> definition, Class<?> rawType, T targetType) {
@@ -118,7 +120,7 @@ final class TypedPatchBinder<P, T> {
             MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
             rawType,
             attributeLocation(property),
-            "Expected a writable reference attribute or a PATCH presence wrapper");
+            "Expected a reference attribute or a PATCH presence wrapper");
       }
     }
     for (TypedPatchProperty<P, T> property : definition.relationships()) {
@@ -205,11 +207,19 @@ final class TypedPatchBinder<P, T> {
     // The scope only controls validation of wrappers behind an atomic boundary.
     // Presence semantics are always selected per property.
     Scope scope =
-        definition.attributes().stream().allMatch(TypedPatchProperty::patchPresence)
+        definition.attributes().stream()
+                .filter(TypedPatchProperty::bindable)
+                .allMatch(TypedPatchProperty::patchPresence)
             ? Scope.WRAPPED_ATTRIBUTES
             : Scope.CHECK_REPLACEMENTS;
     for (TypedPatchProperty<P, T> property : definition.attributes()) {
       boolean present = supplied.containsKey(property.jsonapiName());
+      if (!property.bindable()) {
+        if (present) {
+          throw nonDeserializableAttribute(property, rawType);
+        }
+        continue;
+      }
       Object value =
           present
               ? typedMemberBinder.typedMemberValue(
@@ -371,5 +381,20 @@ final class TypedPatchBinder<P, T> {
         rawType,
         path,
         "Unknown supplied " + kind + " '" + name + "' for PATCH DTO " + rawType.getName());
+  }
+
+  private static <P, T> JsonApiMappingException nonDeserializableAttribute(
+      TypedPatchProperty<P, T> property, Class<?> rawType) {
+    MappingLocation location = attributeLocation(property);
+    return new JsonApiMappingException(
+        MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY,
+        rawType,
+        location,
+        "Supplied JSON:API member at '"
+            + location
+            + "' targets property '"
+            + property.logicalName()
+            + "' without an effective deserialization target on "
+            + rawType.getName());
   }
 }

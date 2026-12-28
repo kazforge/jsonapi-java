@@ -278,7 +278,7 @@ public final class InputOnlyPatchFixtures {
     }
   }
 
-  /** Presence-wrapped attribute Jackson declares read-only; existing behavior ignores input. */
+  /** Presence-wrapped attribute Jackson declares read-only; supplying it must be rejected. */
   @JsonApiResource(type = "items")
   public static final class ReadOnlyTitle {
     @JsonApiId public String id;
@@ -302,7 +302,7 @@ public final class InputOnlyPatchFixtures {
     }
   }
 
-  /** Ordinary attribute Jackson declares read-only; it must stay rejected on input. */
+  /** Ordinary attribute Jackson declares read-only; supplying it must be rejected. */
   @JsonApiResource(type = "items")
   public static final class ReadOnlyLabel {
     @JsonApiId public String id;

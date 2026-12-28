@@ -221,14 +221,16 @@ class InputOnlyPatchDtoBindingSpec extends Specification {
     ]
   }
 
-  def "a getter-only application-defined presence wrapper is accepted as a declaration"() {
-    when:
-    def description = api.describe(GetterOnlyApplicationPresence, ResourceDescription.Use.TYPED_PATCH).orElseThrow()
+  @Unroll
+  def "a read-only #type.simpleName declaration is valid but absent from the typed PATCH description"() {
+    expect:
+    api.describe(type, ResourceDescription.Use.TYPED_PATCH).orElseThrow().attributes().isEmpty()
 
-    then:
-    description.attributes() == [
-      new ResourceDescription.Attribute(
-      "title", "title", String, TRACKED, ResourceDescription.ExplicitNull.ACCEPTED)
+    where:
+    type << [
+      ReadOnlyLabel,
+      ReadOnlyTitle,
+      GetterOnlyApplicationPresence
     ]
   }
 
@@ -414,18 +416,53 @@ class InputOnlyPatchDtoBindingSpec extends Specification {
     description.attributes()*.name() == ["title"]
   }
 
-  def "a supplied read-only wrapped attribute is not applied"() {
-    expect:
-    api.patches().readPatch('{"data":{"type":"items","id":"1","attributes":{"title":"x"}}}', ReadOnlyTitle).title == PatchPresence.omitted()
-  }
+  @Unroll
+  def "a supplied read-only #shape attribute (#payload) is rejected via #operation"() {
+    given:
+    def body = '{"data":{"type":"items","id":"1","attributes":{"' + name + '":' + payload + '}}}'
 
-  def "a supplied read-only plain attribute stays rejected"() {
     when:
-    api.patches().readPatch('{"data":{"type":"items","id":"1","attributes":{"label":"x"}}}', ReadOnlyLabel)
+    if (operation == "sources") {
+      api.patches().readPatchWithSources(body, type)
+    } else {
+      api.patches().readPatch(body, type)
+    }
 
     then:
     def failure = thrown(JsonApiMappingException)
-    failure.diagnostic() == MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE
-    failure.propertyPath() == "/attributes/label"
+    failure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
+    failure.propertyPath() == path
+
+    where:
+    shape     | name    | payload | type          | path                | operation
+    "plain"   | "label" | '"x"'   | ReadOnlyLabel | "/attributes/label" | "binding"
+    "plain"   | "label" | "null"  | ReadOnlyLabel | "/attributes/label" | "binding"
+    "wrapped" | "title" | '"x"'   | ReadOnlyTitle | "/attributes/title" | "binding"
+    "wrapped" | "title" | "null"  | ReadOnlyTitle | "/attributes/title" | "binding"
+    "plain"   | "label" | '"x"'   | ReadOnlyLabel | "/attributes/label" | "sources"
+    "wrapped" | "title" | '"x"'   | ReadOnlyTitle | "/attributes/title" | "sources"
+    "plain"   | "label" | "null"  | ReadOnlyLabel | "/attributes/label" | "sources"
+    "wrapped" | "title" | "null"  | ReadOnlyTitle | "/attributes/title" | "sources"
+  }
+
+  @Unroll
+  def "omitting a read-only attribute stays valid with strict ignored properties #strict"() {
+    given:
+    def configuredApi = JsonApiJackson3.jsonApi(JsonMapper.builder()
+        .configure(DeserializationFeature.FAIL_ON_IGNORED_PROPERTIES, strict)
+        .build())
+
+    when:
+    def plain = configuredApi.patches().readPatch('{"data":{"type":"items","id":"1"}}', ReadOnlyLabel)
+    def wrapped = configuredApi.patches().readPatchWithSources('{"data":{"type":"items","id":"1"}}', ReadOnlyTitle)
+
+    then:
+    plain.id == "1"
+    plain.label == "derived"
+    wrapped.resource().id == "1"
+    wrapped.resource().title == PatchPresence.omitted()
+
+    where:
+    strict << [false, true]
   }
 }
