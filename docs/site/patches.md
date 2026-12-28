@@ -149,11 +149,6 @@ side-effect-free accessors and constructors that preserve nulls. A default that 
 an omitted value fails with `INVALID_PATCH_PROPERTY_TYPE`. Primitive attributes, ordinary
 `Optional` fields and property-level converters are unsupported.
 
-Annotated members do not need a readable accessor. Setter-only, creator-only and
-`@JsonProperty(access = WRITE_ONLY)` members bind like any other, so a PATCH DTO can keep
-sensitive input off its serialized form. A value supplied for a `READ_ONLY` member is never
-applied.
-
 If you reuse a DTO with required fields, choose validation groups that allow omitted
 properties to be `null`.
 
