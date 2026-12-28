@@ -13,7 +13,11 @@ import com.kazforge.jsonapi.annotation.JsonApiRelationship;
 import com.kazforge.jsonapi.annotation.JsonApiResource;
 import com.kazforge.jsonapi.core.model.ResourceIdentifier;
 import com.kazforge.jsonapi.patch.PatchPresence;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.annotation.JsonDeserialize;
+import tools.jackson.databind.deser.std.StdDeserializer;
 
 /**
  * Typed PATCH DTO shapes whose annotated members accept input without a readable accessor. Each
@@ -272,7 +276,7 @@ public final class InputOnlyPatchFixtures {
     }
   }
 
-  /** Presence-wrapped attribute Jackson declares read-only; it must stay rejected on input. */
+  /** Presence-wrapped attribute Jackson declares read-only; existing behavior ignores input. */
   @JsonApiResource(type = "items")
   public static final class ReadOnlyTitle {
     @JsonApiId public String id;
@@ -305,6 +309,52 @@ public final class InputOnlyPatchFixtures {
     @JsonApiAttribute
     public String getLabel() {
       return "derived";
+    }
+  }
+
+  /** Setter-only presence attribute excluded from the active deserialization view. */
+  @JsonApiResource(type = "items")
+  public static final class ViewExcludedSetterOnlyPresence {
+    @JsonApiId
+    @JsonView(IncludedView.class)
+    public String id;
+
+    private PatchPresence<String> title;
+
+    @JsonApiAttribute
+    @JsonView(ExcludedView.class)
+    public void setTitle(PatchPresence<String> title) {
+      this.title = title;
+    }
+
+    public PatchPresence<String> titleValue() {
+      return title;
+    }
+  }
+
+  /** DTO deserialized as a whole from the synthetic typed PATCH property map. */
+  @JsonDeserialize(using = WholeDtoDeserializer.class)
+  @JsonApiResource(type = "items")
+  public record WholeDeserializedPatch(
+      @JsonApiId String id, @JsonApiAttribute PatchPresence<String> title) {}
+
+  /** Whole-DTO deserializer over the synthetic typed PATCH property map. */
+  public static final class WholeDtoDeserializer extends StdDeserializer<WholeDeserializedPatch> {
+    public WholeDtoDeserializer() {
+      super(WholeDeserializedPatch.class);
+    }
+
+    @Override
+    public WholeDeserializedPatch deserialize(JsonParser parser, DeserializationContext context) {
+      JsonNode node = context.readTree(parser);
+      String id = node.get("id").stringValue();
+      JsonNode titleNode = node.get("title");
+      PatchPresence<String> title =
+          titleNode != null && titleNode.get("present").booleanValue()
+              ? PatchPresence.present(
+                  titleNode.get("value").isNull() ? null : titleNode.get("value").stringValue())
+              : PatchPresence.omitted();
+      return new WholeDeserializedPatch(id, title);
     }
   }
 }

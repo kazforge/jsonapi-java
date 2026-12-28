@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
+import tools.jackson.databind.deser.bean.BeanDeserializerBase;
 import tools.jackson.databind.introspect.AnnotatedMember;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -174,7 +175,7 @@ public final class DomainPatchDtoBinder
       ReadResourceMapping mapping, JavaType targetType) {
     rejectLocalIdPresenceWrapper(mapping.localIdProperty(), targetType);
     ReadMappingProperty identifier = mapping.identifierProperty();
-    if (identifier != null && !identifier.deserializable()) {
+    if (identifier != null && !identifier.deserializable() && hasBeanDeserialization(targetType)) {
       throw new JsonApiMappingException(
           MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY,
           targetType.getRawClass(),
@@ -235,13 +236,33 @@ public final class DomainPatchDtoBinder
     AnnotatedMember wrapperMember =
         property.serializationMember() != null ? property.serializationMember() : mutator;
     requireValidWrapper(property, owner, declaredType, wrapperMember);
+    boolean patchPresence = WrapperCustomization.isPatchPresence(declared);
+    if (patchPresence
+        && !property.deserializable()
+        && property.serializationMember() == null
+        && mutator != null
+        && hasBeanDeserialization(owner)) {
+      throw new JsonApiMappingException(
+          MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY,
+          owner.getRawClass(),
+          ResolvedTypeSupport.location(property),
+          "PATCH DTO member '"
+              + property.logicalName()
+              + "' has no effective deserialization target on "
+              + owner.getRawClass().getName());
+    }
     return new TypedPatchProperty<>(
         property,
         property.metadata(),
         declared,
-        WrapperCustomization.isPatchPresence(declared),
+        patchPresence,
         WrapperCustomization.has(mapper, declaredType, property.serializationMember(), mutator),
         meta && wholeMetaTarget.validTypedPatchTarget(declared));
+  }
+
+  private boolean hasBeanDeserialization(JavaType targetType) {
+    return mapper._deserializationContext().findNonContextualValueDeserializer(targetType)
+        instanceof BeanDeserializerBase;
   }
 
   private void requireValidWrapper(

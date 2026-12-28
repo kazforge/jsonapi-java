@@ -16,6 +16,8 @@ import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.RefinedAttribute
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.SetterOnlyPresence
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.SetterOnlyTitle
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ViewExcludedIdentifier
+import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ViewExcludedSetterOnlyPresence
+import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.WholeDeserializedPatch
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.WriteOnlyPlainSecret
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.WriteOnlySecret
 import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription
@@ -276,6 +278,54 @@ class InputOnlyPatchDtoBindingSpec extends Specification {
     then:
     dto.idValue() == "1"
     dto.titleValue() == PatchPresence.present("T")
+  }
+
+  def "a setter-only presence attribute excluded by the active view is rejected"() {
+    given:
+    def mapper = JsonMapper.builder().defaultDeserializationView(IncludedView).build()
+    def viewApi = JsonApiJackson3.jsonApi(mapper)
+
+    when:
+    viewApi.patches().readPatch(
+        '{"data":{"type":"items","id":"1","attributes":{"title":"T"}}}',
+        ViewExcludedSetterOnlyPresence)
+
+    then:
+    def bindFailure = thrown(JsonApiMappingException)
+    bindFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
+    bindFailure.propertyPath() == "/attributes/title"
+
+    when:
+    viewApi.describe(ViewExcludedSetterOnlyPresence, ResourceDescription.Use.TYPED_PATCH)
+
+    then:
+    def describeFailure = thrown(JsonApiMappingException)
+    describeFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
+    describeFailure.propertyPath() == "/attributes/title"
+  }
+
+  def "a whole-DTO custom deserializer keeps typed PATCH binding and description"() {
+    when:
+    def dto = api.patches().readPatch(
+        '{"data":{"type":"items","id":"1","attributes":{"title":"T"}}}', WholeDeserializedPatch)
+
+    then:
+    dto.id() == "1"
+    dto.title() == PatchPresence.present("T")
+
+    when:
+    def omitted =
+        api.patches().readPatch('{"data":{"type":"items","id":"1"}}', WholeDeserializedPatch)
+
+    then:
+    omitted.title() == PatchPresence.omitted()
+
+    when:
+    def description = api.describe(WholeDeserializedPatch, ResourceDescription.Use.TYPED_PATCH).orElseThrow()
+
+    then:
+    description.identifier() == new ResourceDescription.Identifier("id", String)
+    description.attributes()*.name() == ["title"]
   }
 
   def "a supplied read-only wrapped attribute is not applied"() {
