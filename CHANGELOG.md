@@ -21,6 +21,11 @@ entries. Tags are named `v<version>`.
 * **jackson3:** reject supplied read-only PATCH attributes ([7f0cdc5](https://github.com/kazforge/jsonapi-java/commit/7f0cdc5f1408bb064339119cc9d73a3557fe5f45))
 * **jackson3:** report stream I/O failures consistently on reads and writes ([6b6d876](https://github.com/kazforge/jsonapi-java/commit/6b6d876603a2776aa04002991b117c72883d758f))
 
+### Migration notes
+
+* Stream I/O failures now throw `UncheckedIOException` on both reads and writes. If you catch `JacksonException` for output I/O failures, catch `UncheckedIOException` instead.
+* Typed PATCH now rejects supplied read-only attributes with `NON_DESERIALIZABLE_PROPERTY`, even when the value is `null`. Previously, plain attributes could report `INVALID_PATCH_PROPERTY_TYPE` and wrapped attributes could be ignored. Omission remains valid.
+
 ## [1.2.0](https://github.com/kazforge/jsonapi-java/compare/v1.1.0...v1.2.0) (2026-12-20)
 
 
