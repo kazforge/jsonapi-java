@@ -111,15 +111,12 @@ final class StructuredPatchBinder<T> implements TypedMemberValueBinder<T> {
     for (StructuredShape.Member<T> member : shape.members()) {
       String name = member.wireName();
       boolean present = wire.containsKey(name);
-      if (member.excludedByView()) {
-        if (present) {
-          throw new JsonApiMappingException(
-              MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY,
-              rawType,
-              pointer.append(name),
-              "Supplied nested PATCH member '" + name + "' is excluded by the active view");
-        }
-        continue;
+      if (present && member.excludedByView()) {
+        throw new JsonApiMappingException(
+            MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY,
+            rawType,
+            pointer.append(name),
+            "Supplied nested PATCH member '" + name + "' is excluded by the active view");
       }
       Object value =
           present

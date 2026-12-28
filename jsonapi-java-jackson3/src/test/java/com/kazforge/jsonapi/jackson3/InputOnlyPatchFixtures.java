@@ -401,6 +401,11 @@ public final class InputOnlyPatchFixtures {
   }
 
   @JsonApiResource(type = "items")
+  public record ReadableViewPresenceAddress(
+      @JsonApiId @JsonView(IncludedView.class) String id,
+      @JsonApiAttribute @JsonView(IncludedView.class) PatchPresence<ViewAddress> address) {}
+
+  @JsonApiResource(type = "items")
   public record ReadableViewAddress(
       @JsonApiId @JsonView(IncludedView.class) String id,
       @JsonApiAttribute @JsonView(IncludedView.class)
