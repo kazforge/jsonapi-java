@@ -5,6 +5,7 @@ import com.kazforge.jsonapi.core.model.JsonApiDocument
 import com.kazforge.jsonapi.core.model.JsonApiObject
 import com.kazforge.jsonapi.core.model.Links
 import com.kazforge.jsonapi.core.model.Meta
+import com.kazforge.jsonapi.core.model.ResourceIdentifier
 import com.kazforge.jsonapi.core.model.ResourceObject
 import com.kazforge.jsonapi.core.validation.EndpointIdentity
 import com.kazforge.jsonapi.document.DocumentEnvelope
@@ -12,7 +13,6 @@ import com.kazforge.jsonapi.document.DocumentReadContext
 import com.kazforge.jsonapi.representation.RepresentationSelection
 import spock.lang.Specification
 
-import java.io.OutputStream
 import java.lang.reflect.Type
 import java.lang.reflect.InvocationHandler
 
@@ -189,13 +189,13 @@ class LevelOneApiContractSpec extends Specification {
     JsonApiResources.getMethod("writeUpdateDocument", Object, EndpointIdentity, ResourceWriteOptions) != null
     JsonApiRelationships.getMethod("readToOne", String) != null
     JsonApiRelationships.getMethod("readToMany", String) != null
-    JsonApiRelationships.getMethod("writeToOne", com.kazforge.jsonapi.core.model.ResourceIdentifier) != null
+    JsonApiRelationships.getMethod("writeToOne", ResourceIdentifier) != null
     JsonApiRelationships.getMethod("writeToMany", List).genericParameterTypes[0].typeName.endsWith("? extends com.kazforge.jsonapi.core.model.ResourceIdentifier>")
     JsonApiDocuments.getMethod("read", String, DocumentReadContext) != null
     JsonApiPatches.getMethod("readPatch", String, Class) != null
     JsonApiPatches.getMethod("readCommand", String, Class) != null
-    JsonApiPatches.getMethod("bindPatch", com.kazforge.jsonapi.core.model.JsonApiDocument, Class) != null
-    JsonApiPatches.getMethod("bindCommand", com.kazforge.jsonapi.core.model.JsonApiDocument, Class) != null
+    JsonApiPatches.getMethod("bindPatch", JsonApiDocument, Class) != null
+    JsonApiPatches.getMethod("bindCommand", JsonApiDocument, Class) != null
   }
 
   def "context-aware document writes are additive defaults for custom implementations"() {

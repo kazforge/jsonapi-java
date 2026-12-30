@@ -10,6 +10,8 @@ import com.kazforge.jsonapi.core.model.ResourceObject
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
 import com.kazforge.jsonapi.diagnostic.MappingLocation
+import org.jspecify.annotations.NullMarked
+import org.jspecify.annotations.Nullable
 import spock.lang.Specification
 
 /**
@@ -251,11 +253,12 @@ class MappingTypedPatchBinderSpec extends Specification {
     return new ResourceObject(type, id, null, attributes, relationships, null, meta, Map.of())
   }
 
+  @NullMarked
   static class FakeTypedBackend implements TypedPatchBackend<String, String>, TypedMemberValueBinder<String> {
     final List<String> callOrder = []
 
     @Override
-    Object typedMemberValue(Object wire, String type, MappingLocation location, Class<?> rawType, TypedMemberValueBinder.Scope scope) {
+    @Nullable Object typedMemberValue(@Nullable Object wire, String type, MappingLocation location, Class<?> rawType, Scope scope) {
       wire
     }
 
@@ -264,7 +267,7 @@ class MappingTypedPatchBinderSpec extends Specification {
       false
     }
 
-    Map<String, Object> constructedProperties
+    @Nullable Map<String, @Nullable Object> constructedProperties
 
     @Override
     void validateRelationshipLinkageMeta(TypedPatchDefinition<String, String> definition, Class<?> rawType) {
@@ -286,7 +289,7 @@ class MappingTypedPatchBinderSpec extends Specification {
     @Override
     Object construct(
         String targetType,
-        Map<String, Object> properties,
+        Map<String, @Nullable Object> properties,
         Class<?> rawType,
         TypedPatchDefinition<String, String> definition) {
       callOrder << "construct"
