@@ -30,7 +30,7 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   private final JsonMapper mapper = JsonMapper.builder().addModule(new MetaBindingModule()).build()
   private final DomainResourceWriter writer = new DomainResourceWriter(mapper,
-      IdentifierConverter.defaults(), new MappingDefinitionCache(mapper), ResourceDecoratorRegistry.empty())
+  IdentifierConverter.defaults(), new MappingDefinitionCache(mapper), ResourceDecoratorRegistry.empty())
   private final CompoundInclusionEngine engine = new CompoundInclusionEngine(writer)
 
   def "absent include request returns a null included list"() {
@@ -84,7 +84,10 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   def "validates each distinct primary type and reports the failing owner"() {
     when:
-    collect([article(), new Person('p1', null)], representation(['author']))
+    collect([
+      article(),
+      new Person('p1', null)
+    ], representation(['author']))
 
     then:
     def exception = thrown(JsonApiMappingException)
@@ -169,9 +172,12 @@ class MappingCompoundInclusionEngineSpec extends Specification {
   }
 
   def "rejects an unsupported to-many relationship value before related-type resolution"() {
+    given:
+    def type = mapper.constructType(ArrayOwner)
+    def primary = ResourceObject.of('articles', '1')
+
     when:
-    engine.collectIncluded([new ArrayOwner()], [mapper.constructType(ArrayOwner)],
-        [ResourceObject.of('articles', '1')], null, representation(['comments']))
+    engine.collectIncluded([new ArrayOwner()], [type], [primary], null, representation(['comments']))
 
     then:
     def exception = thrown(JsonApiMappingException)
@@ -183,13 +189,18 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   def "normalizes optional, linkage, and identifier relationship values"() {
     given:
-    def owner = new WrappedOwner(
-        author: Optional.of(new RelationshipLinkage(new Person('p1', null), null)),
-        comments: [ResourceIdentifier.of('comments', 'c1'), new Comment('c2', null, null)])
+    def author = new RelationshipLinkage(new Person('p1', null), null)
+    def comments = [
+      ResourceIdentifier.of('comments', 'c1'),
+      new Comment('c2', null, null)
+    ]
+    def owner = new WrappedOwner(author: Optional.of(author), comments: comments)
+    def type = writer.inferredType(owner)
+    def primary = ResourceObject.of('articles', '1')
+    def selection = representation(['author', 'comments'])
 
     when:
-    def result = engine.collectIncluded([owner], [writer.inferredType(owner)],
-        [ResourceObject.of('articles', '1')], null, representation(['author', 'comments']))
+    def result = engine.collectIncluded([owner], [type], [primary], null, selection)
 
     then:
     result.included()*.id() == ['p1', 'c2']
@@ -213,7 +224,8 @@ class MappingCompoundInclusionEngineSpec extends Specification {
   def "discovers included resources primary by primary before the next primary's paths"() {
     given:
     def articles = ['1', '2'].collect { id ->
-      new Article(id, 'Title', 'Text', [new Comment("c$id", null, null)], new Person("p$id", null))
+      def comment = new Comment("c$id", null, null)
+      new Article(id, 'Title', 'Text', [comment], new Person("p$id", null))
     }
 
     when:
@@ -261,7 +273,9 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   def "includes a lid-only related occurrence with its local identity"() {
     when:
-    def result = collect([new Node(id: '1', child: new Node(lid: 'local-c1'))], representation(['child']))
+    def result = collect([
+      new Node(id: '1', child: new Node(lid: 'local-c1'))
+    ], representation(['child']))
 
     then:
     result.included()*.id() == [null]
@@ -271,10 +285,11 @@ class MappingCompoundInclusionEngineSpec extends Specification {
   def "visits a shared intermediate occurrence at the same traversal position once"() {
     given:
     def shared = new Node(id: 'p1', child: new Node(id: 'p2'))
-    def root = new Node(id: '1', children: [
+    def children = [
       new Node(id: 'c1', child: shared),
       new Node(id: 'c2', child: shared)
-    ])
+    ]
+    def root = new Node(id: '1', children: children)
 
     when:
     def result = collect([root], representation(['children.child.child'], IncludePolicy.allowAll(), ['nodes': []]))
@@ -315,7 +330,9 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   def "rejects a runtime relationship unknown on the effective owner type"() {
     given:
-    def owner = new PolymorphicArticle('1', 'Title', [new HiddenAuthorComment(id: '5')])
+    def owner = new PolymorphicArticle('1', 'Title', [
+      new HiddenAuthorComment(id: '5')
+    ])
 
     when:
     collect([owner], representation(['comments.author']))
@@ -329,7 +346,9 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   def "denies an include for the runtime effective owner type"() {
     given:
-    def owner = new PolymorphicArticle('1', 'Title', [new ModeratedComment('5', null, null)])
+    def owner = new PolymorphicArticle('1', 'Title', [
+      new ModeratedComment('5', null, null)
+    ])
     def policy = IncludePolicy.allowing([
       RelationshipAllowance.of('articles', 'comments'),
       RelationshipAllowance.of('comments', 'author')
@@ -382,8 +401,8 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   def "reports conflicting included representations with the reaching include path"() {
     given:
-    def owner = new Article('1', 'Title', 'Text', [new Comment('c1', null, new Person('1', 'Bea'))],
-        new Person('1', 'Ada'))
+    def comment = new Comment('c1', null, new Person('1', 'Bea'))
+    def owner = new Article('1', 'Title', 'Text', [comment], new Person('1', 'Ada'))
 
     when:
     collect([owner], representation(['author', 'comments.author']))
@@ -408,7 +427,9 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   private IncludedResourcesResult collect(List<?> roots, EffectiveRepresentation representation) {
     def types = roots.collect { writer.inferredType(it) }
-    def primary = roots.indexed().collect { index, root -> writer.toResource(root, types[index], representation) }
+    def primary = roots.indexed().collect { index, root ->
+      writer.toResource(root, types[index], representation)
+    }
     engine.collectIncluded(roots, types, primary, null, representation)
   }
 

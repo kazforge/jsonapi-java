@@ -54,7 +54,11 @@ class CompoundMappingIntegrationSpec extends Specification {
     resources.writeOne(article, ResourceWriteOptions.defaults().withSelection(selection))
 
     then:
-    article.reads == ["comments", "author", "comments"]
+    article.reads == [
+      "comments",
+      "author",
+      "comments"
+    ]
   }
 
   def "linked article inclusion matches the shared compound golden"() {
