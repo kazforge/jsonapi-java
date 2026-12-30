@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   publish:
-    uses: kazforge/github-workflows/.github/workflows/publish-docs.yml@28a9b2ba8881cc753d0878567197078b034093a6 # v0.1.0
+    uses: kazforge/github-workflows/.github/workflows/publish-docs.yml@6df6d0235d24ec66b24d05ac59ed1b7f53c91b4f # v0.1.1
     with:
       app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
     secrets:
