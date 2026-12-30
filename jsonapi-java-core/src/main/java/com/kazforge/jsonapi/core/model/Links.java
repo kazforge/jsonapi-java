@@ -8,6 +8,7 @@ import com.kazforge.jsonapi.core.validation.LinksContext;
 import com.kazforge.jsonapi.core.validation.LocalValidation;
 import com.kazforge.jsonapi.core.validation.MemberNames;
 import com.kazforge.jsonapi.core.validation.ValidationRuleCode;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -104,10 +105,7 @@ public final class Links {
    * second, retaining explicit-null values.
    */
   public Map<String, @Nullable Object> flatten() {
-    Map<String, @Nullable Object> flat = new LinkedHashMap<String, @Nullable Object>();
-    flat.putAll(entries);
-    flat.putAll(additionalMembers);
-    return OrderedMaps.copyOfNullableValues(flat);
+    return OrderedMaps.flatten(entries, additionalMembers);
   }
 
   /**
@@ -159,7 +157,7 @@ public final class Links {
       }
       copy.put(name, entry.getValue());
     }
-    return OrderedMaps.copyOfNullableValues(copy);
+    return Collections.unmodifiableMap(copy);
   }
 
   private static Map<String, @Nullable Object> copyAdditionalMembers(

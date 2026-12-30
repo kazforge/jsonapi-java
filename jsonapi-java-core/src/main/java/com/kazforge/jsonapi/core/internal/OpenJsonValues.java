@@ -5,6 +5,7 @@ import com.kazforge.jsonapi.core.validation.ValidationRuleCode;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,6 +62,9 @@ public final class OpenJsonValues {
 
   private static List<@Nullable Object> copyList(
       List<?> list, String path, IdentityHashMap<Object, Boolean> visiting) {
+    if (list.isEmpty()) {
+      return List.of();
+    }
     if (visiting.containsKey(list)) {
       throw new JsonApiValidationException(
           ValidationRuleCode.INVALID_OPEN_JSON_VALUE, path, "Cyclic JSON value");
@@ -71,7 +75,7 @@ public final class OpenJsonValues {
       for (int i = 0; i < list.size(); i++) {
         copy.add(copy(list.get(i), path + "/" + i, visiting));
       }
-      return OrderedMaps.copyOfNullableElements(copy);
+      return Collections.unmodifiableList(copy);
     } finally {
       visiting.remove(list);
     }
@@ -79,6 +83,9 @@ public final class OpenJsonValues {
 
   private static Map<String, @Nullable Object> copyMapValue(
       Map<?, ?> map, String path, IdentityHashMap<Object, Boolean> visiting) {
+    if (map.isEmpty()) {
+      return Map.of();
+    }
     if (visiting.containsKey(map)) {
       throw new JsonApiValidationException(
           ValidationRuleCode.INVALID_OPEN_JSON_VALUE, path, "Cyclic JSON value");
@@ -93,7 +100,7 @@ public final class OpenJsonValues {
         }
         copy.put(key, copy(entry.getValue(), appendPathToken(path, key), visiting));
       }
-      return OrderedMaps.copyOfNullableValues(copy);
+      return Collections.unmodifiableMap(copy);
     } finally {
       visiting.remove(map);
     }

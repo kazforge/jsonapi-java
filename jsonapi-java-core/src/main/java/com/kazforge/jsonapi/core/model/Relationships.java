@@ -94,10 +94,7 @@ public final class Relationships {
    * Returns one immutable wire-member map with relationships first and pass-through members second.
    */
   public Map<String, @Nullable Object> flatten() {
-    Map<String, @Nullable Object> flat = new LinkedHashMap<String, @Nullable Object>();
-    flat.putAll(members);
-    flat.putAll(additionalMembers);
-    return OrderedMaps.copyOfNullableValues(flat);
+    return OrderedMaps.flatten(members, additionalMembers);
   }
 
   private static void validateRelationshipName(String name, String path, boolean allowPassThrough) {
@@ -156,10 +153,11 @@ public final class Relationships {
     Map<String, @Nullable Object> copy = new LinkedHashMap<String, @Nullable Object>();
     for (Map.Entry<String, ?> entry : source.entrySet()) {
       String name = entry.getKey();
-      validateRelationshipName(name, JsonPointers.child(PATH, name), true);
-      copy.put(name, OpenJsonValues.copy(entry.getValue(), JsonPointers.child(PATH, name)));
+      String path = JsonPointers.child(PATH, name);
+      validateRelationshipName(name, path, true);
+      copy.put(name, OpenJsonValues.copy(entry.getValue(), path));
     }
-    return OrderedMaps.copyOfNullableValues(copy);
+    return Collections.unmodifiableMap(copy);
   }
 
   @Override

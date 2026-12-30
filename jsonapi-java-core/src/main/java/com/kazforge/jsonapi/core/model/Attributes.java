@@ -6,6 +6,7 @@ import com.kazforge.jsonapi.core.internal.OrderedMaps;
 import com.kazforge.jsonapi.core.validation.LocalValidation;
 import com.kazforge.jsonapi.core.validation.MemberNames;
 import com.kazforge.jsonapi.core.validation.ValidationRuleCode;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -74,10 +75,7 @@ public final class Attributes {
    * Returns one immutable wire-member map with attributes first and pass-through members second.
    */
   public Map<String, @Nullable Object> flatten() {
-    Map<String, @Nullable Object> flat = new LinkedHashMap<String, @Nullable Object>();
-    flat.putAll(members);
-    flat.putAll(additionalMembers);
-    return OrderedMaps.copyOfNullableValues(flat);
+    return OrderedMaps.flatten(members, additionalMembers);
   }
 
   private static Map<String, @Nullable Object> copyMembers(
@@ -91,7 +89,7 @@ public final class Attributes {
       validateAttributeName(name, allowPassThrough);
       copy.put(name, OpenJsonValues.copy(entry.getValue(), JsonPointers.child(PATH, name)));
     }
-    return OrderedMaps.copyOfNullableValues(copy);
+    return Collections.unmodifiableMap(copy);
   }
 
   private static void validateAttributeName(String name, boolean allowPassThrough) {
