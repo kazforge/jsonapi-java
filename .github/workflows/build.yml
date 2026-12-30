@@ -30,6 +30,7 @@ jobs:
         if: github.event_name != 'release'
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Detect Java/build-relevant changes
         if: github.event_name != 'release'
         id: filter
@@ -81,12 +82,11 @@ jobs:
         java-version: [21, 25]
     permissions:
       contents: read
-      checks: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       # Toolchain baseline: production compilation always targets Java 21.
       - name: Set up JDK 21 (toolchain baseline)
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -105,15 +105,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Build & Test (Java ${{ matrix.java-version }})
         run: ./gradlew clean spotlessCheck build -PtestJavaVersion=${{ matrix.java-version }}
+      # Trust main, release App tags and same-repository PRs; fork PRs have no Sonar token.
       - name: Sonar Scan (Java 21 only)
-        if: ${{ matrix.java-version == 21 }}
+        if: >-
+          matrix.java-version == 21 &&
+          (github.event_name == 'push' || github.event_name == 'release' ||
+           github.event.pull_request.head.repo.full_name == github.repository)
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: ./gradlew sonar
       # SonarCloud free-tier Quality Gate can stay green with new smells; fail closed on Issues API.
       - name: Verify zero new-code Sonar issues
-        if: ${{ matrix.java-version == 21 }}
+        if: >-
+          matrix.java-version == 21 &&
+          (github.event_name == 'push' || github.event_name == 'release' ||
+           github.event.pull_request.head.repo.full_name == github.repository)
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
@@ -147,8 +153,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      checks: write
-      pull-requests: write
     strategy:
       fail-fast: false
       matrix:

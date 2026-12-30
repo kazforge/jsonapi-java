@@ -19,8 +19,6 @@ jobs:
     uses: ./.github/workflows/build.yml
     permissions:
       contents: read
-      checks: write
-      pull-requests: write
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
@@ -84,6 +82,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ github.event.release.tag_name }}
+          persist-credentials: false
       - name: Verify the release tag matches the tested commit and version
         env:
           RELEASE_SHA: ${{ github.event.release.target_commitish }}
