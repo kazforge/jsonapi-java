@@ -1494,7 +1494,9 @@ class JsonApiDocumentValidatorSpec extends Specification {
     where:
     data << [
       new DocumentData.SingleIdentifier(new ResourceIdentifier("people", "9", "local", null, [:])),
-      new DocumentData.IdentifierCollection([new ResourceIdentifier("people", "9", "local", null, [:])])
+      new DocumentData.IdentifierCollection([
+        new ResourceIdentifier("people", "9", "local", null, [:])
+      ])
     ]
   }
 
