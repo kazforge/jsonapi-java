@@ -315,9 +315,11 @@ class GenericDomainWriteSpec extends Specification {
     second.relationships().relationships().related.data().identifier().type() == "other-things"
   }
 
-  def "generic relationship failures report the JSON:API member location"() {
+  def "raw relationship failures keep their location across a parameterized write"() {
     given:
-    def mapper = mapper()
+    def base = JsonMapper.builder().build()
+    def mapper = JsonApiJackson3.resourceMapper(base)
+    def rootType = parameterized(base, GenericRelationship, GenericThing)
     def thing = new GenericThing("t1", "Thing")
     def raw = new GenericRelationship("r1", thing)
 
@@ -328,6 +330,21 @@ class GenericDomainWriteSpec extends Specification {
     def ex = thrown(JsonApiMappingException)
     ex.diagnostic() == MappingDiagnostic.UNRESOLVED_GENERIC_TYPE
     ex.propertyPath() == "/relationships/related/data"
+
+    when:
+    def typed = mapper.toResource(raw, rootType)
+
+    then:
+    typed.relationships().relationships().related.data().identifier().type() == "things"
+
+    when:
+    mapper.toResource(raw)
+
+    then:
+    def repeated = thrown(JsonApiMappingException)
+    repeated.diagnostic() == ex.diagnostic()
+    repeated.propertyPath() == ex.propertyPath()
+    repeated.message == ex.message
   }
 
   def "raw optional relationships fail before runtime target inference"() {
