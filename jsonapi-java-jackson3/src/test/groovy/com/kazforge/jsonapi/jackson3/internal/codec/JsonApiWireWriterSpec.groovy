@@ -108,8 +108,15 @@ class JsonApiWireWriterSpec extends Specification {
     tree.get('data').get('id').asString() == '1'
     tree.get('data').get('lid').asString() == 'local-article'
     tree.get('data').get('attributes').propertyNames().toList() == attributes.flatten().keySet().toList()
-    tree.get('data').get('relationships').propertyNames().toList() == ['author', '@relationships-note']
-    tree.get('links').propertyNames().toList() == ['self', 'describedby', '@document-link-note']
+    tree.get('data').get('relationships').propertyNames().toList() == [
+      'author',
+      '@relationships-note'
+    ]
+    tree.get('links').propertyNames().toList() == [
+      'self',
+      'describedby',
+      '@document-link-note'
+    ]
     tree.get('data').get('attributes').get('nullValue').isNull()
     tree.get('data').get('attributes').get('byteValue').asInt() == 1
     tree.get('data').get('attributes').get('shortValue').asInt() == 2
