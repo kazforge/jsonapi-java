@@ -13,10 +13,10 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>It is projected from the adapter's deserialization-oriented typed DTO mapping (the same member
  * set, names, ordering, effective types, and bindability the configured inbound model reports),
- * deliberately separate from the {@link PatchResourceDefinition} and {@link ReadResourceDefinition}
- * projections. Attribute and relationship properties keep their mapping order; each
- * relationship-meta property carries the matched target relationship's JSON:API name in its
- * semantic metadata. Lists are defensively copied so a definition is an immutable snapshot.
+ * separately from the low-level {@link PatchResourceDefinition} projection. Attribute and
+ * relationship properties keep their mapping order; each relationship-meta property carries the
+ * matched target relationship's JSON:API name in its semantic metadata. Lists are defensively
+ * copied so a definition is an immutable snapshot.
  *
  * <p>This type is unsupported implementation detail for backend cooperation, not consumer SPI, and
  * must not appear in supported backend public signatures.

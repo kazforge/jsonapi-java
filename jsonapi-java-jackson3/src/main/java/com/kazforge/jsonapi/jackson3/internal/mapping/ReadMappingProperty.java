@@ -28,10 +28,7 @@ record ReadMappingProperty(
     return effectiveProperty != null;
   }
 
-  /**
-   * The effective property for a bindable read property. Only construction starts, which are
-   * emitted for bindable properties, call this.
-   */
+  /** The effective property after bindability has been checked. */
   SettableBeanProperty effectivePropertyOrThrow() {
     return Objects.requireNonNull(effectiveProperty, "effectiveProperty");
   }

@@ -72,35 +72,16 @@ final class BindingSources {
   }
 
   <T> BoundResource<T> read(
-      T dto,
-      ResourceObject resource,
-      ReadResourceDefinition<ReadMappingProperty> definition,
-      JavaType dtoType) {
+      T dto, ResourceObject resource, ReadResourceMapping mapping, JavaType dtoType) {
     Map<String, SettableBeanProperty> effective = effectiveProperties(dtoType);
     Map<String, Node> children = new LinkedHashMap<>();
-    addRead(children, resource, definition.identifier(), effective);
-    addRead(children, resource, definition.localId(), effective);
-    definition.attributes().forEach(property -> addRead(children, resource, property, effective));
-    definition
-        .relationships()
-        .forEach(property -> addRead(children, resource, property, effective));
-    addRead(children, resource, definition.resourceMeta(), effective);
-    definition
-        .relationshipMetaProperties()
-        .forEach(property -> addRead(children, resource, property, effective));
+    mapping
+        .properties()
+        .forEach(property ->
+            children.put(
+                property.logicalName(),
+                root(resource, property, effective.get(property.externalName()), false)));
     return new Snapshot<>(dto, present(DATA, false, children));
-  }
-
-  private void addRead(
-      Map<String, Node> children,
-      ResourceObject resource,
-      @Nullable ReadProperty<ReadMappingProperty> property,
-      Map<String, SettableBeanProperty> effective) {
-    if (property != null) {
-      children.put(
-          property.logicalName(),
-          root(resource, property.token(), effective.get(property.externalName()), false));
-    }
   }
 
   <T> BoundResource<T> patch(

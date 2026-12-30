@@ -3,6 +3,7 @@ package com.kazforge.jsonapi.jackson3.internal.mapping;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -28,44 +29,16 @@ record ReadResourceMapping(
     List<ReadMappingProperty> relationshipMetaProperties,
     Set<String> creatorPropertyNames) {
 
-  /**
-   * Builds the neutral read definition consumed by the shared reader: resource type, separate
-   * identity roles, and ordered attribute, relationship, resource-meta, and matched
-   * relationship-meta properties, each carrying its semantic metadata and effective-bindability
-   * state. Relationship meta properties keep the resolved target relationship's JSON:API name.
-   */
-  ReadResourceDefinition<ReadMappingProperty> readDefinition() {
-    List<ReadProperty<ReadMappingProperty>> attributeProperties =
-        new ArrayList<>(attributes.size());
-    for (ReadMappingProperty property : attributes) {
-      attributeProperties.add(readProperty(property));
-    }
-    List<ReadProperty<ReadMappingProperty>> relationshipProperties =
-        new ArrayList<>(relationships.size());
-    for (ReadMappingProperty property : relationships) {
-      relationshipProperties.add(readProperty(property));
-    }
-    List<ReadProperty<ReadMappingProperty>> relationshipMeta = new ArrayList<>();
-    for (ReadMappingProperty property : relationshipMetaProperties) {
-      relationshipMeta.add(readProperty(property));
-    }
-    return new ReadResourceDefinition<>(
-        resourceType,
-        readPropertyOrNull(identifierProperty),
-        readPropertyOrNull(localIdProperty),
-        attributeProperties,
-        relationshipProperties,
-        readPropertyOrNull(resourceMeta),
-        relationshipMeta);
-  }
-
-  private static ReadProperty<ReadMappingProperty> readProperty(ReadMappingProperty property) {
-    return new ReadProperty<>(property, property.metadata(), property.deserializable());
-  }
-
-  private static @Nullable ReadProperty<ReadMappingProperty> readPropertyOrNull(
-      @Nullable ReadMappingProperty property) {
-    return property == null ? null : readProperty(property);
+  /** Mapped properties in binding order for opt-in source attribution and failure paths. */
+  Stream<ReadMappingProperty> properties() {
+    return Stream.of(
+            Stream.ofNullable(identifierProperty),
+            Stream.ofNullable(localIdProperty),
+            attributes.stream(),
+            relationships.stream(),
+            Stream.ofNullable(resourceMeta),
+            relationshipMetaProperties.stream())
+        .flatMap(stream -> stream);
   }
 
   /**

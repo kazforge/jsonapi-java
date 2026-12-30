@@ -8,8 +8,7 @@ import tools.jackson.databind.JavaType;
  * member's resource-relative location prefix plus its effective type for nested walking.
  *
  * <p>Typed-PATCH DTO construction consumes this value through the typed definition's members (see
- * {@code DomainPatchDtoBinder}) and {@code StructuredValueBinder.translateConstructionPath}.
- * Ordinary flat reads use mapping {@link
- * com.kazforge.jsonapi.jackson3.internal.mapping.ReadConstructionStart} instead.
+ * {@code DomainPatchDtoBinder}) and {@code StructuredValueBinder.translateConstructionPath}. Flat
+ * reads resolve the failing property in {@link FlatConstructionPaths}.
  */
 record MappingConstructionStart(MappingLocation location, JavaType declaredType) {}

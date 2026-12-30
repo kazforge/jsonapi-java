@@ -17,21 +17,20 @@ import com.kazforge.jsonapi.core.model.ResourceIdentifier
 import com.kazforge.jsonapi.core.model.ResourceObject
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
-import com.kazforge.jsonapi.diagnostic.MappingLocation
 import com.kazforge.jsonapi.mapping.RelationshipLinkage
 import spock.lang.Specification
 
 class MappingBasicResourceReaderSpec extends Specification {
 
   private final MappingFakeReadResourceBackend backend = new MappingFakeReadResourceBackend()
-  private final BasicResourceReader<String, String> reader = new BasicResourceReader<>(backend)
+  private final BasicResourceReader<String> reader = new BasicResourceReader<>(backend, backend::parseIdentifier)
 
   def "requires the mapped resource type through the shared authority"() {
     given:
     backend.define('articles', property(ID, 'id', 'id', 'id'))
 
     when:
-    reader.requireResourceType(resource('people', 'p1', null, null), definition('articles'), Object)
+    ResourceTypeMatch.requireMatching(definition('articles').resourceType(), resource('people', 'p1', null, null), Object)
 
     then:
     def failure = thrown(JsonApiMappingException)
@@ -44,7 +43,7 @@ class MappingBasicResourceReaderSpec extends Specification {
     backend.define('articles', property(ID, 'id', 'id', 'id'))
 
     when:
-    reader.requireResourceType(resource('articles', '1', null, null), definition('articles'), Object)
+    ResourceTypeMatch.requireMatching(definition('articles').resourceType(), resource('articles', '1', null, null), Object)
 
     then:
     noExceptionThrown()
@@ -65,9 +64,7 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    result.properties() == [blog_id: 'parsed:42', wire_lid: 'parsed:tmp-1', title: 'T']
-    result.identifierLocation() == MappingLocation.of('id')
-    result.localIdLocation() == MappingLocation.of('lid')
+    result == [blog_id: 'parsed:42', wire_lid: 'parsed:tmp-1', title: 'T']
   }
 
   def "does not fall a wire lid into a mapped id role"() {
@@ -80,9 +77,7 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    result.properties().isEmpty()
-    result.identifierLocation() == null
-    result.localIdLocation() == null
+    result.isEmpty()
   }
 
   def "distinguishes an absent attribute member from a present explicit null"() {
@@ -97,9 +92,9 @@ class MappingBasicResourceReaderSpec extends Specification {
     def result = reader.readBasic(resource('articles', '1', [title: null], null), definition('articles'), Object)
 
     then:
-    result.properties().containsKey('title')
-    result.properties().get('title') == null
-    !result.properties().containsKey('body')
+    result.containsKey('title')
+    result.get('title') == null
+    !result.containsKey('body')
   }
 
   def "binds present attributes and skips unmapped members in mapping order"() {
@@ -115,7 +110,7 @@ class MappingBasicResourceReaderSpec extends Specification {
         resource('articles', '1', [body: 'B', unmapped: 'x'], null), definition('articles'), Object)
 
     then:
-    result.properties().keySet() as List == ['id', 'body']
+    result.keySet() as List == ['id', 'body']
   }
 
   def "binds a direct to-one identifier preserving meta and dropping additional members"() {
@@ -132,7 +127,7 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    def copied = result.properties().author as ResourceIdentifier
+    def copied = result.author as ResourceIdentifier
     copied.type() == 'people'
     copied.id() == 'p1'
     copied.meta() == Meta.of([role: 'editor'])
@@ -156,7 +151,7 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    def values = result.properties().comments as List<ResourceIdentifier>
+    def values = result.comments as List<ResourceIdentifier>
     values.size() == 2
     values[0].meta() == Meta.of([pinned: true])
     values[0].additionalMembers().isEmpty()
@@ -181,9 +176,9 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    result.properties().containsKey('author')
-    result.properties().get('author') == null
-    result.properties().comments == []
+    result.containsKey('author')
+    result.get('author') == null
+    result.comments == []
     backend.linkageObservations.isEmpty()
   }
 
@@ -256,9 +251,9 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    result.properties().containsKey('author')
-    result.properties().get('author') == null
-    result.properties().comments == []
+    result.containsKey('author')
+    result.get('author') == null
+    result.comments == []
     backend.shapeResolutions == ['author', 'comments']
     backend.linkageObservations.isEmpty()
   }
@@ -276,7 +271,7 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    result.properties().author == 'mapped-author'
+    result.author == 'mapped-author'
     backend.linkageObservations.size() == 1
     with(backend.linkageObservations[0]) {
       it.propertyToken == 'author'
@@ -301,7 +296,7 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    result.properties().comments == ['mapped-1', 'mapped-2']
+    result.comments == ['mapped-1', 'mapped-2']
     backend.linkageObservations.size() == 1
     backend.linkageObservations[0].data.is(linkage)
     backend.linkageObservations[0].target == 'commentsTarget'
@@ -320,8 +315,8 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    result.properties().containsKey('author')
-    result.properties().get('author') == null
+    result.containsKey('author')
+    result.get('author') == null
     backend.linkageObservations.size() == 1
   }
 
@@ -340,7 +335,7 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    def wrapper = result.properties().author as RelationshipLinkage
+    def wrapper = result.author as RelationshipLinkage
     wrapper.target() == new ResourceIdentifier('people', 'p1', null, Meta.of([role: 'editor']), [:])
     wrapper.meta() == 'converted-meta'
     backend.identifierMetaObservations.size() == 1
@@ -364,7 +359,7 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    def wrapper = result.properties().author as RelationshipLinkage
+    def wrapper = result.author as RelationshipLinkage
     wrapper.target() == identifier
     wrapper.meta() == null
     backend.identifierMetaObservations.isEmpty()
@@ -403,8 +398,8 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    result.properties().containsKey('author')
-    result.properties().get('author') == null
+    result.containsKey('author')
+    result.get('author') == null
     backend.identifierMetaObservations.isEmpty()
   }
 
@@ -426,7 +421,7 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    def values = result.properties().comments as List<RelationshipLinkage>
+    def values = result.comments as List<RelationshipLinkage>
     values.size() == 2
     values[0].target() == new ResourceIdentifier('comments', 'c1', null, Meta.of([pinned: true]), [:])
     values[0].meta() == 'converted'
@@ -448,7 +443,7 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    result.properties().comments == []
+    result.comments == []
     backend.linkageObservations.isEmpty()
     backend.identifierMetaObservations.isEmpty()
   }
@@ -517,9 +512,9 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    result.properties().meta == [source: 'cms']
-    result.properties().authorMeta == [displayName: 'Alice']
-    result.properties().author == ResourceIdentifier.of('people', 'p1')
+    result.meta == [source: 'cms']
+    result.authorMeta == [displayName: 'Alice']
+    result.author == ResourceIdentifier.of('people', 'p1')
   }
 
   def "leaves resource and relationship meta absent when the wire members are absent"() {
@@ -536,7 +531,7 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    result.properties().keySet() as List == ['id']
+    result.keySet() as List == ['id']
   }
 
   def "binds relationship meta for a meta-only relationship without binding linkage"() {
@@ -554,8 +549,8 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    result.properties().authorMeta == [displayName: 'Alice']
-    !result.properties().containsKey('author')
+    result.authorMeta == [displayName: 'Alice']
+    !result.containsKey('author')
     backend.shapeResolutions.isEmpty()
   }
 
@@ -572,8 +567,8 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    result.properties().containsKey('meta')
-    result.properties().meta == [:]
+    result.containsKey('meta')
+    result.meta == [:]
   }
 
   def "rejects a supplied non-bindable resource meta at the meta location"() {
@@ -639,7 +634,7 @@ class MappingBasicResourceReaderSpec extends Specification {
         definition('articles'), Object)
 
     then:
-    result.properties().keySet() as List == ['author', 'comments']
+    result.keySet() as List == ['author', 'comments']
     backend.shapeResolutions == ['author', 'comments']
     backend.linkageObservations*.propertyToken == ['author']
     backend.linkageObservations[0].data().is(author)
@@ -740,7 +735,7 @@ class MappingBasicResourceReaderSpec extends Specification {
     thrown(NullPointerException)
   }
 
-  private ReadResourceDefinition<String> definition(String resourceType) {
+  private ReadResourceMapping definition(String resourceType) {
     backend.definitionOrFail(resourceType)
   }
 
