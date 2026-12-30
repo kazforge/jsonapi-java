@@ -2,10 +2,10 @@ package com.kazforge.jsonapi.core.model;
 
 import com.kazforge.jsonapi.core.internal.JsonPointers;
 import com.kazforge.jsonapi.core.internal.OpenJsonValues;
-import com.kazforge.jsonapi.core.internal.OrderedMaps;
 import com.kazforge.jsonapi.core.validation.LocalValidation;
 import com.kazforge.jsonapi.core.validation.MemberNames;
 import com.kazforge.jsonapi.core.validation.ValidationRuleCode;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -42,10 +42,11 @@ public final class Meta {
     Map<String, @Nullable Object> copy = new LinkedHashMap<String, @Nullable Object>();
     for (Map.Entry<String, ?> entry : members.entrySet()) {
       String name = entry.getKey();
-      validateMemberName(name, JsonPointers.child("/meta", name));
-      copy.put(name, OpenJsonValues.copy(entry.getValue(), JsonPointers.child("/meta", name)));
+      String path = JsonPointers.child("/meta", name);
+      validateMemberName(name, path);
+      copy.put(name, OpenJsonValues.copy(entry.getValue(), path));
     }
-    return new Meta(OrderedMaps.copyOfNullableValues(copy));
+    return new Meta(Collections.unmodifiableMap(copy));
   }
 
   /** Returns the immutable members in encounter order, including explicit-null values. */

@@ -3,32 +3,25 @@ package com.kazforge.jsonapi.core.internal;
 import com.kazforge.jsonapi.core.validation.JsonApiValidationException;
 import com.kazforge.jsonapi.core.validation.LocalValidation;
 import com.kazforge.jsonapi.core.validation.ValidationRuleCode;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-/** Null-preserving ordered map and list copies. */
+/** Member ordering and name validation for JSON objects. */
 public final class OrderedMaps {
 
   private OrderedMaps() {}
 
-  public static <K, V> Map<K, @Nullable V> copyOfNullableValues(
-      @Nullable Map<K, @Nullable V> source) {
-    if (source == null || source.isEmpty()) {
+  public static Map<String, @Nullable Object> flatten(
+      Map<String, ?> members, Map<String, @Nullable Object> additionalMembers) {
+    if (members.isEmpty() && additionalMembers.isEmpty()) {
       return Map.of();
     }
-    return Collections.<K, @Nullable V>unmodifiableMap(new LinkedHashMap<>(source));
-  }
-
-  public static <E> List<@Nullable E> copyOfNullableElements(@Nullable List<@Nullable E> source) {
-    if (source == null || source.isEmpty()) {
-      return List.of();
-    }
-    return Collections.<@Nullable E>unmodifiableList(new ArrayList<>(source));
+    Map<String, @Nullable Object> flat = new LinkedHashMap<>(members);
+    flat.putAll(additionalMembers);
+    return Collections.unmodifiableMap(flat);
   }
 
   public static <K> void requireNoCollisions(

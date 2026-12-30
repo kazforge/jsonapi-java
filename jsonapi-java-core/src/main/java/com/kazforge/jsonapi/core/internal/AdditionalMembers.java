@@ -3,6 +3,7 @@ package com.kazforge.jsonapi.core.internal;
 import com.kazforge.jsonapi.core.validation.LocalValidation;
 import com.kazforge.jsonapi.core.validation.MemberNames;
 import com.kazforge.jsonapi.core.validation.ValidationRuleCode;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -30,16 +31,12 @@ public final class AdditionalMembers {
     Map<String, @Nullable Object> copy = new LinkedHashMap<String, @Nullable Object>();
     for (Map.Entry<String, ?> entry : source.entrySet()) {
       String name = entry.getKey();
+      String path = JsonPointers.child(basePath, name);
       if (!MemberNames.isValid(name)) {
-        LocalValidation.fail(
-            ValidationRuleCode.INVALID_MEMBER_NAME, pathFor(basePath, name), invalidMessage + name);
+        LocalValidation.fail(ValidationRuleCode.INVALID_MEMBER_NAME, path, invalidMessage + name);
       }
-      copy.put(name, OpenJsonValues.copy(entry.getValue(), pathFor(basePath, name)));
+      copy.put(name, OpenJsonValues.copy(entry.getValue(), path));
     }
-    return OrderedMaps.copyOfNullableValues(copy);
-  }
-
-  private static String pathFor(String basePath, String name) {
-    return JsonPointers.child(basePath, name);
+    return Collections.unmodifiableMap(copy);
   }
 }

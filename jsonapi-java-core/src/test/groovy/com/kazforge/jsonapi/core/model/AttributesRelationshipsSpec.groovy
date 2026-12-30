@@ -22,6 +22,29 @@ class AttributesRelationshipsSpec extends Specification {
     relationships.flatten()["ext:flag"] == true
   }
 
+  def "flatten preserves an immutable snapshot in member order"() {
+    given:
+    def source = [z: null, a: [nested: 1]]
+    def additional = ["@note": null]
+    def attributes = Attributes.of(source, additional)
+
+    when:
+    source.a.clear()
+    source.clear()
+    additional.clear()
+    def flat = attributes.flatten()
+
+    then:
+    flat.keySet().toList() == ["z", "a", "@note"]
+    flat == [z: null, a: [nested: 1], "@note": null]
+
+    when:
+    flat.clear()
+
+    then:
+    thrown(UnsupportedOperationException)
+  }
+
   def "present-empty attributes differs from absent attributes"() {
     given:
     def withEmpty = new ResourceObject("articles", "1", null, Attributes.empty(), null, null, null, [:])
