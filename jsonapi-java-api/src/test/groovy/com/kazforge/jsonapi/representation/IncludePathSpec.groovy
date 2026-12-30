@@ -49,4 +49,39 @@ class IncludePathSpec extends Specification {
     IncludePath.of("comments.author").dottedThrough(1) == "comments.author"
     IncludePath.of("comments.author").dottedThrough(0) == "comments"
   }
+
+  def "constructor reads segments a linear number of times"() {
+    given:
+    def segments = new CountingSegments(count)
+
+    when:
+    def path = new IncludePath(segments)
+
+    then:
+    path.segments().size() == count
+    segments.reads <= 3 * count
+
+    where:
+    count << [100, 400]
+  }
+
+  private static class CountingSegments extends AbstractList<String> {
+    final int count
+    int reads
+
+    CountingSegments(int count) {
+      this.count = count
+    }
+
+    @Override
+    int size() {
+      return count
+    }
+
+    @Override
+    String get(int index) {
+      reads++
+      return "author"
+    }
+  }
 }
