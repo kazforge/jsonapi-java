@@ -26,6 +26,7 @@ public enum MappingDiagnostic {
   UNSUPPORTED_RELATIONSHIP_TARGET,
   LINKAGE_MAPPING_FAILED,
   MISSING_CREATOR_INPUT,
+  /** A supplied member has no effective deserialization target. */
   NON_DESERIALIZABLE_PROPERTY,
   UNREGISTERED_RESOURCE_TYPE,
   CONFLICTING_TYPE_REGISTRATION,
@@ -50,5 +51,7 @@ public enum MappingDiagnostic {
   /**
    * Supplied linkage has identifier meta but the reference is not wrapped in RelationshipLinkage.
    */
-  UNSUPPORTED_REFERENCE_IDENTIFIER_META
+  UNSUPPORTED_REFERENCE_IDENTIFIER_META,
+  /** A PATCH DTO declaration requires a deserialization target even when the member is omitted. */
+  NON_DESERIALIZABLE_PATCH_DECLARATION
 }

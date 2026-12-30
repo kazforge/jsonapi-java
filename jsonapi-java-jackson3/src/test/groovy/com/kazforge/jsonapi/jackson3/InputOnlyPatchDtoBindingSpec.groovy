@@ -3,13 +3,17 @@ package com.kazforge.jsonapi.jackson3
 import com.kazforge.jsonapi.core.model.ResourceIdentifier
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
+import com.kazforge.jsonapi.document.DocumentReadContext
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.CreatorOnly
+import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.DerivedAuthor
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.GetterOnlyApplicationPresence
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.GetterOnlyWildcardRelationship
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.IncludedView
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.LocalIdPresence
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.NestedSetterOnly
+import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ReadOnlyAuthor
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ReadOnlyLabel
+import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ReadOnlyMeta
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ReadOnlyTitle
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ReadablePresence
 import com.kazforge.jsonapi.jackson3.InputOnlyPatchFixtures.ReadableViewAddress
@@ -265,7 +269,7 @@ class InputOnlyPatchDtoBindingSpec extends Specification {
 
     then:
     def bindFailure = thrown(JsonApiMappingException)
-    bindFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
+    bindFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION
     bindFailure.propertyPath() == "/id"
 
     when:
@@ -273,7 +277,7 @@ class InputOnlyPatchDtoBindingSpec extends Specification {
 
     then:
     def describeFailure = thrown(JsonApiMappingException)
-    describeFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
+    describeFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION
     describeFailure.propertyPath() == "/id"
   }
 
@@ -287,19 +291,17 @@ class InputOnlyPatchDtoBindingSpec extends Specification {
     dto.titleValue() == PatchPresence.present("T")
   }
 
-  def "a setter-only presence attribute excluded by the active view is rejected"() {
+  def "a view-excluded setter-only presence is a declaration error for #body"() {
     given:
     def mapper = JsonMapper.builder().defaultDeserializationView(IncludedView).build()
     def viewApi = JsonApiJackson3.jsonApi(mapper)
 
     when:
-    viewApi.patches().readPatch(
-        '{"data":{"type":"items","id":"1","attributes":{"title":"T"}}}',
-        ViewExcludedSetterOnlyPresence)
+    viewApi.patches().readPatch(body, ViewExcludedSetterOnlyPresence)
 
     then:
     def bindFailure = thrown(JsonApiMappingException)
-    bindFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
+    bindFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION
     bindFailure.propertyPath() == "/attributes/title"
 
     when:
@@ -307,8 +309,14 @@ class InputOnlyPatchDtoBindingSpec extends Specification {
 
     then:
     def describeFailure = thrown(JsonApiMappingException)
-    describeFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
+    describeFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION
     describeFailure.propertyPath() == "/attributes/title"
+
+    where:
+    body << [
+      '{"data":{"type":"items","id":"1"}}',
+      '{"data":{"type":"items","id":"1","attributes":{"title":"T"}}}'
+    ]
   }
 
   def "a getter-only wildcard relationship is rejected even when omitted"() {
@@ -414,6 +422,94 @@ class InputOnlyPatchDtoBindingSpec extends Specification {
     then:
     description.identifier() == new ResourceDescription.Identifier("id", String)
     description.attributes()*.name() == ["title"]
+  }
+
+  def "a supplied read-only PATCH member fails at #path for #member"() {
+    given:
+    def body = '{"data":{"type":"items","id":"1",' + member + '}}'
+
+    when:
+    api.patches().readPatch(body, type)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
+    failure.resourceClass() == type
+    failure.location().pointer() == path
+
+    when:
+    api.patches().readPatchWithSources(body, type)
+
+    then:
+    def sourceFailure = thrown(JsonApiMappingException)
+    sourceFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
+    sourceFailure.location().pointer() == path
+
+    where:
+    type           | path                         | member
+    ReadOnlyAuthor | "/relationships/author/data" | '"relationships":{"author":{"data":null}}'
+    ReadOnlyAuthor | "/relationships/author/data" | '"relationships":{"author":{"data":{"type":"people","id":"00000000-0000-0000-0000-000000000001"}}}'
+    ReadOnlyMeta   | "/meta"                      | '"meta":{"source":"cms"}'
+    ReadOnlyMeta   | "/meta"                      | '"meta":{}'
+    ReadOnlyMeta   | "/relationships/author/meta" | '"relationships":{"author":{"data":null,"meta":{}}}'
+    ReadOnlyMeta   | "/relationships/author/meta" | '"relationships":{"author":{"data":{"type":"people","id":"p1"},"meta":{"source":"cms"}}}'
+  }
+
+  def "omitted read-only members leave writable linkage and its source intact with strict ignored properties #strict"() {
+    given:
+    def patches = JsonApiJackson3.jsonApi(JsonMapper.builder()
+        .configure(DeserializationFeature.FAIL_ON_IGNORED_PROPERTIES, strict)
+        .build()).patches()
+
+    when:
+    def dto = patches.readPatch('{"data":{"type":"items","id":"1","relationships":{"editor":{"data":null}}}}', ReadOnlyAuthor)
+    def bound = patches.readPatchWithSources('{"data":{"type":"items","id":"1","relationships":{"author":{"data":null}}}}', ReadOnlyMeta)
+
+    then:
+    dto.writtenBy == PatchPresence.omitted()
+    dto.editor == PatchPresence.present(null)
+    bound.resource().details == PatchPresence.omitted()
+    bound.resource().authorDetails == PatchPresence.omitted()
+    bound.resource().writtenBy == PatchPresence.present(null)
+    bound.source(["writtenBy"]).presence() == Presence.PRESENT_NULL
+    bound.source(["writtenBy"]).location().pointer() == "/data/relationships/author/data"
+
+    where:
+    strict << [false, true]
+  }
+
+  def "a read-only application wrapper must preserve omission after construction"() {
+    expect:
+    api.patches().readPatch('{"data":{"type":"items","id":"1"}}', DerivedAuthor).author == new ReadablePresence(false, null)
+
+    when:
+    api.patches().readPatch('{"data":{"type":"items","id":"1","attributes":{"title":"T"}}}', DerivedAuthor)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE
+    failure.propertyPath() == "/relationships/author/data"
+  }
+
+  def "relationship metadata without data stays outside typed PATCH binding"() {
+    given:
+    def document = api.documents().read(
+        '{"data":{"type":"items","id":"1","relationships":{"author":{"meta":{"source":"cms"}}}}}',
+        DocumentReadContext.resourceDefaults())
+
+    when:
+    def bound = api.patches().bindPatchWithSources(document, ReadOnlyMeta)
+
+    then:
+    bound.resource().writtenBy == PatchPresence.omitted()
+    bound.resource().authorDetails == PatchPresence.omitted()
+    bound.source(["writtenBy"]).presence() == Presence.OMITTED
+    bound.source(["authorDetails"]).presence() == Presence.UNRESOLVED
+  }
+
+  def "the typed PATCH description lists only bindable linkage"() {
+    expect:
+    api.describe(ReadOnlyAuthor, ResourceDescription.Use.TYPED_PATCH).orElseThrow().relationships()*.name() == ["editor"]
   }
 
   @Unroll

@@ -6,14 +6,17 @@ import com.fasterxml.jackson.annotation.JsonView;
 import com.kazforge.jsonapi.annotation.JsonApiAttribute;
 import com.kazforge.jsonapi.annotation.JsonApiId;
 import com.kazforge.jsonapi.annotation.JsonApiLocalId;
+import com.kazforge.jsonapi.annotation.JsonApiMeta;
 import com.kazforge.jsonapi.annotation.JsonApiPatchPresence;
 import com.kazforge.jsonapi.annotation.JsonApiPatchPresence.Flag;
 import com.kazforge.jsonapi.annotation.JsonApiPatchPresence.Value;
 import com.kazforge.jsonapi.annotation.JsonApiRelationship;
+import com.kazforge.jsonapi.annotation.JsonApiRelationshipMeta;
 import com.kazforge.jsonapi.annotation.JsonApiResource;
 import com.kazforge.jsonapi.core.model.ResourceIdentifier;
 import com.kazforge.jsonapi.mapping.ResourceReference;
 import com.kazforge.jsonapi.patch.PatchPresence;
+import java.util.Map;
 import java.util.UUID;
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.DeserializationContext;
@@ -287,6 +290,54 @@ public final class InputOnlyPatchFixtures {
     @JsonApiAttribute
     public PatchPresence<String> getTitle() {
       return PatchPresence.omitted();
+    }
+  }
+
+  @JsonApiResource(type = "items")
+  public static final class ReadOnlyAuthor {
+    @JsonApiId public String id;
+
+    @JsonProperty(value = "author", access = JsonProperty.Access.READ_ONLY)
+    @JsonApiRelationship
+    public PatchPresence<ResourceReference<ResourceReferenceFixtures.Person, UUID>> getWrittenBy() {
+      return PatchPresence.omitted();
+    }
+
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @JsonApiRelationship
+    public PatchPresence<ResourceReference<ResourceReferenceFixtures.Person, UUID>> editor;
+  }
+
+  @JsonApiResource(type = "items")
+  public static final class ReadOnlyMeta {
+    @JsonApiId public String id;
+
+    @JsonProperty("author")
+    @JsonApiRelationship
+    public PatchPresence<ResourceIdentifier> writtenBy;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @JsonApiMeta
+    public PatchPresence<Map<String, Object>> getDetails() {
+      return PatchPresence.omitted();
+    }
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @JsonApiRelationshipMeta(relationship = "writtenBy")
+    public PatchPresence<Map<String, Object>> getAuthorDetails() {
+      return PatchPresence.omitted();
+    }
+  }
+
+  @JsonApiResource(type = "items")
+  public static final class DerivedAuthor {
+    @JsonApiId public String id;
+    @JsonApiAttribute public String title;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @JsonApiRelationship
+    public ReadablePresence<ResourceIdentifier> getAuthor() {
+      return new ReadablePresence<>(title != null, null);
     }
   }
 

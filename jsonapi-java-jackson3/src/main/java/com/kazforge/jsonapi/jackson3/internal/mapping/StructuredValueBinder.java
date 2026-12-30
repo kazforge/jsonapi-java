@@ -414,8 +414,12 @@ final class StructuredValueBinder
         if (layout != null) {
           var state = layout.read(Objects.requireNonNull(actual));
           var expected = Objects.requireNonNull(wrapper);
-          if (state.present() != expected.present()
-              || !Objects.requireNonNull(expected.conversion()).matches(state.value())) {
+          var conversion = expected.conversion();
+          boolean matches =
+              conversion == null
+                  ? !expected.present() && expected.equals(state)
+                  : state.present() == expected.present() && conversion.matches(state.value());
+          if (!matches) {
             throw new IllegalArgumentException("Construction changed PATCH wrapper state");
           }
           return unwrap(state.value());
