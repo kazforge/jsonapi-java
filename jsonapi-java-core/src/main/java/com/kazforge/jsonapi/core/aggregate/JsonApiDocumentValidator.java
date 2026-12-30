@@ -440,16 +440,10 @@ public final class JsonApiDocumentValidator {
       @Nullable DocumentData primaryData,
       @Nullable List<ResourceObject> included,
       IdentityRegistry registry) {
-    if (primaryData instanceof DocumentData.IdentifierCollection(List<ResourceIdentifier> ids)) {
-      ensureCanonicalUniqueIdentifierIdentities(ids, PATH_DATA, registry);
+    // Without a binding, the earlier raw id/lid checks already cover every canonical key.
+    if (!registry.hasAliases()) {
+      return;
     }
-    walkRelationshipIdentifierCollections(primaryData, included, registry);
-  }
-
-  private void walkRelationshipIdentifierCollections(
-      @Nullable DocumentData primaryData,
-      @Nullable List<ResourceObject> included,
-      IdentityRegistry registry) {
     if (primaryData != null) {
       switch (primaryData) {
         case DocumentData.SingleResource(ResourceObject resource) ->
@@ -460,8 +454,10 @@ public final class JsonApiDocumentValidator {
                 resources.get(index), PATH_DATA + "/" + index, registry);
           }
         }
+        case DocumentData.IdentifierCollection(List<ResourceIdentifier> identifiers) ->
+            ensureCanonicalUniqueIdentifierIdentities(identifiers, PATH_DATA, registry);
         default -> {
-          // Identifier primary data has no relationship collections.
+          // No identifier collections.
         }
       }
     }
@@ -493,29 +489,11 @@ public final class JsonApiDocumentValidator {
       List<ResourceIdentifier> identifiers, String path, IdentityRegistry registry) {
     Set<ResourceIdentity> seen = new HashSet<>();
     for (int index = 0; index < identifiers.size(); index++) {
-      ResourceIdentity canonical = canonicalIdentityFor(identifiers.get(index), registry);
+      ResourceIdentity canonical = registry.canonicalIdentity(identifiers.get(index).identityKey());
       if (!seen.add(canonical)) {
         throw duplicateIdentity(path + "/" + index, canonical);
       }
     }
-  }
-
-  private static ResourceIdentity canonicalIdentityFor(
-      ResourceIdentifier identifier, IdentityRegistry registry) {
-    ResourceIdentity preferred = identifier.identityKey();
-    ResourceIdentity canonical = registry.canonicalIdentity(preferred);
-    if (canonical != null) {
-      return canonical;
-    }
-    if (identifier.hasId() && identifier.hasLid()) {
-      ResourceIdentity lid =
-          ResourceIdentity.ofLid(identifier.type(), Objects.requireNonNull(identifier.lid()));
-      ResourceIdentity viaLid = registry.canonicalIdentity(lid);
-      if (viaLid != null) {
-        return viaLid;
-      }
-    }
-    return preferred;
   }
 
   private static JsonApiValidationException duplicateIdentity(String path, ResourceIdentity alias) {
@@ -687,15 +665,14 @@ public final class JsonApiDocumentValidator {
       ValidationContext context,
       @Nullable ResourceIdentity primaryCreateLid) {
     IdentityRegistry registry = new IdentityRegistry();
-    registerPrimaryResources(primaryData, registry);
-    registerLinkageIdentifiers(primaryData, registry);
+    registerPrimaryData(primaryData, registry);
     if (included != null) {
       for (int index = 0; index < included.size(); index++) {
         ResourceObject resource = included.get(index);
         String path = "/included/" + index;
         validateResource(
             resource, path, ResourceOccurrence.INCLUDED_RESOURCE, context, primaryCreateLid);
-        registerIncludedResource(resource, path, registry);
+        registry.registerIncluded(resource, path);
         registerLinkageFromResource(resource, path, registry);
       }
     }
@@ -715,7 +692,7 @@ public final class JsonApiDocumentValidator {
     }
   }
 
-  private void registerLinkageIdentifiers(@Nullable DocumentData data, IdentityRegistry registry) {
+  private void registerPrimaryData(@Nullable DocumentData data, IdentityRegistry registry) {
     if (data == null) {
       return;
     }
@@ -723,20 +700,23 @@ public final class JsonApiDocumentValidator {
       case DocumentData.NullData ignored -> {
         // No linkage.
       }
-      case DocumentData.SingleResource(ResourceObject resource) ->
-          registerLinkageFromResource(resource, PATH_DATA, registry);
+      case DocumentData.SingleResource(ResourceObject resource) -> {
+        registry.registerPrimary(resource, PATH_DATA);
+        registerLinkageFromResource(resource, PATH_DATA, registry);
+      }
       case DocumentData.ResourceCollection(List<ResourceObject> resources) -> {
+        // Primary identity conflicts take precedence over conflicts in relationship linkage.
+        for (int index = 0; index < resources.size(); index++) {
+          registry.registerPrimary(resources.get(index), PATH_DATA + "/" + index);
+        }
         for (int index = 0; index < resources.size(); index++) {
           registerLinkageFromResource(resources.get(index), PATH_DATA + "/" + index, registry);
         }
       }
       case DocumentData.SingleIdentifier(ResourceIdentifier identifier) ->
           registry.registerIdentifier(identifier, PATH_DATA);
-      case DocumentData.IdentifierCollection(List<ResourceIdentifier> identifiers) -> {
-        for (int index = 0; index < identifiers.size(); index++) {
-          registry.registerIdentifier(identifiers.get(index), PATH_DATA + "/" + index);
-        }
-      }
+      case DocumentData.IdentifierCollection(List<ResourceIdentifier> identifiers) ->
+          registry.registerIdentifiers(identifiers, PATH_DATA);
     }
   }
 
@@ -747,68 +727,25 @@ public final class JsonApiDocumentValidator {
     }
     for (Map.Entry<String, Relationship> entry :
         resource.relationships().relationships().entrySet()) {
-      Relationship relationship = entry.getValue();
-      if (relationship.data() == null) {
-        continue;
+      RelationshipData data = entry.getValue().data();
+      if (data != null) {
+        String relPath = JsonPointers.child(path + PATH_RELATIONSHIPS, entry.getKey()) + PATH_DATA;
+        registerLinkageFromRelationshipData(data, relPath, registry);
       }
-      String relPath = JsonPointers.child(path + PATH_RELATIONSHIPS, entry.getKey()) + PATH_DATA;
-      registerLinkageFromRelationshipData(relationship.data(), relPath, registry);
     }
   }
 
   private void registerLinkageFromRelationshipData(
-      @Nullable RelationshipData data, String path, IdentityRegistry registry) {
-    if (data == null) {
-      return;
-    }
+      RelationshipData data, String path, IdentityRegistry registry) {
     switch (data) {
       case RelationshipData.NullLinkage ignored -> {
         // No identifiers.
       }
       case RelationshipData.SingleLinkage(ResourceIdentifier identifier) ->
           registry.registerIdentifier(identifier, path);
-      case RelationshipData.IdentifierCollectionLinkage(List<ResourceIdentifier> identifiers) -> {
-        for (int index = 0; index < identifiers.size(); index++) {
-          registry.registerIdentifier(identifiers.get(index), path + "/" + index);
-        }
-      }
+      case RelationshipData.IdentifierCollectionLinkage(List<ResourceIdentifier> identifiers) ->
+          registry.registerIdentifiers(identifiers, path);
     }
-  }
-
-  private void registerPrimaryResources(@Nullable DocumentData data, IdentityRegistry registry) {
-    if (data == null) {
-      return;
-    }
-    switch (data) {
-      case DocumentData.NullData ignored -> {
-        // No primary resources.
-      }
-      case DocumentData.SingleResource(ResourceObject resource) ->
-          registry.registerPrimary(resource, PATH_DATA);
-      case DocumentData.ResourceCollection(List<ResourceObject> resources) -> {
-        for (int index = 0; index < resources.size(); index++) {
-          registry.registerPrimary(resources.get(index), PATH_DATA + "/" + index);
-        }
-      }
-      case DocumentData.SingleIdentifier(ResourceIdentifier identifier) ->
-          registry.registerIdentifier(identifier, PATH_DATA);
-      case DocumentData.IdentifierCollection(List<ResourceIdentifier> identifiers) -> {
-        for (int index = 0; index < identifiers.size(); index++) {
-          registry.registerIdentifier(identifiers.get(index), PATH_DATA + "/" + index);
-        }
-      }
-    }
-  }
-
-  private void registerIncludedResource(
-      ResourceObject resource, String path, IdentityRegistry registry) {
-    if (!resource.hasId() && !resource.hasLid()) {
-      throw new JsonApiValidationException(
-          ValidationRuleCode.INCLUDED_RESOURCE_IDENTITY_REQUIRED,
-          path,
-          "Included resource requires id or lid");
-    }
-    registry.registerIncluded(resource, path);
   }
 
   private Set<ResourceIdentity> collectLinkedIdentities(
@@ -881,13 +818,6 @@ public final class JsonApiDocumentValidator {
       Queue<ResourceIdentity> queue,
       IdentityRegistry registry) {
     addLinked(resource.identityKey(), linked, queue, registry);
-    if (resource.hasId() && resource.hasLid()) {
-      addLinked(
-          ResourceIdentity.ofLid(resource.type(), Objects.requireNonNull(resource.lid())),
-          linked,
-          queue,
-          registry);
-    }
     if (resource.relationships() == null) {
       return;
     }
@@ -929,10 +859,8 @@ public final class JsonApiDocumentValidator {
       return;
     }
     ResourceIdentity canonical = registry.canonicalIdentity(identity);
-    ResourceIdentity key = canonical != null ? canonical : identity;
-    if (linked.add(key)) {
-      queue.add(key);
-      linked.addAll(registry.aliasesOf(key));
+    if (linked.add(canonical)) {
+      queue.add(canonical);
     }
   }
 
@@ -1096,11 +1024,9 @@ public final class JsonApiDocumentValidator {
     }
   }
 
-  /** Document-wide identity index with one-to-one id↔lid partners and shared canonical aliases. */
+  /** One-to-one id↔lid bindings with each resource stored once under its canonical identity. */
   private static final class IdentityRegistry {
-    private final Map<ResourceIdentity, ResourceObject> byAlias = new HashMap<>();
-    private final Map<ResourceIdentity, ResourceIdentity> canonicalByAlias = new HashMap<>();
-    private final Map<ResourceIdentity, Set<ResourceIdentity>> aliasesByCanonical = new HashMap<>();
+    private final Map<ResourceIdentity, ResourceObject> resourcesByCanonical = new HashMap<>();
     private final Map<ResourceIdentity, ResourceIdentity> idToLid = new HashMap<>();
     private final Map<ResourceIdentity, ResourceIdentity> lidToId = new HashMap<>();
     private final Set<ResourceIdentity> includedCanonical = new HashSet<>();
@@ -1110,163 +1036,62 @@ public final class JsonApiDocumentValidator {
     }
 
     void registerIncluded(ResourceObject resource, String path) {
+      if (!resource.hasId() && !resource.hasLid()) {
+        throw new JsonApiValidationException(
+            ValidationRuleCode.INCLUDED_RESOURCE_IDENTITY_REQUIRED,
+            path,
+            "Included resource requires id or lid");
+      }
       registerResource(resource, path, true);
+    }
+
+    void registerIdentifiers(List<ResourceIdentifier> identifiers, String path) {
+      for (int index = 0; index < identifiers.size(); index++) {
+        registerIdentifier(identifiers.get(index), path + "/" + index);
+      }
     }
 
     void registerIdentifier(ResourceIdentifier identifier, String path) {
       if (identifier.hasId() && identifier.hasLid()) {
         bindIdLidPair(
-            ResourceIdentity.ofId(identifier.type(), Objects.requireNonNull(identifier.id())),
+            identifier.identityKey(),
             ResourceIdentity.ofLid(identifier.type(), Objects.requireNonNull(identifier.lid())),
             path);
-      } else if (identifier.hasLid()) {
-        ResourceIdentity lid =
-            ResourceIdentity.ofLid(identifier.type(), Objects.requireNonNull(identifier.lid()));
-        if (!canonicalByAlias.containsKey(lid)) {
-          addAlias(lid, lid);
-        }
       }
     }
 
     private void registerResource(ResourceObject resource, String path, boolean included) {
-      ResourceIdentity idAlias =
-          resource.hasId()
-              ? ResourceIdentity.ofId(resource.type(), Objects.requireNonNull(resource.id()))
-              : null;
-      ResourceIdentity lidAlias =
-          resource.hasLid()
-              ? ResourceIdentity.ofLid(resource.type(), Objects.requireNonNull(resource.lid()))
-              : null;
-      if (idAlias == null && lidAlias == null) {
+      ResourceIdentity identity = resource.identityKey();
+      if (identity == null) {
         return;
       }
-
-      if (idAlias != null && lidAlias != null) {
-        bindIdLidPair(idAlias, lidAlias, path);
-      } else if (lidAlias != null && !canonicalByAlias.containsKey(lidAlias)) {
-        addAlias(lidAlias, lidAlias);
+      if (resource.hasId() && resource.hasLid()) {
+        bindIdLidPair(
+            identity,
+            ResourceIdentity.ofLid(resource.type(), Objects.requireNonNull(resource.lid())),
+            path);
       }
-
-      ResourceIdentity canonical =
-          Objects.requireNonNullElseGet(
-              idAlias, () -> lidToId.getOrDefault(Objects.requireNonNull(lidAlias), lidAlias));
-
-      ensureNoDuplicateOnCanonical(canonical, resource, path);
-
-      if (idAlias != null) {
-        putResource(idAlias, resource, path);
-        addAlias(idAlias, canonical);
+      ResourceIdentity canonical = canonicalIdentity(identity);
+      if (resourcesByCanonical.putIfAbsent(canonical, resource) != null) {
+        throw duplicateIdentity(path, canonical);
       }
-      if (lidAlias != null) {
-        putResource(lidAlias, resource, path);
-        addAlias(lidAlias, canonical);
-      }
-      // Lid-only resources whose lid was pre-bound to an id must also be
-      // reachable under the canonical id for full-linkage traversal.
-      ensureResourceUnderCanonical(canonical, resource, path);
       if (included) {
-        includedCanonical.add(canonicalByAlias.getOrDefault(canonical, canonical));
+        includedCanonical.add(canonical);
       }
     }
 
-    private void ensureResourceUnderCanonical(
-        ResourceIdentity canonical, ResourceObject resource, String path) {
-      addAlias(canonical, canonical);
-      ResourceObject existing = byAlias.putIfAbsent(canonical, resource);
-      if (existing != null && !existing.equals(resource)) {
-        throw duplicate(path, canonical);
-      }
-    }
-
-    private void ensureNoDuplicateOnCanonical(
-        ResourceIdentity canonical, ResourceObject resource, String path) {
-      ResourceObject existing = resourceFor(canonical);
-      if (existing != null && !existing.equals(resource)) {
-        throw duplicate(path, canonical);
-      }
-      for (ResourceIdentity alias : aliasesByCanonical.getOrDefault(canonical, Set.of())) {
-        ResourceObject underAlias = byAlias.get(alias);
-        if (underAlias != null && !underAlias.equals(resource)) {
-          throw duplicate(path, canonical);
-        }
-      }
-    }
-
-    private void putResource(ResourceIdentity alias, ResourceObject resource, String path) {
-      ResourceObject previous = byAlias.put(alias, resource);
-      if (previous == null) {
-        return;
-      }
-      if (alias.isLid() && !previous.equals(resource)) {
-        throw inconsistent(path, alias);
-      }
-      throw duplicate(path, alias);
-    }
-
-    private void bindIdLidPair(ResourceIdentity idAlias, ResourceIdentity lidAlias, String path) {
-      ResourceIdentity existingLidForId = idToLid.get(idAlias);
-      ResourceIdentity existingIdForLid = lidToId.get(lidAlias);
-      if (existingLidForId != null && !existingLidForId.equals(lidAlias)) {
-        throw inconsistent(path, lidAlias);
-      }
-      if (existingIdForLid != null && !existingIdForLid.equals(idAlias)) {
-        throw inconsistent(path, lidAlias);
+    private void bindIdLidPair(ResourceIdentity id, ResourceIdentity lid, String path) {
+      ResourceIdentity existingLid = idToLid.putIfAbsent(id, lid);
+      ResourceIdentity existingId = lidToId.putIfAbsent(lid, id);
+      if ((existingLid != null && !existingLid.equals(lid))
+          || (existingId != null && !existingId.equals(id))) {
+        throw inconsistent(path, lid);
       }
 
-      ResourceIdentity lidCanonical = canonicalByAlias.get(lidAlias);
-      if (lidCanonical != null && lidCanonical.isId() && !lidCanonical.equals(idAlias)) {
-        throw inconsistent(path, lidAlias);
-      }
-      ResourceIdentity idCanonical = canonicalByAlias.get(idAlias);
-      if (idCanonical != null && idCanonical.isId() && !idCanonical.equals(idAlias)) {
-        throw inconsistent(path, idAlias);
-      }
-
-      ResourceObject underLid = byAlias.get(lidAlias);
-      ResourceObject underId = byAlias.get(idAlias);
-      if (underLid != null && underId != null && !underLid.equals(underId)) {
-        throw duplicate(path, idAlias);
-      }
-
-      idToLid.put(idAlias, lidAlias);
-      lidToId.put(lidAlias, idAlias);
-
-      if (lidCanonical != null && lidCanonical.equals(lidAlias)) {
-        remapProvisionalLid(lidAlias, idAlias, path);
-      }
-      addAlias(idAlias, idAlias);
-      addAlias(lidAlias, idAlias);
-    }
-
-    private void addAlias(ResourceIdentity alias, ResourceIdentity canonical) {
-      canonicalByAlias.put(alias, canonical);
-      aliasesByCanonical.computeIfAbsent(canonical, ignored -> new HashSet<>()).add(alias);
-    }
-
-    private void remapProvisionalLid(ResourceIdentity from, ResourceIdentity to, String path) {
-      if (from.equals(to)) {
-        return;
-      }
-      Set<ResourceIdentity> aliases = aliasesByCanonical.remove(from);
-      if (aliases == null) {
-        return;
-      }
-      Set<ResourceIdentity> target =
-          aliasesByCanonical.computeIfAbsent(to, ignored -> new HashSet<>());
-      for (ResourceIdentity alias : aliases) {
-        canonicalByAlias.put(alias, to);
-        target.add(alias);
-      }
-      ResourceObject fromResource = byAlias.get(from);
-      ResourceObject toResource = byAlias.get(to);
-      if (fromResource != null && toResource != null && !fromResource.equals(toResource)) {
-        throw duplicate(path, to);
-      }
-      if (fromResource != null) {
-        byAlias.putIfAbsent(to, fromResource);
-      }
-      if (includedCanonical.remove(from)) {
-        includedCanonical.add(to);
+      // A later relationship may bind a lid-only primary create resource to its id.
+      ResourceObject provisional = resourcesByCanonical.remove(lid);
+      if (provisional != null && resourcesByCanonical.putIfAbsent(id, provisional) != null) {
+        throw duplicateIdentity(path, id);
       }
     }
 
@@ -1277,38 +1102,16 @@ public final class JsonApiDocumentValidator {
           "Inconsistent local identifier: " + alias);
     }
 
-    private static JsonApiValidationException duplicate(String path, ResourceIdentity alias) {
-      return new JsonApiValidationException(
-          ValidationRuleCode.DUPLICATE_RESOURCE_IDENTITY,
-          path,
-          "Duplicate resource identity: " + alias);
+    boolean hasAliases() {
+      return !lidToId.isEmpty();
     }
 
-    @Nullable ResourceIdentity canonicalIdentity(ResourceIdentity alias) {
-      return canonicalByAlias.get(alias);
+    ResourceIdentity canonicalIdentity(ResourceIdentity identity) {
+      return lidToId.getOrDefault(identity, identity);
     }
 
-    @Nullable ResourceObject resourceFor(ResourceIdentity identity) {
-      ResourceIdentity canonical = canonicalByAlias.getOrDefault(identity, identity);
-      ResourceObject direct = byAlias.get(canonical);
-      if (direct != null) {
-        return direct;
-      }
-      direct = byAlias.get(identity);
-      if (direct != null) {
-        return direct;
-      }
-      for (ResourceIdentity alias : aliasesByCanonical.getOrDefault(canonical, Set.of())) {
-        ResourceObject underAlias = byAlias.get(alias);
-        if (underAlias != null) {
-          return underAlias;
-        }
-      }
-      return null;
-    }
-
-    Set<ResourceIdentity> aliasesOf(ResourceIdentity canonical) {
-      return aliasesByCanonical.getOrDefault(canonical, Set.of());
+    @Nullable ResourceObject resourceFor(ResourceIdentity canonical) {
+      return resourcesByCanonical.get(canonical);
     }
 
     Set<ResourceIdentity> includedIdentities() {

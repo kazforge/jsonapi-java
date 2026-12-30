@@ -142,7 +142,7 @@ class JsonApiDocumentValidatorSpec extends Specification {
     given:
     def article = ResourceObject.of("articles", "1")
     def exemptedAuthor = new ResourceObject(
-        "people", "9", null, null,
+        "people", "9", lid, null,
         Relationships.ofRelationships([
           editor: Relationship.withData(
               new RelationshipData.SingleLinkage(ResourceIdentifier.of("people", "10")))
@@ -158,13 +158,18 @@ class JsonApiDocumentValidatorSpec extends Specification {
         ],
         [:])
     def context = ValidationContext.defaults()
-        .withSparseFieldsetLinkageExemptions(Set.of(ResourceIdentity.ofId("people", "9")))
+        .withSparseFieldsetLinkageExemptions(Set.of(exemption))
 
     when:
     validator.validate(doc, context)
 
     then:
     noExceptionThrown()
+
+    where:
+    lid     | exemption
+    null    | ResourceIdentity.ofId("people", "9")
+    "local" | ResourceIdentity.ofLid("people", "local")
   }
 
   def "extension members require allowed namespace"() {
@@ -1454,6 +1459,47 @@ class JsonApiDocumentValidatorSpec extends Specification {
     ex.jsonPointer() == "/data/1"
   }
 
+  def "primary resource duplicates precede conflicting aliases in earlier relationships"() {
+    given:
+    def conflicting = new ResourceIdentifier("articles", "1", "other", null, [:])
+    def article = ResourceObject.of("articles", "1").withLid("local").withRelationships(
+        Relationships.ofRelationships([
+          related: Relationship.withData(new RelationshipData.SingleLinkage(conflicting))
+        ]))
+    def doc = JsonApiDocument.withData(new DocumentData.ResourceCollection([article, article]))
+
+    when:
+    validator.validate(doc, ValidationContext.defaults())
+
+    then:
+    def ex = thrown(JsonApiValidationException)
+    ex.ruleCode() == ValidationRuleCode.DUPLICATE_RESOURCE_IDENTITY
+    ex.jsonPointer() == "/data/1"
+  }
+
+  def "primary identifiers bind aliases before included resources"() {
+    given:
+    def included = ResourceObject.of("people", "9").withLid("other")
+    def doc = new JsonApiDocument(data, null, null, null, null, [included], [:])
+    def context = ValidationContext.defaults().withPrimaryDataContext(PrimaryDataContext.RELATIONSHIP)
+
+    when:
+    validator.validate(doc, context)
+
+    then:
+    def ex = thrown(JsonApiValidationException)
+    ex.ruleCode() == ValidationRuleCode.INCONSISTENT_LOCAL_IDENTIFIER
+    ex.jsonPointer() == "/included/0"
+
+    where:
+    data << [
+      new DocumentData.SingleIdentifier(new ResourceIdentifier("people", "9", "local", null, [:])),
+      new DocumentData.IdentifierCollection([
+        new ResourceIdentifier("people", "9", "local", null, [:])
+      ])
+    ]
+  }
+
   def "duplicate primary identifier collection id-only identities are rejected"() {
     given:
     def doc = new JsonApiDocument(
@@ -1557,18 +1603,22 @@ class JsonApiDocumentValidatorSpec extends Specification {
     ex.jsonPointer() == "/data"
   }
 
-  def "cross-alias duplicate relationship identifier collection is rejected after binding"() {
+  def "late binding checks resource conflicts before collection duplicates and full linkage"() {
     given:
-    def primary = new ResourceObject(
-        "comments", "5", "c-local", null,
+    def primary = ResourceObject.ofType("comments").withLid("5").withRelationships(
         Relationships.ofRelationships([
           related: Relationship.withData(new RelationshipData.IdentifierCollectionLinkage([
             ResourceIdentifier.of("comments", "5"),
-            ResourceIdentifier.withLid("comments", "c-local")
+            ResourceIdentifier.withLid("comments", "5")
           ]))
-        ]),
-        null, null, [:])
-    def doc = JsonApiDocument.withData(new DocumentData.SingleResource(primary))
+        ]))
+    def reference = new ResourceIdentifier("comments", "5", lid, null, [:])
+    def included = ResourceObject.of(includedType, "5").withRelationships(
+        Relationships.ofRelationships([
+          comment: Relationship.withData(new RelationshipData.SingleLinkage(reference))
+        ]))
+    def doc = new JsonApiDocument(new DocumentData.SingleResource(primary),
+        null, null, null, null, [included], [:])
     def context = ValidationContext.defaults().withDocumentUsage(DocumentUsage.CREATE_REQUEST)
 
     when:
@@ -1576,8 +1626,14 @@ class JsonApiDocumentValidatorSpec extends Specification {
 
     then:
     def ex = thrown(JsonApiValidationException)
-    ex.ruleCode() == ValidationRuleCode.DUPLICATE_RESOURCE_IDENTITY
-    ex.jsonPointer() == "/data/relationships/related/data/1"
+    ex.ruleCode() == rule
+    ex.jsonPointer() == pointer
+
+    where:
+    includedType | lid  | rule                                           | pointer
+    "articles"   | null | ValidationRuleCode.FULL_LINKAGE_VIOLATION      | "/included"
+    "articles"   | "5"  | ValidationRuleCode.DUPLICATE_RESOURCE_IDENTITY | "/data/relationships/related/data/1"
+    "comments"   | "5"  | ValidationRuleCode.DUPLICATE_RESOURCE_IDENTITY | "/included/0/relationships/comment/data"
   }
 
   def "cross-alias duplicate relationship collection is rejected when included is absent"() {
