@@ -2,7 +2,9 @@ package com.kazforge.jsonapi.jackson3.internal.mapping;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.DeserializationConfig;
@@ -68,23 +70,40 @@ public final class MappingDefinitionCache {
    * key so their relaxed identity requirement cannot affect strict reads.
    */
   ReadResourceMapping resolveRead(JavaType javaType) {
-    return resolveRead(javaType, true);
+    return resolveRead(javaType, true, null);
   }
 
   ReadResourceMapping resolveCreateRead(JavaType javaType) {
-    return resolveRead(javaType, false);
+    return resolveRead(javaType, false, null);
   }
 
-  private ReadResourceMapping resolveRead(JavaType javaType, boolean requireIdentity) {
+  // Only fully validated typed declarations can satisfy a subsequent typed PATCH lookup.
+  ReadResourceMapping resolveTypedPatch(JavaType javaType, Consumer<ReadResourceMapping> validate) {
+    return resolveRead(javaType, true, validate);
+  }
+
+  private ReadResourceMapping resolveRead(
+      JavaType javaType,
+      boolean requireIdentity,
+      @Nullable Consumer<ReadResourceMapping> validatePatch) {
     DeserializationConfig config = mapper.deserializationConfig();
-    ReadCacheKey key = new ReadCacheKey(javaType, configHash(config), requireIdentity);
+    ReadCacheKey key =
+        new ReadCacheKey(javaType, configHash(config), requireIdentity, validatePatch != null);
     ReadResourceMapping existing = readCache.get(key);
     if (existing != null) {
       return existing;
     }
     Class<?> rawType = javaType.getRawClass();
     return readCache.computeIfAbsent(
-        key, cacheKey -> computeReadMapping(rawType, javaType, config, requireIdentity));
+        key,
+        cacheKey -> {
+          ReadResourceMapping mapping =
+              computeReadMapping(rawType, javaType, config, requireIdentity);
+          if (validatePatch != null) {
+            validatePatch.accept(mapping);
+          }
+          return mapping;
+        });
   }
 
   /** Resolves the configured class-level resource type name for a complete Java type. */
@@ -172,7 +191,7 @@ public final class MappingDefinitionCache {
     ValueDeserializer<?> deserializer =
         mapper._deserializationContext().findNonContextualValueDeserializer(javaType);
     if (!(deserializer instanceof BeanDeserializerBase bean)) {
-      return new EffectiveReadProperties(targets, java.util.Set.of());
+      return new EffectiveReadProperties(targets, Set.of(), false);
     }
     Class<?> activeView = mapper.deserializationConfig().getActiveView();
     for (var definition : description.findProperties()) {
@@ -184,12 +203,12 @@ public final class MappingDefinitionCache {
         targets.put(definition.getName(), property);
       }
     }
-    return new EffectiveReadProperties(targets, creatorExternalNames(bean, activeView));
+    return new EffectiveReadProperties(targets, creatorExternalNames(bean, activeView), true);
   }
 
-  private static java.util.Set<String> creatorExternalNames(
+  private static Set<String> creatorExternalNames(
       BeanDeserializerBase bean, @Nullable Class<?> activeView) {
-    java.util.Set<String> names = new java.util.HashSet<>();
+    Set<String> names = new java.util.HashSet<>();
     for (var creators = bean.creatorProperties(); creators.hasNext(); ) {
       SettableBeanProperty property = creators.next();
       if (!property.isInjectionOnly()
@@ -197,13 +216,14 @@ public final class MappingDefinitionCache {
         names.add(property.getName());
       }
     }
-    return java.util.Set.copyOf(names);
+    return Set.copyOf(names);
   }
 
   /** Effective read properties plus the external names of every eligible effective creator. */
   record EffectiveReadProperties(
       Map<String, SettableBeanProperty> byExternalName,
-      java.util.Set<String> creatorExternalNames) {}
+      Set<String> creatorExternalNames,
+      boolean beanDeserializer) {}
 
   /**
    * Identity fragment shared by serialization and deserialization cache keys: naming strategy and
@@ -232,5 +252,6 @@ public final class MappingDefinitionCache {
 
   private record CacheKey(JavaType type, int configHash) {}
 
-  private record ReadCacheKey(JavaType type, int configHash, boolean requireIdentity) {}
+  private record ReadCacheKey(
+      JavaType type, int configHash, boolean requireIdentity, boolean typedPatch) {}
 }

@@ -7,8 +7,8 @@ import tools.jackson.databind.JavaType;
  * Mapping-owned construction-path translation start for one top-level synthetic-map key: the
  * member's resource-relative location prefix plus its effective type for nested walking.
  *
- * <p>Typed-PATCH DTO construction consumes this value through the typed definition's members (see
- * {@code DomainPatchDtoBinder}) and {@code StructuredValueBinder.translateConstructionPath}. Flat
- * reads resolve the failing property in {@link FlatConstructionPaths}.
+ * <p>Typed-PATCH DTO construction consumes this value through the read mapping (see {@code
+ * DomainPatchDtoBinder}) and {@code StructuredValueBinder.translateConstructionPath}. Flat reads
+ * resolve the failing property in {@link FlatConstructionPaths}.
  */
 record MappingConstructionStart(MappingLocation location, JavaType declaredType) {}

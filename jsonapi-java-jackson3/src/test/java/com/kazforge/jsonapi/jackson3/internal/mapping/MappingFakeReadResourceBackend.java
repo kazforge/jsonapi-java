@@ -118,7 +118,8 @@ final class MappingFakeReadResourceBackend
             relationships,
             resourceMeta,
             relationshipMeta,
-            Set.of()));
+            Set.of(),
+            true));
   }
 
   /** Sets one property token's diagnostic raw type; defaults to {@link Object}. */
