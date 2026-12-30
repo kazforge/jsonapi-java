@@ -333,6 +333,17 @@ class JsonApiQueryParserSpec extends Specification {
     emptyNameValueException.parameterName() == ""
   }
 
+  def "invalid include syntax takes precedence over an earlier disallowed path"() {
+    when:
+    parser.parseRaw("include=blocked,comments.%E2%80%83", QueryAllowList.empty())
+
+    then:
+    def failure = thrown(JsonApiQueryException)
+    failure.diagnostic() == QueryDiagnostic.INVALID_INCLUDE_SYNTAX
+    failure.parameterName() == "include"
+    failure.message == "Invalid include path syntax: 'comments.\u2003'"
+  }
+
   def "unicode whitespace-only include segments stay in the query diagnostic family"() {
     when:
     parser.parseDecoded([include: ["\u2003"]])

@@ -20,7 +20,7 @@ public record IncludePath(List<String> segments) {
       throw invalidPath("Include path must contain at least one relationship name");
     }
     for (String segment : segments) {
-      validateSegment(segment, String.join(".", segments));
+      validateSegment(segment, segments);
     }
     segments = List.copyOf(segments);
   }
@@ -40,11 +40,15 @@ public record IncludePath(List<String> segments) {
     return new IncludePath(List.of(parts));
   }
 
-  private static void validateSegment(String segment, String propertyPath) {
+  private static void validateSegment(String segment, List<String> segments) {
     Objects.requireNonNull(segment, "segment");
     if (segment.isEmpty() || isWhitespaceOnly(segment) || segment.indexOf('.') >= 0) {
       throw invalidPath(
-          "Invalid include path segment: '" + segment + "' in '" + propertyPath + "'");
+          "Invalid include path segment: '"
+              + segment
+              + "' in '"
+              + String.join(".", segments)
+              + "'");
     }
   }
 

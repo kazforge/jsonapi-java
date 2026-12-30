@@ -215,35 +215,30 @@ public final class JsonApiQueryParser {
     }
 
     List<String> paths = split(value);
+    List<IncludePath> parsed = new ArrayList<>(paths.size());
     for (String path : paths) {
-      if (!isValidIncludePath(path)) {
-        throw queryFailure(
-            QueryDiagnostic.INVALID_INCLUDE_SYNTAX,
-            INCLUDE,
-            "Invalid include path syntax: '" + path + "'");
+      List<String> segments = List.of(path.split("\\.", -1));
+      for (String segment : segments) {
+        if (!MemberNames.isValid(segment) || isWhitespaceOnly(segment)) {
+          throw queryFailure(
+              QueryDiagnostic.INVALID_INCLUDE_SYNTAX,
+              INCLUDE,
+              "Invalid include path syntax: '" + path + "'");
+        }
+      }
+      parsed.add(new IncludePath(segments));
+    }
+    if (allowList != null) {
+      for (String path : paths) {
+        if (!allowList.allowsIncludePath(path)) {
+          throw queryFailure(
+              QueryDiagnostic.DISALLOWED_INCLUDE_PATH,
+              INCLUDE,
+              "Include path is not allowed: '" + path + "'");
+        }
       }
     }
-    for (String path : paths) {
-      if (allowList != null && !allowList.allowsIncludePath(path)) {
-        throw queryFailure(
-            QueryDiagnostic.DISALLOWED_INCLUDE_PATH,
-            INCLUDE,
-            "Include path is not allowed: '" + path + "'");
-      }
-      selection.include(new IncludePath(List.of(path.split("\\.", -1))));
-    }
-  }
-
-  private static boolean isValidIncludePath(String path) {
-    if (path.isEmpty()) {
-      return false;
-    }
-    for (String segment : path.split("\\.", -1)) {
-      if (!MemberNames.isValid(segment) || isWhitespaceOnly(segment)) {
-        return false;
-      }
-    }
-    return true;
+    parsed.forEach(selection::include);
   }
 
   private static boolean isWhitespaceOnly(String value) {
