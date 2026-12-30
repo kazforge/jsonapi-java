@@ -77,8 +77,11 @@ final class MappingDefinitionResolver {
       BeanDescription serializationDescription,
       Class<?> rawType,
       AnnotatedClass resourceMetadata,
-      MappingDefinitionCache.EffectiveReadProperties effective,
+      Supplier<MappingDefinitionCache.EffectiveReadProperties> effectiveProperties,
       boolean requireIdentity) {
+    List<PropertyPair> pairs =
+        checkedReadProperties(deserializationDescription, serializationDescription, rawType);
+    MappingDefinitionCache.EffectiveReadProperties effective = effectiveProperties.get();
     String resourceType =
         MappingDefinitionInvariants.requireResourceTypeName(
             resourceTypeName(resourceMetadata), rawType);
@@ -89,13 +92,11 @@ final class MappingDefinitionResolver {
     List<ReadMappingProperty> resourceMetaProperties = new ArrayList<>();
     List<UnresolvedReadRelationshipMeta> relationshipMetaProperties = new ArrayList<>();
 
-    for (PropertyPair pair :
-        mergeProperties(deserializationDescription, serializationDescription)) {
+    for (PropertyPair pair : pairs) {
       BeanPropertyDefinition propertyDefinition = pair.primary();
-      RoleAnnotations annotations = RoleAnnotations.from(pair.definitions());
+      RoleAnnotations annotations = pair.checkedAnnotations();
       String externalName = propertyDefinition.getName();
       String logicalName = propertyDefinition.getInternalName();
-      rejectConflictingJacksonName(annotations, externalName, rawType);
       PropertyRole role = resolveRole(annotations, externalName, logicalName, rawType);
       if (role == null) {
         continue;
@@ -449,10 +450,9 @@ final class MappingDefinitionResolver {
   /**
    * Rejects conflicting Jackson member definitions before any deserializer is built, so a duplicate
    * declaration surfaces as the shared name-collision diagnostic instead of leaking Jackson's
-   * introspection exception. Role classification performs the same check later; this pre-pass
-   * exists because effective-property resolution can fail first on the same declaration.
+   * introspection exception.
    */
-  static void rejectConflicts(
+  private static List<PropertyPair> checkedReadProperties(
       BeanDescription deserializationDescription,
       BeanDescription serializationDescription,
       Class<?> rawType) {
@@ -466,9 +466,9 @@ final class MappingDefinitionResolver {
           "Conflicting property definitions on " + rawType.getName());
     }
     for (PropertyPair pair : pairs) {
-      rejectConflictingJacksonName(
-          RoleAnnotations.from(pair.definitions()), pair.primary().getName(), rawType);
+      pair.checkConflicts(rawType);
     }
+    return pairs;
   }
 
   private static List<PropertyPair> mergeProperties(
@@ -518,6 +518,7 @@ final class MappingDefinitionResolver {
 
     private final @Nullable BeanPropertyDefinition deserialization;
     private @Nullable BeanPropertyDefinition serialization;
+    private @Nullable RoleAnnotations checkedAnnotations;
 
     PropertyPair(
         @Nullable BeanPropertyDefinition deserialization,
@@ -545,11 +546,17 @@ final class MappingDefinitionResolver {
           : Objects.requireNonNull(serialization, "serialization");
     }
 
-    List<BeanPropertyDefinition> definitions() {
-      if (deserialization != null && serialization != null) {
-        return List.of(deserialization, serialization);
-      }
-      return List.of(primary());
+    void checkConflicts(Class<?> rawType) {
+      RoleAnnotations annotations =
+          deserialization != null && serialization != null
+              ? RoleAnnotations.from(List.of(deserialization, serialization))
+              : RoleAnnotations.from(primary());
+      rejectConflictingJacksonName(annotations, primary().getName(), rawType);
+      checkedAnnotations = annotations;
+    }
+
+    RoleAnnotations checkedAnnotations() {
+      return Objects.requireNonNull(checkedAnnotations, "checkedAnnotations");
     }
   }
 
