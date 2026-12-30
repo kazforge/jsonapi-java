@@ -28,8 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 public final class MappingDefinitionCache {
 
   private final JsonMapper mapper;
-  private final Map<CacheKey, ResourceMapping> cache = new ConcurrentHashMap<>();
-  private final Map<CacheKey, ValidatedMapping> validatedCache = new ConcurrentHashMap<>();
+  private final Map<CacheKey, ValidatedMapping> writeCache = new ConcurrentHashMap<>();
   private final Map<ReadCacheKey, ReadResourceMapping> readCache = new ConcurrentHashMap<>();
   private final Map<CacheKey, Optional<String>> resourceTypeNames = new ConcurrentHashMap<>();
 
@@ -46,18 +45,16 @@ public final class MappingDefinitionCache {
   }
 
   /**
-   * Resolves a write mapping and memoizes the generic-member validation result using the same
-   * complete-type and serialization-configuration key as the mapping cache.
+   * Caches the write mapping and generic-member validation result together for each complete type
+   * and serialization configuration.
    */
   ValidatedMapping resolveValidated(JavaType javaType) {
     SerializationConfig config = mapper.serializationConfig();
     CacheKey key = new CacheKey(javaType, configHash(config));
-    return validatedCache.computeIfAbsent(
+    return writeCache.computeIfAbsent(
         key,
-        cacheKey -> {
-          ResourceMapping mapping =
-              cache.computeIfAbsent(
-                  cacheKey, ignored -> computeMapping(javaType.getRawClass(), javaType, config));
+        ignored -> {
+          ResourceMapping mapping = computeMapping(javaType.getRawClass(), javaType, config);
           return new ValidatedMapping(
               mapping,
               Optional.ofNullable(ResolvedTypeSupport.findUnresolvedProperty(mapping, javaType)));
@@ -66,7 +63,7 @@ public final class MappingDefinitionCache {
 
   /**
    * Resolves the deserialization-oriented property view used by ordinary flat reads and typed PATCH
-   * DTOs. This cache is deliberately separate from {@link #cache}: write mapping remains
+   * DTOs. This cache is deliberately separate from {@link #writeCache}: write mapping remains
    * serialization-oriented and continues to own resource writing. Create reads use a distinct read
    * key so their relaxed identity requirement cannot affect strict reads.
    */
@@ -146,14 +143,12 @@ public final class MappingDefinitionCache {
     BeanDescription serializationDescription =
         serializationIntrospector.introspectForSerialization(javaType, serializationAnnotations);
 
-    MappingDefinitionResolver.rejectConflicts(
-        deserializationDescription, serializationDescription, rawType);
     return MappingDefinitionResolver.resolveRead(
         deserializationDescription,
         serializationDescription,
         rawType,
         resourceMetadata,
-        effectiveReadProperties(javaType, deserializationDescription),
+        () -> effectiveReadProperties(javaType, deserializationDescription),
         requireIdentity);
   }
 

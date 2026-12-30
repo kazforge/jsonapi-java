@@ -127,6 +127,8 @@ class Jackson3DefinitionCharacterizationSpec extends Specification {
 
     where:
     target | diagnostic | propertyPath
+    WriteDiagnosticsFixtures.NameCollisionEntity | MappingDiagnostic.NAME_COLLISION | null
+    WriteDiagnosticsFixtures.FieldOnlyNameCollisionEntity | MappingDiagnostic.NAME_COLLISION | null
     WriteDiagnosticsFixtures.EmptyTypeEntity | MappingDiagnostic.INVALID_RESOURCE_TYPE | null
     WriteDiagnosticsFixtures.InvalidAttrNameEntity | MappingDiagnostic.INVALID_ATTRIBUTE_NAME | null
     WholeMetaTargetFixtures.DuplicateMetaArticle | MappingDiagnostic.DUPLICATE_ROLE | "/meta"

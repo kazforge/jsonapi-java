@@ -77,8 +77,11 @@ final class MappingDefinitionResolver {
       BeanDescription serializationDescription,
       Class<?> rawType,
       AnnotatedClass resourceMetadata,
-      MappingDefinitionCache.EffectiveReadProperties effective,
+      Supplier<MappingDefinitionCache.EffectiveReadProperties> effectiveProperties,
       boolean requireIdentity) {
+    List<CheckedReadProperty> properties =
+        checkedReadProperties(deserializationDescription, serializationDescription, rawType);
+    MappingDefinitionCache.EffectiveReadProperties effective = effectiveProperties.get();
     String resourceType =
         MappingDefinitionInvariants.requireResourceTypeName(
             resourceTypeName(resourceMetadata), rawType);
@@ -89,21 +92,18 @@ final class MappingDefinitionResolver {
     List<ReadMappingProperty> resourceMetaProperties = new ArrayList<>();
     List<UnresolvedReadRelationshipMeta> relationshipMetaProperties = new ArrayList<>();
 
-    for (PropertyPair pair :
-        mergeProperties(deserializationDescription, serializationDescription)) {
-      BeanPropertyDefinition propertyDefinition = pair.primary();
-      RoleAnnotations annotations = RoleAnnotations.from(pair.definitions());
+    for (CheckedReadProperty property : properties) {
+      BeanPropertyDefinition propertyDefinition = property.primary();
+      RoleAnnotations annotations = property.annotations();
       String externalName = propertyDefinition.getName();
       String logicalName = propertyDefinition.getInternalName();
-      rejectConflictingJacksonName(annotations, externalName, rawType);
       PropertyRole role = resolveRole(annotations, externalName, logicalName, rawType);
       if (role == null) {
         continue;
       }
       String jsonapiName = resolveJsonapiName(annotations, externalName, role);
       MappingDefinitionInvariants.validateJsonApiName(jsonapiName, role, logicalName, rawType);
-      AnnotatedMember serializationMember =
-          pair.serialization() == null ? null : pair.serialization().getAccessor();
+      AnnotatedMember serializationMember = property.serializationMember();
       SettableBeanProperty effectiveProperty = effective.byExternalName().get(externalName);
       if (role == PropertyRole.RELATIONSHIP_META) {
         relationshipMetaProperties.add(
@@ -449,10 +449,9 @@ final class MappingDefinitionResolver {
   /**
    * Rejects conflicting Jackson member definitions before any deserializer is built, so a duplicate
    * declaration surfaces as the shared name-collision diagnostic instead of leaking Jackson's
-   * introspection exception. Role classification performs the same check later; this pre-pass
-   * exists because effective-property resolution can fail first on the same declaration.
+   * introspection exception.
    */
-  static void rejectConflicts(
+  private static List<CheckedReadProperty> checkedReadProperties(
       BeanDescription deserializationDescription,
       BeanDescription serializationDescription,
       Class<?> rawType) {
@@ -465,10 +464,7 @@ final class MappingDefinitionResolver {
           rawType,
           "Conflicting property definitions on " + rawType.getName());
     }
-    for (PropertyPair pair : pairs) {
-      rejectConflictingJacksonName(
-          RoleAnnotations.from(pair.definitions()), pair.primary().getName(), rawType);
-    }
+    return pairs.stream().map(pair -> pair.checked(rawType)).toList();
   }
 
   private static List<PropertyPair> mergeProperties(
@@ -487,10 +483,10 @@ final class MappingDefinitionResolver {
       if (match == null) {
         match = findUniqueDeserializationMatch(pairs, definition, BeanPropertyDefinition::getName);
       }
-      if (match == null || match.serialization() != null) {
+      if (match == null || match.serialization != null) {
         pairs.add(new PropertyPair(null, definition));
       } else {
-        match.setSerialization(definition);
+        match.serialization = definition;
       }
     }
     return pairs;
@@ -526,30 +522,30 @@ final class MappingDefinitionResolver {
       this.serialization = serialization;
     }
 
-    @Nullable BeanPropertyDefinition serialization() {
-      return serialization;
-    }
-
-    void setSerialization(BeanPropertyDefinition definition) {
-      serialization = definition;
-    }
-
     boolean matchesDeserializationName(
         String candidateName, Function<BeanPropertyDefinition, String> nameExtractor) {
       return deserialization != null && nameExtractor.apply(deserialization).equals(candidateName);
     }
 
-    BeanPropertyDefinition primary() {
-      return deserialization != null
-          ? deserialization
-          : Objects.requireNonNull(serialization, "serialization");
+    CheckedReadProperty checked(Class<?> rawType) {
+      BeanPropertyDefinition primary =
+          deserialization != null ? deserialization : Objects.requireNonNull(serialization);
+      RoleAnnotations annotations =
+          deserialization != null && serialization != null
+              ? RoleAnnotations.from(List.of(deserialization, serialization))
+              : RoleAnnotations.from(primary);
+      rejectConflictingJacksonName(annotations, primary.getName(), rawType);
+      return new CheckedReadProperty(primary, serialization, annotations);
     }
+  }
 
-    List<BeanPropertyDefinition> definitions() {
-      if (deserialization != null && serialization != null) {
-        return List.of(deserialization, serialization);
-      }
-      return List.of(primary());
+  private record CheckedReadProperty(
+      BeanPropertyDefinition primary,
+      @Nullable BeanPropertyDefinition serialization,
+      RoleAnnotations annotations) {
+
+    @Nullable AnnotatedMember serializationMember() {
+      return serialization == null ? null : serialization.getAccessor();
     }
   }
 
