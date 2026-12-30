@@ -59,7 +59,7 @@ final class JsonApiWireWriter {
       gen.writeName(JsonApiMembers.INCLUDED);
       writeResourceObjects(document.included(), gen);
     }
-    writeAdditionalMembers(document.additionalMembers(), gen);
+    writeOpenMembers(document.additionalMembers(), gen);
     gen.writeEndObject();
   }
 
@@ -115,7 +115,7 @@ final class JsonApiWireWriter {
       gen.writeName(JsonApiMembers.META);
       writeMeta(resourceMeta, gen);
     }
-    writeAdditionalMembers(resource.additionalMembers(), gen);
+    writeOpenMembers(resource.additionalMembers(), gen);
     gen.writeEndObject();
   }
 
@@ -141,25 +141,24 @@ final class JsonApiWireWriter {
       gen.writeName(JsonApiMembers.META);
       writeMeta(identifierMeta, gen);
     }
-    writeAdditionalMembers(identifier.additionalMembers(), gen);
+    writeOpenMembers(identifier.additionalMembers(), gen);
     gen.writeEndObject();
   }
 
   static void writeAttributes(Attributes attributes, JsonGenerator gen) {
-    writeOpenObject(attributes.flatten(), gen);
+    gen.writeStartObject();
+    writeOpenMembers(attributes.attributes(), gen);
+    writeOpenMembers(attributes.additionalMembers(), gen);
+    gen.writeEndObject();
   }
 
   static void writeRelationships(Relationships relationships, JsonGenerator gen) {
     gen.writeStartObject();
-    for (Map.Entry<String, @Nullable Object> entry : relationships.flatten().entrySet()) {
+    for (Map.Entry<String, Relationship> entry : relationships.relationships().entrySet()) {
       gen.writeName(entry.getKey());
-      Object value = entry.getValue();
-      if (value instanceof Relationship relationship) {
-        writeRelationship(relationship, gen);
-      } else {
-        writeOpenValue(value, gen);
-      }
+      writeRelationship(entry.getValue(), gen);
     }
+    writeOpenMembers(relationships.additionalMembers(), gen);
     gen.writeEndObject();
   }
 
@@ -179,7 +178,7 @@ final class JsonApiWireWriter {
       gen.writeName(JsonApiMembers.META);
       writeMeta(relationshipMeta, gen);
     }
-    writeAdditionalMembers(relationship.additionalMembers(), gen);
+    writeOpenMembers(relationship.additionalMembers(), gen);
     gen.writeEndObject();
   }
 
@@ -196,14 +195,11 @@ final class JsonApiWireWriter {
 
   static void writeLinks(Links links, JsonGenerator gen) {
     gen.writeStartObject();
-    for (Map.Entry<String, @Nullable Object> entry : links.flatten().entrySet()) {
+    for (Map.Entry<String, @Nullable Link> entry : links.links().entrySet()) {
       gen.writeName(entry.getKey());
-      switch (entry.getValue()) {
-        case null -> writeLink(null, gen);
-        case Link link -> writeLink(link, gen);
-        case Object other -> writeOpenValue(other, gen);
-      }
+      writeLink(entry.getValue(), gen);
     }
+    writeOpenMembers(links.additionalMembers(), gen);
     gen.writeEndObject();
   }
 
@@ -244,12 +240,14 @@ final class JsonApiWireWriter {
       gen.writeName(JsonApiMembers.META);
       writeMeta(linkMeta, gen);
     }
-    writeAdditionalMembers(link.additionalMembers(), gen);
+    writeOpenMembers(link.additionalMembers(), gen);
     gen.writeEndObject();
   }
 
   static void writeMeta(Meta meta, JsonGenerator gen) {
-    writeOpenObject(meta.members(), gen);
+    gen.writeStartObject();
+    writeOpenMembers(meta.members(), gen);
+    gen.writeEndObject();
   }
 
   static void writeJsonApiObject(JsonApiObject jsonapi, JsonGenerator gen) {
@@ -272,7 +270,7 @@ final class JsonApiWireWriter {
       gen.writeName(JsonApiMembers.META);
       writeMeta(jsonapiMeta, gen);
     }
-    writeAdditionalMembers(jsonapi.additionalMembers(), gen);
+    writeOpenMembers(jsonapi.additionalMembers(), gen);
     gen.writeEndObject();
   }
 
@@ -318,7 +316,7 @@ final class JsonApiWireWriter {
       gen.writeName(JsonApiMembers.META);
       writeMeta(errorMeta, gen);
     }
-    writeAdditionalMembers(error.additionalMembers(), gen);
+    writeOpenMembers(error.additionalMembers(), gen);
     gen.writeEndObject();
   }
 
@@ -333,24 +331,15 @@ final class JsonApiWireWriter {
     if (source.header() != null) {
       gen.writeStringProperty(JsonApiMembers.HEADER, source.header());
     }
-    writeAdditionalMembers(source.additionalMembers(), gen);
+    writeOpenMembers(source.additionalMembers(), gen);
     gen.writeEndObject();
   }
 
-  static void writeAdditionalMembers(Map<String, @Nullable Object> members, JsonGenerator gen) {
+  private static void writeOpenMembers(Map<String, @Nullable Object> members, JsonGenerator gen) {
     for (Map.Entry<String, @Nullable Object> entry : members.entrySet()) {
       gen.writeName(entry.getKey());
       writeOpenValue(entry.getValue(), gen);
     }
-  }
-
-  static void writeOpenObject(Map<String, @Nullable Object> members, JsonGenerator gen) {
-    gen.writeStartObject();
-    for (Map.Entry<String, @Nullable Object> entry : members.entrySet()) {
-      gen.writeName(entry.getKey());
-      writeOpenValue(entry.getValue(), gen);
-    }
-    gen.writeEndObject();
   }
 
   static void writeOpenValue(@Nullable Object value, JsonGenerator gen) {
