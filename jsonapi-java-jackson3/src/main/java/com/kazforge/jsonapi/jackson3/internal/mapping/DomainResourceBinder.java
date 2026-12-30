@@ -23,15 +23,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Binds validated {@link ResourceObject} values to annotated flat DTO types.
  *
- * <p>The Core-to-application read semantics are owned by the shared {@link BasicResourceReader}:
- * resource-type matching, strict and independent identity-role selection, wire-member presence,
- * attribute, relationship and meta order, the synthetic input map, cardinality validation,
- * null/empty short-circuiting, direct identifier copying, wrapper occurrence orchestration,
- * identifier-meta sequencing, resource/relationship meta binding, and the member-relative
- * diagnostics. This adapter supplies only the native edges through {@link ReadResourceBackend}:
- * configured wire identifier parsing, lazy relationship-shape resolution (native target/type
- * resolution plus configured-mapper selection), configured linkage-mapper invocation, declared
- * identifier-meta conversion, and the single configured bean construction.
+ * <p>{@link BasicResourceReader} binds the supplied members in mapping order. This binder resolves
+ * the configured mapping, validates the resource and declared meta targets, supplies relationship
+ * conversion, and constructs the DTO once.
  *
  * <p>Identifier, attribute, relationship, and meta values are placed into a synthetic property map
  * keyed by Jackson logical property names, then the bean is constructed with a single {@link
@@ -53,18 +47,17 @@ import tools.jackson.databind.json.JsonMapper;
  * paths carry an absent location instead of a logical property name.
  */
 public final class DomainResourceBinder
-    implements ReadResourceBackend<JavaType, ReadMappingProperty> {
+    implements RelationshipLinkageBinder.Backend<JavaType, ReadMappingProperty> {
 
   private static final String RESOURCE = "resource";
   private static final String TARGET_TYPE = "targetType";
 
   private final JsonMapper mapper;
-  private final IdentifierConverter identifierConverter;
   private final MappingDefinitionCache cache;
   private final Map<Class<?>, RelationshipLinkageMapper> linkageMappers;
   private final WholeMetaTarget wholeMetaTarget;
   private final FlatConstructionPaths constructionPaths;
-  private final BasicResourceReader<JavaType, ReadMappingProperty> reader;
+  private final BasicResourceReader<JavaType> reader;
   private final ResourceReferenceReader references;
 
   public DomainResourceBinder(
@@ -73,12 +66,11 @@ public final class DomainResourceBinder
       MappingDefinitionCache cache,
       Map<Class<?>, RelationshipLinkageMapper> linkageMappers) {
     this.mapper = Objects.requireNonNull(mapper, "mapper");
-    this.identifierConverter = Objects.requireNonNull(identifierConverter, "identifierConverter");
     this.cache = Objects.requireNonNull(cache, "cache");
     this.linkageMappers = Map.copyOf(Objects.requireNonNull(linkageMappers, "linkageMappers"));
     this.wholeMetaTarget = new WholeMetaTarget(mapper);
     this.constructionPaths = new FlatConstructionPaths(mapper);
-    this.reader = new BasicResourceReader<>(this);
+    this.reader = new BasicResourceReader<>(this, identifierConverter::parse);
     this.references = new ResourceReferenceReader(mapper, cache, identifierConverter);
   }
 
@@ -87,7 +79,7 @@ public final class DomainResourceBinder
     Objects.requireNonNull(resource, RESOURCE);
     Objects.requireNonNull(targetType, TARGET_TYPE);
     ReadResourceMapping mapping = cache.resolveRead(targetType);
-    return bind(resource, targetType, mapping, mapping.readDefinition(), CreateIdPolicy.ALLOW);
+    return bind(resource, targetType, mapping, CreateIdPolicy.ALLOW);
   }
 
   /** Binds a validated create resource without requiring a mapped identity role. */
@@ -95,7 +87,7 @@ public final class DomainResourceBinder
     Objects.requireNonNull(resource, RESOURCE);
     Objects.requireNonNull(targetType, TARGET_TYPE);
     ReadResourceMapping mapping = cache.resolveCreateRead(targetType);
-    return bind(resource, targetType, mapping, mapping.readDefinition(), CreateIdPolicy.ALLOW);
+    return bind(resource, targetType, mapping, CreateIdPolicy.ALLOW);
   }
 
   /** Applies the create ID policy, then binds once and captures primary-resource sources. */
@@ -106,20 +98,18 @@ public final class DomainResourceBinder
     Objects.requireNonNull(resultType, "resultType");
     Objects.requireNonNull(idPolicy, "idPolicy");
     ReadResourceMapping mapping = cache.resolveCreateRead(targetType);
-    ReadResourceDefinition<ReadMappingProperty> definition = mapping.readDefinition();
-    T dto = resultType.cast(bind(resource, targetType, mapping, definition, idPolicy));
+    T dto = resultType.cast(bind(resource, targetType, mapping, idPolicy));
     return new BindingSources(mapper, linkageMappers, references, null)
-        .read(dto, resource, definition, targetType);
+        .read(dto, resource, mapping, targetType);
   }
 
   private Object bind(
       ResourceObject resource,
       JavaType targetType,
       ReadResourceMapping mapping,
-      ReadResourceDefinition<ReadMappingProperty> definition,
       CreateIdPolicy idPolicy) {
     Class<?> rawType = targetType.getRawClass();
-    reader.requireResourceType(resource, definition, rawType);
+    ResourceTypeMatch.requireMatching(mapping.resourceType(), resource, rawType);
     // Whole-meta declared-target validation for the read/write domain-mapping role.
     wholeMetaTarget.validateReadWriteTargets(mapping, rawType);
     if (idPolicy == CreateIdPolicy.REJECT && resource.hasId()) {
@@ -129,61 +119,7 @@ public final class DomainResourceBinder
           MappingLocation.of(JsonApiMembers.ID),
           "Client-generated IDs are not allowed on create");
     }
-    BasicReadResult result = reader.readBasic(resource, definition, rawType);
-    Map<String, ReadConstructionStart<ReadMappingProperty>> constructionStarts =
-        definition.constructionStarts(result.identifierLocation(), result.localIdLocation());
-    return convertBean(
-        result.properties(),
-        targetType,
-        rawType,
-        mapping,
-        constructionStarts,
-        result.identifierLocation(),
-        result.localIdLocation());
-  }
-
-  @Override
-  public Class<?> rawType(ReadProperty<ReadMappingProperty> property) {
-    return RelationshipLinkageSupport.rawTypeOf(property.token());
-  }
-
-  @Override
-  public @Nullable Object parseIdentifier(String wireIdentifier) {
-    return identifierConverter.parse(wireIdentifier);
-  }
-
-  @Override
-  public ReadRelationshipShape<JavaType> readRelationshipShape(
-      ReadProperty<ReadMappingProperty> property) {
-    ReadMappingProperty nativeProperty = property.token();
-    return RelationshipLinkageSupport.readRelationshipShape(
-        nativeProperty.type(), nativeProperty, linkageMappers, references);
-  }
-
-  @Override
-  public @Nullable Object mapLinkage(
-      ReadProperty<ReadMappingProperty> property, RelationshipData data, JavaType target) {
-    return RelationshipLinkageSupport.mapLinkage(data, target, property.token(), linkageMappers);
-  }
-
-  @Override
-  public @Nullable Object convertIdentifierMeta(
-      ReadProperty<ReadMappingProperty> property,
-      Meta meta,
-      JavaType metaToken,
-      int occurrenceIndex) {
-    return RelationshipLinkageSupport.convertIdentifierMeta(
-        meta, metaToken, mapper, property.token(), occurrenceIndex);
-  }
-
-  private Object convertBean(
-      Map<String, @Nullable Object> properties,
-      JavaType targetType,
-      Class<?> rawType,
-      ReadResourceMapping mapping,
-      Map<String, ReadConstructionStart<ReadMappingProperty>> constructionStarts,
-      @Nullable MappingLocation idLocation,
-      @Nullable MappingLocation lidLocation) {
+    Map<String, @Nullable Object> properties = reader.readBasic(resource, mapping, rawType);
     try {
       return BeanConstruction.convertBean(
           mapper,
@@ -192,53 +128,79 @@ public final class DomainResourceBinder
           rawType,
           (failure, ignored) ->
               constructionPaths.translateConstructionPath(
-                  BeanConstruction.pathNames(failure), constructionStarts),
+                  BeanConstruction.pathNames(failure), mapping, resource),
           mapping.creatorPropertyNames());
     } catch (JsonApiMappingException e) {
-      ReadMappingProperty identifierProperty = mapping.identifierProperty();
-      if (identifierProperty != null
-          && idLocation != null
-          && BeanConstruction.isConstructionFailureForProperty(e, identifierProperty, idLocation)) {
-        Throwable cause = e.getCause() == null ? e : e.getCause();
-        throw BasicResourceReader.identifierConversionFailure(rawType, idLocation, cause);
+      ReadMappingProperty id = mapping.identifierProperty();
+      if (id != null
+          && resource.hasId()
+          && BeanConstruction.isConstructionFailureForProperty(
+              e, id, BasicResourceReader.ID_LOCATION)) {
+        throw BasicResourceReader.identifierConversionFailure(
+            rawType, BasicResourceReader.ID_LOCATION, e.getCause() == null ? e : e.getCause());
       }
-      ReadMappingProperty localIdProperty = mapping.localIdProperty();
-      if (localIdProperty != null
-          && lidLocation != null
-          && BeanConstruction.isConstructionFailureForProperty(e, localIdProperty, lidLocation)) {
-        Throwable cause = e.getCause() == null ? e : e.getCause();
-        throw BasicResourceReader.identifierConversionFailure(rawType, lidLocation, cause);
+      ReadMappingProperty lid = mapping.localIdProperty();
+      if (lid != null
+          && resource.hasLid()
+          && BeanConstruction.isConstructionFailureForProperty(
+              e, lid, BasicResourceReader.LID_LOCATION)) {
+        throw BasicResourceReader.identifierConversionFailure(
+            rawType, BasicResourceReader.LID_LOCATION, e.getCause() == null ? e : e.getCause());
       }
       throw e;
     }
   }
 
+  @Override
+  public Class<?> rawType(ReadMappingProperty property) {
+    return RelationshipLinkageSupport.rawTypeOf(property);
+  }
+
+  @Override
+  public ReadRelationshipShape<JavaType> readRelationshipShape(ReadMappingProperty property) {
+    return RelationshipLinkageSupport.readRelationshipShape(
+        property.type(), property, linkageMappers, references);
+  }
+
+  @Override
+  public @Nullable Object mapLinkage(
+      ReadMappingProperty property, RelationshipData data, JavaType target) {
+    return RelationshipLinkageSupport.mapLinkage(data, target, property, linkageMappers);
+  }
+
+  @Override
+  public @Nullable Object convertIdentifierMeta(
+      ReadMappingProperty property, Meta meta, JavaType metaToken, int occurrenceIndex) {
+    return RelationshipLinkageSupport.convertIdentifierMeta(
+        meta, metaToken, mapper, property, occurrenceIndex);
+  }
+
   /** Describes the resolved create mapping without constructing a DTO. */
   public Optional<ResourceDescription> describeCreate(JavaType type) {
-    var definition = cache.resolveCreateRead(type).readDefinition();
-    var id = definition.identifier();
-    if (definition.localId() != null
-        || definition.resourceMeta() != null
-        || !definition.relationshipMetaProperties().isEmpty()
-        || (id != null && !id.bindable())) {
+    var mapping = cache.resolveCreateRead(type);
+    var id = mapping.identifierProperty();
+    if (mapping.localIdProperty() != null
+        || mapping.resourceMeta() != null
+        || !mapping.relationshipMetaProperties().isEmpty()
+        || (id != null && !id.deserializable())) {
       return Optional.empty();
     }
     var attributes = new ArrayList<ResourceDescription.Attribute>();
-    for (var attribute : definition.attributes()) {
-      if (!attribute.bindable()) {
+    for (var attribute : mapping.attributes()) {
+      if (!attribute.deserializable()) {
         return Optional.empty();
       }
       attributes.add(
           new ResourceDescription.Attribute(
               attribute.jsonapiName(),
               attribute.logicalName(),
-              attribute.token().type().getRawClass(),
+              attribute.type().getRawClass(),
               ResourceDescription.Omission.UNSPECIFIED,
               ResourceDescription.ExplicitNull.UNKNOWN));
     }
     var relationships = new ArrayList<ResourceDescription.Linkage>();
-    for (var relationship : definition.relationships()) {
-      if (!relationship.bindable()
+    for (var relationship : mapping.relationships()) {
+      if (!relationship.deserializable()
           || !(readRelationshipShape(relationship)
               instanceof
               ReadRelationshipShape.Reference<?>(
@@ -255,11 +217,11 @@ public final class DomainResourceBinder
     ResourceDescription.Identifier identifier =
         id == null
             ? null
-            : new ResourceDescription.Identifier(id.logicalName(), id.token().type().getRawClass());
+            : new ResourceDescription.Identifier(id.logicalName(), id.type().getRawClass());
     return Optional.of(
         new ResourceDescription(
             ResourceDescription.Use.CREATE_READ,
-            definition.resourceType(),
+            mapping.resourceType(),
             attributes,
             relationships,
             identifier));

@@ -2,25 +2,35 @@ package com.kazforge.jsonapi.jackson3.internal.mapping;
 
 import com.kazforge.jsonapi.core.model.Meta;
 import com.kazforge.jsonapi.core.model.RelationshipData;
+import com.kazforge.jsonapi.fixtures.domainread.FlatArticle;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Mapping-local test double for {@link ReadResourceBackend} over string property and type tokens.
- * Test code configures definitions, per-property relationship shapes, and per-callback native
- * outcomes directly; no read semantics beyond that configuration are simulated.
+ * Test double for the identifier and linkage callbacks used by {@link BasicResourceReader}. Test
+ * code configures definitions, per-property relationship shapes, and per-callback native outcomes
+ * directly; no read semantics beyond that configuration are simulated.
  *
  * <p>It carries passive observations of the native callbacks the shared reader invokes: lazy
  * relationship-shape resolution, linkage-mapper invocation, and identifier-meta conversion. The
  * observers record invocations and return configured or deterministic results; they implement no
  * Jackson behavior.
  */
-final class MappingFakeReadResourceBackend implements ReadResourceBackend<String, String> {
+final class MappingFakeReadResourceBackend
+    implements RelationshipLinkageBinder.Backend<String, ReadMappingProperty> {
 
-  final Map<String, ReadResourceDefinition<String>> definitions = new LinkedHashMap<>();
+  // Only the presence of the Jackson property matters to the reader. The fake supplies raw types.
+  private static final MappingDefinitionCache CACHE =
+      new MappingDefinitionCache(JsonMapper.builder().build());
+  private static final ReadMappingProperty BINDABLE =
+      CACHE.resolveRead(CACHE.constructType(FlatArticle.class)).attributes().getFirst();
+
+  final Map<String, ReadResourceMapping> definitions = new LinkedHashMap<>();
   final Map<String, Class<?>> propertyRawTypes = new LinkedHashMap<>();
 
   /** Declared relationship shapes by relationship property token. */
@@ -62,31 +72,33 @@ final class MappingFakeReadResourceBackend implements ReadResourceBackend<String
   boolean parseReturnsNull;
   boolean parseThrows;
 
-  static ReadProperty<String> property(
+  static ReadMappingProperty property(
       PropertyRole role, String logicalName, String externalName, String jsonapiName) {
     return property(role, logicalName, externalName, jsonapiName, true);
   }
 
-  static ReadProperty<String> property(
+  static ReadMappingProperty property(
       PropertyRole role,
       String logicalName,
       String externalName,
       String jsonapiName,
       boolean bindable) {
-    return new ReadProperty<>(
-        logicalName, new SemanticProperty(role, logicalName, externalName, jsonapiName), bindable);
+    return new ReadMappingProperty(
+        BINDABLE.definition(),
+        null,
+        bindable ? BINDABLE.effectivePropertyOrThrow() : null,
+        new SemanticProperty(role, logicalName, externalName, jsonapiName));
   }
 
   /** Registers one read definition, partitioning properties by their metadata role. */
-  @SafeVarargs
-  final void define(String resourceType, ReadProperty<String>... properties) {
-    ReadProperty<String> identifier = null;
-    ReadProperty<String> localId = null;
-    ReadProperty<String> resourceMeta = null;
-    List<ReadProperty<String>> attributes = new ArrayList<>();
-    List<ReadProperty<String>> relationships = new ArrayList<>();
-    List<ReadProperty<String>> relationshipMeta = new ArrayList<>();
-    for (ReadProperty<String> property : properties) {
+  void define(String resourceType, ReadMappingProperty... properties) {
+    ReadMappingProperty identifier = null;
+    ReadMappingProperty localId = null;
+    ReadMappingProperty resourceMeta = null;
+    List<ReadMappingProperty> attributes = new ArrayList<>();
+    List<ReadMappingProperty> relationships = new ArrayList<>();
+    List<ReadMappingProperty> relationshipMeta = new ArrayList<>();
+    for (ReadMappingProperty property : properties) {
       switch (property.metadata().role()) {
         case ID -> identifier = property;
         case LOCAL_ID -> localId = property;
@@ -98,14 +110,15 @@ final class MappingFakeReadResourceBackend implements ReadResourceBackend<String
     }
     definitions.put(
         resourceType,
-        new ReadResourceDefinition<>(
+        new ReadResourceMapping(
             resourceType,
             identifier,
             localId,
             attributes,
             relationships,
             resourceMeta,
-            relationshipMeta));
+            relationshipMeta,
+            Set.of()));
   }
 
   /** Sets one property token's diagnostic raw type; defaults to {@link Object}. */
@@ -153,8 +166,8 @@ final class MappingFakeReadResourceBackend implements ReadResourceBackend<String
     failingIdentifierMetaTokens.add(metaToken);
   }
 
-  ReadResourceDefinition<String> definitionOrFail(String declaredType) {
-    ReadResourceDefinition<String> definition = definitions.get(declaredType);
+  ReadResourceMapping definitionOrFail(String declaredType) {
+    ReadResourceMapping definition = definitions.get(declaredType);
     if (definition == null) {
       throw new IllegalArgumentException("no definition for " + declaredType);
     }
@@ -162,12 +175,11 @@ final class MappingFakeReadResourceBackend implements ReadResourceBackend<String
   }
 
   @Override
-  public Class<?> rawType(ReadProperty<String> property) {
-    return propertyRawTypes.getOrDefault(property.token(), Object.class);
+  public Class<?> rawType(ReadMappingProperty property) {
+    return propertyRawTypes.getOrDefault(property.logicalName(), Object.class);
   }
 
-  @Override
-  public @Nullable Object parseIdentifier(String wireIdentifier) {
+  @Nullable Object parseIdentifier(String wireIdentifier) {
     parsedIdentifiers.add(wireIdentifier);
     if (parseThrows) {
       throw new IllegalStateException("parse failed for " + wireIdentifier);
@@ -179,30 +191,30 @@ final class MappingFakeReadResourceBackend implements ReadResourceBackend<String
   }
 
   @Override
-  public ReadRelationshipShape<String> readRelationshipShape(ReadProperty<String> property) {
-    shapeResolutions.add(property.token());
-    ReadRelationshipShape<String> shape = relationshipShapes.get(property.token());
+  public ReadRelationshipShape<String> readRelationshipShape(ReadMappingProperty property) {
+    shapeResolutions.add(property.logicalName());
+    ReadRelationshipShape<String> shape = relationshipShapes.get(property.logicalName());
     if (shape == null) {
-      throw new IllegalStateException("no relationship shape for " + property.token());
+      throw new IllegalStateException("no relationship shape for " + property.logicalName());
     }
     return shape;
   }
 
   @Override
   public @Nullable Object mapLinkage(
-      ReadProperty<String> property, RelationshipData data, String target) {
-    linkageObservations.add(new LinkageObservation(property.token(), data, target));
-    if (failingLinkageTokens.contains(property.token())) {
-      throw new IllegalStateException("linkage mapping failed for " + property.token());
+      ReadMappingProperty property, RelationshipData data, String target) {
+    linkageObservations.add(new LinkageObservation(property.logicalName(), data, target));
+    if (failingLinkageTokens.contains(property.logicalName())) {
+      throw new IllegalStateException("linkage mapping failed for " + property.logicalName());
     }
-    return linkageMappings.getOrDefault(property.token(), "mapped:" + property.token());
+    return linkageMappings.getOrDefault(property.logicalName(), "mapped:" + property.logicalName());
   }
 
   @Override
   public @Nullable Object convertIdentifierMeta(
-      ReadProperty<String> property, Meta meta, String metaToken, int occurrenceIndex) {
+      ReadMappingProperty property, Meta meta, String metaToken, int occurrenceIndex) {
     identifierMetaObservations.add(
-        new IdentifierMetaObservation(property.token(), meta, metaToken, occurrenceIndex));
+        new IdentifierMetaObservation(property.logicalName(), meta, metaToken, occurrenceIndex));
     if (failingIdentifierMetaTokens.contains(metaToken)) {
       throw new IllegalStateException("identifier meta conversion failed for " + metaToken);
     }

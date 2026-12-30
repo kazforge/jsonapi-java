@@ -1,5 +1,6 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping;
 
+import com.kazforge.jsonapi.core.model.ResourceObject;
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
 import com.kazforge.jsonapi.jackson3.internal.mapping.EffectiveReadShapes.Member;
 import java.util.List;
@@ -19,14 +20,14 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>A failed whole-bean construction reports a Jackson failure path whose names are Jackson
  * logical property names. This class translates that path into a resource-relative {@link
- * MappingLocation}: the path's first name selects the member's shared start through the
- * backend-external-name to JSON:API location map, and deeper names are walked through the actual
- * configured bean deserializer's effective {@link SettableBeanProperty} values, each matching
- * member contributing its configured external name as the wire segment. The effective property is
- * the sole authority: a serialization-side primary type is never used as a fallback, so a
- * setter-only, creator-only, or type-refined member walks with its effective deserialization type.
- * Walking stops at the first name that is not a shape member, so Jackson-internal names below an
- * atomic or custom-deserializer member are never leaked into the location.
+ * MappingLocation}: the first name selects a bindable property by external name, and deeper names
+ * are walked through the actual configured bean deserializer's effective {@link
+ * SettableBeanProperty} values, each matching member contributing its configured external name as
+ * the wire segment. The effective property is the sole authority: a serialization-side primary type
+ * is never used as a fallback, so a setter-only, creator-only, or type-refined member walks with
+ * its effective deserialization type. Walking stops at the first name that is not a shape member,
+ * so Jackson-internal names below an atomic or custom-deserializer member are never leaked into the
+ * location.
  *
  * <p>Shape resolution is cached per complete {@link JavaType} on the isolated mapper instance;
  * deserialization configuration cannot change after the mapper is built.
@@ -50,18 +51,26 @@ final class FlatConstructionPaths {
    * — an absent location per the mapping-location contract, never a Jackson logical property name.
    */
   @Nullable MappingLocation translateConstructionPath(
-      List<String> names,
-      Map<String, ReadConstructionStart<ReadMappingProperty>> startsByExternalName) {
+      List<String> names, ReadResourceMapping mapping, ResourceObject resource) {
     if (names.isEmpty()) {
       return null;
     }
-    ReadConstructionStart<ReadMappingProperty> start = startsByExternalName.get(names.getFirst());
-    if (start == null) {
+    // Missing creator inputs still have wire locations, except for absent identity roles.
+    ReadMappingProperty property =
+        mapping
+            .properties()
+            .filter(candidate -> candidate.externalName().equals(names.getFirst()))
+            .filter(ReadMappingProperty::deserializable)
+            .filter(candidate -> candidate.role() != PropertyRole.ID || resource.hasId())
+            .filter(candidate -> candidate.role() != PropertyRole.LOCAL_ID || resource.hasLid())
+            .reduce((earlier, later) -> later)
+            .orElse(null);
+    if (property == null) {
       return null;
     }
-    MappingLocation pointer = start.location();
-    JavaType current = start.property().token().type();
-    boolean walking = isWalkable(start.property().token().effectivePropertyOrThrow());
+    MappingLocation pointer = ResolvedTypeSupport.location(property);
+    JavaType current = property.type();
+    boolean walking = isWalkable(property.effectivePropertyOrThrow());
     for (int i = 1; i < names.size() && walking; i++) {
       String name = names.get(i);
       Shape shape = shapeOf(unwrapOptional(current));

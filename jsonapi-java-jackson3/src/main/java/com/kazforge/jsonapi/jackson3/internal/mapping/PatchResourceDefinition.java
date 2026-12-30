@@ -10,11 +10,10 @@ import org.jspecify.annotations.Nullable;
  * plus the mapped {@code id} identity, ordered attribute and relationship properties, optional
  * resource meta, and matched relationship-meta properties.
  *
- * <p>It is deliberately separate from {@link ReadResourceDefinition}: ordinary reads and low-level
- * PATCH are different projections of one configured inbound mapping. Low-level PATCH identity is
- * the {@code id} member only and never falls back to {@code lid}. Attribute and relationship
- * properties keep their mapping order; the shared binder selects changes in wire encounter order,
- * so this order is the lookup authority rather than the emitted change order. Each
+ * <p>This projects the configured {@link ReadResourceMapping} for low-level PATCH. Low-level PATCH
+ * identity is the {@code id} member only and never falls back to {@code lid}. Attribute and
+ * relationship properties keep their mapping order; the shared binder selects changes in wire
+ * encounter order, so this order is the lookup authority rather than the emitted change order. Each
  * relationship-meta property carries the matched target relationship's JSON:API name in its
  * semantic metadata, so its wire location is the referenced relationship's {@code meta} member.
  * Lists are defensively copied so a definition is an immutable snapshot.

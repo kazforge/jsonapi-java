@@ -16,10 +16,10 @@
  *       CompoundInclusionEngine} through {@link InclusionBackend}; {@link CompoundInclusionState}
  *       tracks per-operation identities and output. {@link EffectiveRepresentation} combines
  *       selection and policy for writes and traversal;
- *   <li>flat reads: {@link DomainResourceBinder} supplies {@link ReadResourceBackend} mechanics to
- *       {@link BasicResourceReader}; {@link FlatConstructionPaths} translates construction
- *       failures. {@link TypedEnvelopeBinder} binds heterogeneous documents; {@link
- *       PrimaryDataShape} owns Level-1 primary-data shape policy;
+ *   <li>flat reads: {@link DomainResourceBinder} constructs DTOs from the properties bound by
+ *       {@link BasicResourceReader} using the resolved {@link ReadResourceMapping}; {@link
+ *       FlatConstructionPaths} translates construction failures. {@link TypedEnvelopeBinder} binds
+ *       heterogeneous documents; {@link PrimaryDataShape} owns Level-1 primary-data shape policy;
  *   <li>PATCH: {@link DomainPatchBinder} supplies {@link PatchResourceBackend} mechanics to {@link
  *       PatchCommandBinder}; {@link DomainPatchDtoBinder} supplies {@link TypedPatchBackend}
  *       mechanics to {@link TypedPatchBinder}. Both use {@link StructuredValueBinder} and {@link
