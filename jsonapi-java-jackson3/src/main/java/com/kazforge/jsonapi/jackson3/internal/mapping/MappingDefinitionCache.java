@@ -2,6 +2,7 @@ package com.kazforge.jsonapi.jackson3.internal.mapping;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
@@ -190,7 +191,7 @@ public final class MappingDefinitionCache {
     ValueDeserializer<?> deserializer =
         mapper._deserializationContext().findNonContextualValueDeserializer(javaType);
     if (!(deserializer instanceof BeanDeserializerBase bean)) {
-      return new EffectiveReadProperties(targets, java.util.Set.of(), false);
+      return new EffectiveReadProperties(targets, Set.of(), false);
     }
     Class<?> activeView = mapper.deserializationConfig().getActiveView();
     for (var definition : description.findProperties()) {
@@ -205,9 +206,9 @@ public final class MappingDefinitionCache {
     return new EffectiveReadProperties(targets, creatorExternalNames(bean, activeView), true);
   }
 
-  private static java.util.Set<String> creatorExternalNames(
+  private static Set<String> creatorExternalNames(
       BeanDeserializerBase bean, @Nullable Class<?> activeView) {
-    java.util.Set<String> names = new java.util.HashSet<>();
+    Set<String> names = new java.util.HashSet<>();
     for (var creators = bean.creatorProperties(); creators.hasNext(); ) {
       SettableBeanProperty property = creators.next();
       if (!property.isInjectionOnly()
@@ -215,13 +216,13 @@ public final class MappingDefinitionCache {
         names.add(property.getName());
       }
     }
-    return java.util.Set.copyOf(names);
+    return Set.copyOf(names);
   }
 
   /** Effective read properties plus the external names of every eligible effective creator. */
   record EffectiveReadProperties(
       Map<String, SettableBeanProperty> byExternalName,
-      java.util.Set<String> creatorExternalNames,
+      Set<String> creatorExternalNames,
       boolean beanDeserializer) {}
 
   /**
