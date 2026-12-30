@@ -238,47 +238,36 @@ class InputOnlyPatchDtoBindingSpec extends Specification {
     ]
   }
 
-  def "a property-level deserialization refinement on an ordinary attribute is rejected"() {
-    when:
-    api.patches().readPatch(
-        '{"data":{"type":"items","id":"1","attributes":{"profile":{"name":"N","email":"E"}}}}',
-        RefinedAttribute)
-
-    then:
-    def bindFailure = thrown(JsonApiMappingException)
-    bindFailure.diagnostic() == MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE
-    bindFailure.propertyPath() == "/attributes/profile"
-
-    when:
-    api.describe(RefinedAttribute, ResourceDescription.Use.TYPED_PATCH)
-
-    then:
-    def describeFailure = thrown(JsonApiMappingException)
-    describeFailure.diagnostic() == MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE
-    describeFailure.propertyPath() == "/attributes/profile"
-  }
-
-  def "a setter-only identifier excluded by the active view is rejected"() {
+  @Unroll
+  def "a rejected typed PATCH declaration reports #diagnostic at #path for #fixture.simpleName"() {
     given:
-    def mapper = JsonMapper.builder().defaultDeserializationView(IncludedView).build()
-    def viewApi = JsonApiJackson3.jsonApi(mapper)
+    def client = view
+        ? JsonApiJackson3.jsonApi(JsonMapper.builder().defaultDeserializationView(IncludedView).build())
+        : api
 
     when:
-    viewApi.patches().readPatch(
-        '{"data":{"type":"items","id":"1","attributes":{"title":"T"}}}', ViewExcludedIdentifier)
+    client.patches().readPatch(bindingBody, fixture)
 
     then:
     def bindFailure = thrown(JsonApiMappingException)
-    bindFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION
-    bindFailure.propertyPath() == "/id"
+    bindFailure.diagnostic() == diagnostic
+    bindFailure.propertyPath() == path
 
     when:
-    viewApi.describe(ViewExcludedIdentifier, ResourceDescription.Use.TYPED_PATCH)
+    client.describe(fixture, ResourceDescription.Use.TYPED_PATCH)
 
     then:
     def describeFailure = thrown(JsonApiMappingException)
-    describeFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION
-    describeFailure.propertyPath() == "/id"
+    describeFailure.diagnostic() == diagnostic
+    describeFailure.propertyPath() == path
+
+    where:
+    fixture                        | view  | path                         | diagnostic                                             | bindingBody
+    RefinedAttribute               | false | "/attributes/profile"        | MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE          | '{"data":{"type":"items","id":"1","attributes":{"profile":{"name":"N","email":"E"}}}}'
+    ViewExcludedIdentifier         | true  | "/id"                        | MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION | '{"data":{"type":"items","id":"1","attributes":{"title":"T"}}}'
+    ViewExcludedSetterOnlyPresence | true  | "/attributes/title"          | MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION | '{"data":{"type":"items","id":"1"}}'
+    ViewExcludedSetterOnlyPresence | true  | "/attributes/title"          | MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION | '{"data":{"type":"items","id":"1","attributes":{"title":"T"}}}'
+    GetterOnlyWildcardRelationship | false | "/relationships/author/data" | MappingDiagnostic.UNRESOLVED_GENERIC_TYPE              | '{"data":{"type":"items","id":"1"}}'
   }
 
   def "a setter-only identifier remains supported when visible"() {
@@ -289,52 +278,6 @@ class InputOnlyPatchDtoBindingSpec extends Specification {
     then:
     dto.idValue() == "1"
     dto.titleValue() == PatchPresence.present("T")
-  }
-
-  def "a view-excluded setter-only presence is a declaration error for #body"() {
-    given:
-    def mapper = JsonMapper.builder().defaultDeserializationView(IncludedView).build()
-    def viewApi = JsonApiJackson3.jsonApi(mapper)
-
-    when:
-    viewApi.patches().readPatch(body, ViewExcludedSetterOnlyPresence)
-
-    then:
-    def bindFailure = thrown(JsonApiMappingException)
-    bindFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION
-    bindFailure.propertyPath() == "/attributes/title"
-
-    when:
-    viewApi.describe(ViewExcludedSetterOnlyPresence, ResourceDescription.Use.TYPED_PATCH)
-
-    then:
-    def describeFailure = thrown(JsonApiMappingException)
-    describeFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION
-    describeFailure.propertyPath() == "/attributes/title"
-
-    where:
-    body << [
-      '{"data":{"type":"items","id":"1"}}',
-      '{"data":{"type":"items","id":"1","attributes":{"title":"T"}}}'
-    ]
-  }
-
-  def "a getter-only wildcard relationship is rejected even when omitted"() {
-    when:
-    api.patches().readPatch('{"data":{"type":"items","id":"1"}}', GetterOnlyWildcardRelationship)
-
-    then:
-    def failure = thrown(JsonApiMappingException)
-    failure.diagnostic() == MappingDiagnostic.UNRESOLVED_GENERIC_TYPE
-    failure.propertyPath() == "/relationships/author/data"
-
-    when:
-    api.describe(GetterOnlyWildcardRelationship, ResourceDescription.Use.TYPED_PATCH)
-
-    then:
-    def describeFailure = thrown(JsonApiMappingException)
-    describeFailure.diagnostic() == MappingDiagnostic.UNRESOLVED_GENERIC_TYPE
-    describeFailure.propertyPath() == "/relationships/author/data"
   }
 
   def "a supplied nested presence excluded by the active view is rejected"() {

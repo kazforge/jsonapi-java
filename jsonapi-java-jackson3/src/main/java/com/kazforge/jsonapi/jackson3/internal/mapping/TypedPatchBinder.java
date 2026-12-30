@@ -73,7 +73,7 @@ final class TypedPatchBinder<P, T> {
     Objects.requireNonNull(targetType, "targetType");
     Objects.requireNonNull(rawType, "rawType");
     ResourceTypeMatch.requireMatching(definition.resourceType(), resource, rawType);
-    validatePatchDtoDeclaration(definition, rawType, targetType);
+    validatePatchDtoDeclaration(definition, rawType);
     Map<String, @Nullable Object> properties = new LinkedHashMap<>();
     bindIdentity(resource, definition, properties, rawType);
     bindAttributes(resource, definition, properties, rawType);
@@ -98,8 +98,7 @@ final class TypedPatchBinder<P, T> {
    * Attributes also accept nullable references. Relationships and meta retain their strict wrapper
    * requirements. Unannotated properties do not participate.
    */
-  void validatePatchDtoDeclaration(
-      TypedPatchDefinition<P, T> definition, Class<?> rawType, T targetType) {
+  void validatePatchDtoDeclaration(TypedPatchDefinition<P, T> definition, Class<?> rawType) {
     TypedPatchProperty<P, T> identifier = definition.identifier();
     if (identifier != null && identifier.patchPresence()) {
       throw new JsonApiMappingException(
@@ -114,8 +113,7 @@ final class TypedPatchBinder<P, T> {
     for (TypedPatchProperty<P, T> property : definition.attributes()) {
       if (property.patchPresence()) {
         validatePatchableProperty(property, rawType, attributeLocation(property));
-      } else if (property.wrapperCustomization()
-          || !backend.acceptsOrdinaryAttribute(targetType, property)) {
+      } else if (property.wrapperCustomization() || !backend.acceptsOrdinaryAttribute(property)) {
         throw new JsonApiMappingException(
             MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
             rawType,

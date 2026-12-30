@@ -227,7 +227,7 @@ public final class MappingDefinitionCache {
     return configIdentity(config);
   }
 
-  private static int configHash(DeserializationConfig config) {
+  static int configHash(DeserializationConfig config) {
     int result = configIdentity(config);
     Class<?> activeView = config.getActiveView();
     return 31 * result + (activeView == null ? 0 : activeView.hashCode());

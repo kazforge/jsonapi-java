@@ -41,7 +41,7 @@ interface TypedPatchBackend<P, T> {
    * Whether an ordinary attribute declares a reference target a PATCH DTO may carry. Whether a
    * supplied member is actually bindable is a separate native fact on {@link TypedPatchProperty}.
    */
-  boolean acceptsOrdinaryAttribute(T targetType, TypedPatchProperty<P, T> property);
+  boolean acceptsOrdinaryAttribute(TypedPatchProperty<P, T> property);
 
   /**
    * Parses one present wire identity string into the identifier property's construction value.
