@@ -239,35 +239,35 @@ class InputOnlyPatchDtoBindingSpec extends Specification {
   }
 
   @Unroll
-  def "a rejected typed PATCH declaration reports #diagnostic at #path via #operation for #fixture.simpleName"() {
+  def "a rejected typed PATCH declaration reports #diagnostic at #path for #fixture.simpleName"() {
     given:
     def client = view
         ? JsonApiJackson3.jsonApi(JsonMapper.builder().defaultDeserializationView(IncludedView).build())
         : api
 
     when:
-    if (operation == "binding") {
-      client.patches().readPatch(bindingBody, fixture)
-    } else {
-      client.describe(fixture, ResourceDescription.Use.TYPED_PATCH)
-    }
+    client.patches().readPatch(bindingBody, fixture)
 
     then:
-    def failure = thrown(JsonApiMappingException)
-    failure.diagnostic() == diagnostic
-    failure.propertyPath() == path
+    def bindFailure = thrown(JsonApiMappingException)
+    bindFailure.diagnostic() == diagnostic
+    bindFailure.propertyPath() == path
+
+    when:
+    client.describe(fixture, ResourceDescription.Use.TYPED_PATCH)
+
+    then:
+    def describeFailure = thrown(JsonApiMappingException)
+    describeFailure.diagnostic() == diagnostic
+    describeFailure.propertyPath() == path
 
     where:
-    fixture                        | operation  | view  | path                         | diagnostic                                             | bindingBody
-    RefinedAttribute               | "binding"  | false | "/attributes/profile"        | MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE          | '{"data":{"type":"items","id":"1","attributes":{"profile":{"name":"N","email":"E"}}}}'
-    RefinedAttribute               | "describe" | false | "/attributes/profile"        | MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE          | ''
-    ViewExcludedIdentifier         | "binding"  | true  | "/id"                        | MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION | '{"data":{"type":"items","id":"1","attributes":{"title":"T"}}}'
-    ViewExcludedIdentifier         | "describe" | true  | "/id"                        | MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION | ''
-    ViewExcludedSetterOnlyPresence | "binding"  | true  | "/attributes/title"          | MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION | '{"data":{"type":"items","id":"1"}}'
-    ViewExcludedSetterOnlyPresence | "binding"  | true  | "/attributes/title"          | MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION | '{"data":{"type":"items","id":"1","attributes":{"title":"T"}}}'
-    ViewExcludedSetterOnlyPresence | "describe" | true  | "/attributes/title"          | MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION | ''
-    GetterOnlyWildcardRelationship | "binding"  | false | "/relationships/author/data" | MappingDiagnostic.UNRESOLVED_GENERIC_TYPE              | '{"data":{"type":"items","id":"1"}}'
-    GetterOnlyWildcardRelationship | "describe" | false | "/relationships/author/data" | MappingDiagnostic.UNRESOLVED_GENERIC_TYPE              | ''
+    fixture                        | view  | path                         | diagnostic                                             | bindingBody
+    RefinedAttribute               | false | "/attributes/profile"        | MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE          | '{"data":{"type":"items","id":"1","attributes":{"profile":{"name":"N","email":"E"}}}}'
+    ViewExcludedIdentifier         | true  | "/id"                        | MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION | '{"data":{"type":"items","id":"1","attributes":{"title":"T"}}}'
+    ViewExcludedSetterOnlyPresence | true  | "/attributes/title"          | MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION | '{"data":{"type":"items","id":"1"}}'
+    ViewExcludedSetterOnlyPresence | true  | "/attributes/title"          | MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION | '{"data":{"type":"items","id":"1","attributes":{"title":"T"}}}'
+    GetterOnlyWildcardRelationship | false | "/relationships/author/data" | MappingDiagnostic.UNRESOLVED_GENERIC_TYPE              | '{"data":{"type":"items","id":"1"}}'
   }
 
   def "a setter-only identifier remains supported when visible"() {
