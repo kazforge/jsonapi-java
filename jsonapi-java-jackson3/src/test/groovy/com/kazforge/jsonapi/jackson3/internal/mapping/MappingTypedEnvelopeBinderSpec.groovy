@@ -12,6 +12,9 @@ import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
 import com.kazforge.jsonapi.diagnostic.MappingLocation
 import com.kazforge.jsonapi.mapping.DomainData
 import com.kazforge.jsonapi.mapping.ResourceTypeRegistry
+import org.jspecify.annotations.NullMarked
+import org.jspecify.annotations.Nullable
+
 import java.lang.reflect.Type
 import spock.lang.Specification
 
@@ -456,10 +459,11 @@ class MappingTypedEnvelopeBinderSpec extends Specification {
     JsonApiDocument.withData(new DocumentData.SingleResource(ResourceObject.of(type, id)))
   }
 
+  @NullMarked
   private static final class FakeBackend implements TypedEnvelopeBinder.Backend<Class<?>> {
     final Map<Class<?>, String> configuredNames = [:]
-    JsonApiMappingException bindFailure
-    String failOnlyForId
+    @Nullable JsonApiMappingException bindFailure
+    @Nullable String failOnlyForId
     final List<String> boundResources = []
 
     @Override

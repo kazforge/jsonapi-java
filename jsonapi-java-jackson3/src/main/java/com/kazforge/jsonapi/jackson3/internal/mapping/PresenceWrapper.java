@@ -199,7 +199,10 @@ record PresenceWrapper(Executable creator, Member flag, Member value, boolean fl
   }
 
   Object construct(boolean present, @Nullable Object payload) throws ReflectiveOperationException {
-    Object[] args = flagFirst ? new Object[] {present, payload} : new Object[] {payload, present};
+    @Nullable Object[] args =
+        flagFirst
+            ? new @Nullable Object[] {present, payload}
+            : new @Nullable Object[] {payload, present};
     return creator instanceof Constructor<?> constructor
         ? constructor.newInstance(args)
         : ((Method) creator).invoke(null, args);

@@ -212,7 +212,7 @@ final class TypedPatchBinder<P, T> {
             : Scope.CHECK_REPLACEMENTS;
     for (TypedPatchProperty<P, T> property : definition.attributes()) {
       boolean present = supplied.containsKey(property.jsonapiName());
-      if (!shouldBind(property, present, rawType)) {
+      if (shouldSkip(property, present, rawType)) {
         continue;
       }
       Object value =
@@ -250,7 +250,7 @@ final class TypedPatchBinder<P, T> {
     for (TypedPatchProperty<P, T> property : definition.relationships()) {
       Relationship relationship = supplied.get(property.jsonapiName());
       RelationshipData data = relationship == null ? null : relationship.data();
-      if (!shouldBind(property, data != null, rawType)) {
+      if (shouldSkip(property, data != null, rawType)) {
         continue;
       }
       // Missing data on the non-revalidating path is omission. Null linkage is supplied data.
@@ -317,7 +317,7 @@ final class TypedPatchBinder<P, T> {
       @Nullable Meta meta,
       Map<String, @Nullable Object> properties,
       Class<?> rawType) {
-    if (!shouldBind(property, meta != null, rawType)) {
+    if (shouldSkip(property, meta != null, rawType)) {
       return;
     }
     Object value =
@@ -370,13 +370,13 @@ final class TypedPatchBinder<P, T> {
         "Unknown supplied " + kind + " '" + name + "' for PATCH DTO " + rawType.getName());
   }
 
-  private static boolean shouldBind(
+  private static boolean shouldSkip(
       TypedPatchProperty<?, ?> property, boolean present, Class<?> rawType) {
     if (property.bindable()) {
-      return true;
+      return false;
     }
     if (!present) {
-      return false;
+      return true;
     }
     MappingLocation location = ResolvedTypeSupport.location(property);
     throw new JsonApiMappingException(
