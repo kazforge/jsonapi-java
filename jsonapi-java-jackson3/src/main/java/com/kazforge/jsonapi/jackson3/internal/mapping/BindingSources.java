@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.JavaType;
@@ -75,31 +76,17 @@ final class BindingSources {
       T dto, ResourceObject resource, ReadResourceMapping mapping, JavaType dtoType) {
     Map<String, SettableBeanProperty> effective = effectiveProperties(dtoType);
     Map<String, Node> children = new LinkedHashMap<>();
-    mapping
-        .properties()
-        .forEach(property ->
+    boolean patch = structured != null;
+    Consumer<ReadMappingProperty> add =
+        property ->
             children.put(
                 property.logicalName(),
-                root(resource, property, effective.get(property.externalName()), false)));
-    return new Snapshot<>(dto, present(DATA, false, children));
-  }
-
-  <T> BoundResource<T> patch(
-      T dto,
-      ResourceObject resource,
-      TypedPatchDefinition<ReadMappingProperty, JavaType> definition,
-      JavaType dtoType) {
-    Map<String, SettableBeanProperty> effective = effectiveProperties(dtoType);
-    Map<String, Node> children = new LinkedHashMap<>();
-    addPatch(children, resource, definition.identifier(), effective);
-    definition.attributes().forEach(property -> addPatch(children, resource, property, effective));
-    definition
-        .relationships()
-        .forEach(property -> addPatch(children, resource, property, effective));
-    addPatch(children, resource, definition.resourceMeta(), effective);
-    definition
-        .relationshipMetaProperties()
-        .forEach(property -> addPatch(children, resource, property, effective));
+                root(resource, property, effective.get(property.externalName()), patch));
+    if (patch) {
+      mapping.forEachPatchProperty(add);
+    } else {
+      mapping.properties().forEach(add);
+    }
     return new Snapshot<>(dto, present(DATA, false, children));
   }
 
@@ -115,18 +102,6 @@ final class BindingSources {
       }
     }
     return effective;
-  }
-
-  private void addPatch(
-      Map<String, Node> children,
-      ResourceObject resource,
-      @Nullable TypedPatchProperty<ReadMappingProperty, JavaType> property,
-      Map<String, SettableBeanProperty> effective) {
-    if (property != null) {
-      children.put(
-          property.logicalName(),
-          root(resource, property.token(), effective.get(property.externalName()), true));
-    }
   }
 
   private Node root(

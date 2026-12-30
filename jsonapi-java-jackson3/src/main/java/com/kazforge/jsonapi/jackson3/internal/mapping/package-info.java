@@ -21,10 +21,10 @@
  *       FlatConstructionPaths} translates construction failures. {@link TypedEnvelopeBinder} binds
  *       heterogeneous documents; {@link PrimaryDataShape} owns Level-1 primary-data shape policy;
  *   <li>PATCH: {@link DomainPatchBinder} supplies {@link PatchResourceBackend} mechanics to {@link
- *       PatchCommandBinder}; {@link DomainPatchDtoBinder} supplies {@link TypedPatchBackend}
- *       mechanics to {@link TypedPatchBinder}. Both use {@link StructuredValueBinder} and {@link
- *       StructuredPatchBinder} for recursive values; {@link PatchPresenceModule} handles typed
- *       presence markers;
+ *       PatchCommandBinder}; {@link DomainPatchDtoBinder} constructs and verifies DTOs from the
+ *       properties bound by {@link TypedPatchBinder}. Both use {@link StructuredValueBinder} and
+ *       {@link StructuredPatchBinder} for recursive values; {@link PatchPresenceModule} handles
+ *       typed presence markers;
  *   <li>shared mechanics: {@link RelationshipLinkageBinder} and {@link RelationshipLinkageSupport}
  *       bind linkage across reads and PATCH; {@link PropertyScopedValueConverter} preserves
  *       configured property conversion, {@link BeanConstruction} constructs DTOs, and {@link

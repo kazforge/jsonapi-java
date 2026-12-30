@@ -1,10 +1,8 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping;
 
-import com.kazforge.jsonapi.core.model.RelationshipData;
 import com.kazforge.jsonapi.core.model.ResourceObject;
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
-import com.kazforge.jsonapi.diagnostic.MappingLocation;
 import com.kazforge.jsonapi.jackson3.mapping.RelationshipLinkageMapper;
 import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.BoundResource;
@@ -15,58 +13,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
-import tools.jackson.databind.deser.bean.BeanDeserializerBase;
 import tools.jackson.databind.introspect.AnnotatedMember;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Binds a validated single-resource update directly into an application-owned annotated PATCH DTO.
- *
- * <p>The neutral typed PATCH orchestration is owned by the shared {@link TypedPatchBinder}:
- * resource-type match, complete typed declaration preflight, required identity, attribute,
- * relationship, resource-meta, and relationship-meta phases in contract order, strict supplied
- * unknown-member handling, meta/data gating, and synthetic {@code PresenceMarker} assembly. This
- * adapter supplies only native edges through {@link TypedPatchBackend}: declared
- * relationship-linkage identifier-meta validation, wire-identifier parsing, typed relationship
- * linkage conversion, final bean construction, construction-path translation, and
- * identifier-construction failure reclassification. Recursive structured attributes use the shared
- * structured engine through {@link StructuredValueBinder}.
- *
- * <p>Typed PATCH is an inbound operation, so member discovery uses the configured deserialization
- * model ({@link ReadResourceMapping}), the same authority as flat reads and command PATCH. A member
- * needs a configured deserialization target, not a readable accessor: setter-only, creator-only,
- * and Jackson write-only members bind normally. Serialization-only declarations stay in the
- * definition as non-bindable members. Supplying one fails with {@link
- * MappingDiagnostic#NON_DESERIALIZABLE_PROPERTY} at its wire path. The serialization-oriented
- * {@link ResourceMapping} is untouched and remains the authority for outgoing resources.
- *
- * <p>Typed relationship-linkage cardinality, null/empty short-circuiting, direct identifier
- * copying, and wrapper occurrence orchestration are shared with flat read and low-level PATCH
- * through {@link com.kazforge.jsonapi.jackson3.internal.mapping.RelationshipLinkageBinder}; this
- * adapter resolves the declared shape and configured mapper against the unwrapped {@code
- * PatchPresence} inner type.
- *
- * <p>Ordinary attributes reserve null for omission. Wrapped attributes retain their JSON-compatible
- * wire values inside an internal {@link PresenceMarker}. The marker deserializer performs the sole
- * inner-type conversion while the bean is constructed with a single {@link
- * JsonMapper#convertValue(Object, JavaType)}. Creators, deserializers, converters, and configured
- * modules therefore remain authoritative. Omitted wrappers bind to {@code PatchPresence.omitted()}.
- * Document {@code included} is never read.
+ * Resolves the typed PATCH declaration, then constructs and verifies one DTO from the bound input.
  */
-public final class DomainPatchDtoBinder
-    implements TypedPatchBackend<ReadMappingProperty, JavaType> {
-
-  private static final MappingLocation ID_LOCATION = MappingLocation.of("id");
+public final class DomainPatchDtoBinder {
 
   private final JsonMapper mapper;
   private final MappingDefinitionCache cache;
-  private final PatchMemberConverter converter;
   private final StructuredValueBinder structuredBinder;
   private final WholeMetaTarget wholeMetaTarget;
-  private final TypedPatchBinder<ReadMappingProperty, JavaType> binder;
+  private final TypedPatchBinder binder;
   private final Map<Class<?>, RelationshipLinkageMapper> linkageMappers;
   private final ResourceReferenceReader references;
 
@@ -79,54 +40,62 @@ public final class DomainPatchDtoBinder
     this.cache = Objects.requireNonNull(cache, "cache");
     this.linkageMappers = Map.copyOf(linkageMappers);
     this.references = new ResourceReferenceReader(mapper, cache, identifierConverter);
-    this.converter = new PatchMemberConverter(mapper, identifierConverter, linkageMappers);
+    var converter = new PatchMemberConverter(mapper, identifierConverter, linkageMappers);
     this.structuredBinder = new StructuredValueBinder(mapper);
     this.wholeMetaTarget = new WholeMetaTarget(mapper);
-    this.binder = new TypedPatchBinder<>(this, structuredBinder);
+    this.binder = new TypedPatchBinder(converter, structuredBinder, references);
   }
 
   /** Binds one resource object into a PATCH DTO instance of {@code targetType}. */
   public Object fromResource(ResourceObject resource, JavaType targetType) {
     Objects.requireNonNull(resource, "resource");
     Objects.requireNonNull(targetType, "targetType");
-    return binder.bind(resource, definition(targetType), targetType, targetType.getRawClass());
+    return bind(resource, targetType, resolve(targetType, resource));
   }
 
-  /** Binds once and captures sources for a Level-1 primary-resource operation. */
   public <T> BoundResource<T> fromResourceWithSources(
       ResourceObject resource, JavaType targetType, Class<T> resultType) {
     Objects.requireNonNull(resource, "resource");
     Objects.requireNonNull(targetType, "targetType");
     Objects.requireNonNull(resultType, "resultType");
-    TypedPatchDefinition<ReadMappingProperty, JavaType> definition = definition(targetType);
-    T dto =
-        resultType.cast(binder.bind(resource, definition, targetType, targetType.getRawClass()));
+    ReadResourceMapping mapping = resolve(targetType, resource);
+    T dto = resultType.cast(bind(resource, targetType, mapping));
     return new BindingSources(mapper, linkageMappers, references, structuredBinder)
-        .patch(dto, resource, definition, targetType);
+        .read(dto, resource, mapping, targetType);
   }
 
-  /** Read-only projection. Resolve lazy linkage only when this operation is requested. */
+  private ReadResourceMapping resolve(JavaType type, @Nullable ResourceObject resource) {
+    return cache.resolveTypedPatch(
+        type,
+        mapping -> {
+          validateMembers(mapping, type);
+          // Declaration errors for local IDs and unresolved wrappers precede type matching.
+          if (resource != null) {
+            ResourceTypeMatch.requireMatching(mapping.resourceType(), resource, type.getRawClass());
+          }
+          validatePatchDtoDeclaration(mapping, type.getRawClass());
+        });
+  }
+
   public Optional<ResourceDescription> describe(JavaType type) {
-    ReadResourceMapping mapping = cache.resolveRead(type);
-    var definition = definition(mapping, type);
-    binder.validatePatchDtoDeclaration(definition, type.getRawClass());
-    var identifier = definition.identifier();
+    ReadResourceMapping mapping = resolve(type, null);
+    var identifier = mapping.identifierProperty();
     if (identifier == null
         || mapping.localIdProperty() != null
-        || definition.resourceMeta() != null
-        || !definition.relationshipMetaProperties().isEmpty()) {
+        || mapping.resourceMeta() != null
+        || !mapping.relationshipMetaProperties().isEmpty()) {
       return Optional.empty();
     }
-    var attributes = describeAttributes(definition.attributes());
+    var attributes = describeAttributes(mapping);
     var relationships = new ArrayList<ResourceDescription.Linkage>();
-    for (var relationship : definition.relationships()) {
-      if (!relationship.bindable()) {
+    for (var relationship : mapping.relationships()) {
+      if (!mapping.patchBindable(relationship)) {
         continue;
       }
       var shape =
           RelationshipLinkageSupport.readRelationshipShape(
-              structuredBinder.patchPresenceInner(relationship.declaredType()),
-              relationship.token(),
+              structuredBinder.patchPresenceInner(relationship.type()),
+              relationship,
               linkageMappers,
               references);
       if (!(shape
@@ -145,71 +114,53 @@ public final class DomainPatchDtoBinder
     return Optional.of(
         new ResourceDescription(
             ResourceDescription.Use.TYPED_PATCH,
-            definition.resourceType(),
+            mapping.resourceType(),
             attributes,
             relationships,
             new ResourceDescription.Identifier(
-                identifier.logicalName(), identifier.declaredType().getRawClass())));
+                identifier.logicalName(), identifier.type().getRawClass())));
   }
 
-  private List<ResourceDescription.Attribute> describeAttributes(
-      List<TypedPatchProperty<ReadMappingProperty, JavaType>> properties) {
+  private List<ResourceDescription.Attribute> describeAttributes(ReadResourceMapping mapping) {
     var attributes = new ArrayList<ResourceDescription.Attribute>();
-    for (var attribute : properties) {
-      if (!attribute.bindable()) {
+    for (var attribute : mapping.attributes()) {
+      if (!mapping.patchBindable(attribute)) {
         continue;
       }
+      boolean wrapped = WrapperCustomization.isPatchPresence(attribute.type());
       var payload =
-          attribute.patchPresence()
-              ? structuredBinder.patchPresenceInner(attribute.declaredType())
-              : attribute.declaredType();
+          wrapped ? structuredBinder.patchPresenceInner(attribute.type()) : attribute.type();
       attributes.add(
           new ResourceDescription.Attribute(
               attribute.jsonapiName(),
               attribute.logicalName(),
               payload.getRawClass(),
-              attribute.patchPresence()
+              wrapped
                   ? ResourceDescription.Omission.TRACKED
                   : ResourceDescription.Omission.JAVA_NULL,
-              structuredBinder.acceptsNull(attribute.declaredType())
+              structuredBinder.acceptsNull(attribute.type())
                   ? ResourceDescription.ExplicitNull.ACCEPTED
                   : ResourceDescription.ExplicitNull.REJECTED));
     }
     return attributes;
   }
 
-  /** Projects the deserialization-oriented mapping of {@code targetType} into the typed shape. */
-  private TypedPatchDefinition<ReadMappingProperty, JavaType> definition(JavaType targetType) {
-    return definition(cache.resolveRead(targetType), targetType);
-  }
-
-  private TypedPatchDefinition<ReadMappingProperty, JavaType> definition(
-      ReadResourceMapping mapping, JavaType targetType) {
+  private void validateMembers(ReadResourceMapping mapping, JavaType targetType) {
     rejectLocalIdPresenceWrapper(mapping.localIdProperty(), targetType);
     ReadMappingProperty identifier = mapping.identifierProperty();
-    if (identifier != null && !identifier.deserializable() && hasBeanDeserialization(targetType)) {
+    if (identifier != null && !mapping.patchBindable(identifier)) {
       throw new JsonApiMappingException(
           MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION,
           targetType.getRawClass(),
-          ID_LOCATION,
+          TypedPatchBinder.ID_LOCATION,
           "PATCH DTO identifier '"
               + identifier.logicalName()
               + "' has no effective deserialization target on "
               + targetType.getRawClass().getName());
     }
-    return new TypedPatchDefinition<>(
-        mapping.resourceType(),
-        typedOrNull(identifier, false, targetType),
-        typedProperties(mapping.attributes(), false, targetType),
-        typedProperties(mapping.relationships(), false, targetType),
-        typedOrNull(mapping.resourceMeta(), true, targetType),
-        typedProperties(mapping.relationshipMetaProperties(), true, targetType));
+    mapping.forEachPatchProperty(property -> validateMember(property, mapping, targetType));
   }
 
-  /**
-   * Local identifiers never become patchable members, but a presence wrapper on a local-id role is
-   * still a declaration error, as it is for the {@code id} identifier.
-   */
   private void rejectLocalIdPresenceWrapper(@Nullable ReadMappingProperty localId, JavaType owner) {
     if (localId == null) {
       return;
@@ -228,32 +179,20 @@ public final class DomainPatchDtoBinder
     }
   }
 
-  private List<TypedPatchProperty<ReadMappingProperty, JavaType>> typedProperties(
-      List<ReadMappingProperty> properties, boolean meta, JavaType owner) {
-    return properties.stream()
-        .map(property -> typedProperty(property, meta, owner))
-        .collect(Collectors.toCollection(ArrayList::new));
-  }
-
-  private @Nullable TypedPatchProperty<ReadMappingProperty, JavaType> typedOrNull(
-      @Nullable ReadMappingProperty property, boolean meta, JavaType owner) {
-    return property == null ? null : typedProperty(property, meta, owner);
-  }
-
-  private TypedPatchProperty<ReadMappingProperty, JavaType> typedProperty(
-      ReadMappingProperty property, boolean meta, JavaType owner) {
-    JavaType declared = property.type();
-    JavaType declaredType = property.definition().getPrimaryType();
+  private void validateMember(
+      ReadMappingProperty property, ReadResourceMapping mapping, JavaType owner) {
+    JavaType declared = property.definition().getPrimaryType();
     AnnotatedMember mutator = property.definition().getMutator();
     AnnotatedMember wrapperMember =
         property.serializationMember() != null ? property.serializationMember() : mutator;
-    requireValidWrapper(property, owner, declaredType, wrapperMember);
+    requireValidWrapper(property, owner, declared, wrapperMember);
     if (property.role() == PropertyRole.RELATIONSHIP && property.serializationMember() != null) {
       ResolvedTypeSupport.requireResolvedReference(owner, property, property.serializationMember());
     }
-    boolean patchPresence = WrapperCustomization.isPatchPresence(declared);
-    boolean bindable = property.deserializable() || !hasBeanDeserialization(owner);
-    if (patchPresence && !bindable && property.serializationMember() == null && mutator != null) {
+    if (!mapping.patchBindable(property)
+        && property.serializationMember() == null
+        && mutator != null
+        && WrapperCustomization.isPatchPresence(property.type())) {
       throw new JsonApiMappingException(
           MappingDiagnostic.NON_DESERIALIZABLE_PATCH_DECLARATION,
           owner.getRawClass(),
@@ -263,19 +202,6 @@ public final class DomainPatchDtoBinder
               + "' has no effective deserialization target on "
               + owner.getRawClass().getName());
     }
-    return new TypedPatchProperty<>(
-        property,
-        property.metadata(),
-        declared,
-        patchPresence,
-        WrapperCustomization.has(mapper, declaredType, property.serializationMember(), mutator),
-        meta && wholeMetaTarget.validTypedPatchTarget(declared),
-        bindable);
-  }
-
-  private boolean hasBeanDeserialization(JavaType targetType) {
-    return mapper._deserializationContext().findNonContextualValueDeserializer(targetType)
-        instanceof BeanDeserializerBase;
   }
 
   private void requireValidWrapper(
@@ -292,56 +218,92 @@ public final class DomainPatchDtoBinder
     }
   }
 
-  /**
-   * Maps every typed member's configured Jackson external name to its construction-translation
-   * start: the member's resource-relative wire location plus effective deserialization type.
-   */
-  private static Map<String, MappingConstructionStart> constructionStarts(
-      TypedPatchDefinition<ReadMappingProperty, JavaType> definition) {
-    Map<String, MappingConstructionStart> starts = new LinkedHashMap<>();
-    for (TypedPatchProperty<ReadMappingProperty, JavaType> property : definition.members()) {
-      starts.put(
-          property.externalName(),
-          new MappingConstructionStart(
-              ResolvedTypeSupport.location(property.token()), property.declaredType()));
+  private boolean customized(ReadMappingProperty property) {
+    return WrapperCustomization.has(
+        mapper,
+        property.definition().getPrimaryType(),
+        property.serializationMember(),
+        property.definition().getMutator());
+  }
+
+  private void validatePatchDtoDeclaration(ReadResourceMapping mapping, Class<?> rawType) {
+    ReadMappingProperty identifier = mapping.identifierProperty();
+    if (identifier != null && WrapperCustomization.isPatchPresence(identifier.type())) {
+      throw new JsonApiMappingException(
+          MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
+          rawType,
+          TypedPatchBinder.ID_LOCATION,
+          "PATCH DTO identifier '"
+              + identifier.logicalName()
+              + "' must not use a presence wrapper on "
+              + rawType.getName());
     }
+    for (ReadMappingProperty property : mapping.attributes()) {
+      if (WrapperCustomization.isPatchPresence(property.type())) {
+        validatePatchableProperty(property, rawType);
+      } else if (customized(property) || !structuredBinder.ordinaryReference(property.type())) {
+        throw new JsonApiMappingException(
+            MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
+            rawType,
+            ResolvedTypeSupport.location(property),
+            "Expected a reference attribute or a PATCH presence wrapper");
+      }
+    }
+    for (ReadMappingProperty property : mapping.relationships()) {
+      validatePatchableProperty(property, rawType);
+    }
+    ReadMappingProperty resourceMeta = mapping.resourceMeta();
+    if (resourceMeta != null) {
+      validatePatchableMetaProperty(resourceMeta, rawType);
+    }
+    for (ReadMappingProperty property : mapping.relationshipMetaProperties()) {
+      validatePatchableMetaProperty(property, rawType);
+    }
+    wholeMetaTarget.validateRelationshipLinkageMeta(mapping.relationships(), rawType);
+  }
+
+  private void validatePatchableProperty(ReadMappingProperty property, Class<?> rawType) {
+    if (!WrapperCustomization.isPatchPresence(property.type()) || customized(property)) {
+      throw new JsonApiMappingException(
+          MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
+          rawType,
+          ResolvedTypeSupport.location(property),
+          "PATCH DTO member '"
+              + property.logicalName()
+              + "' requires a PATCH presence wrapper without wrapper-level "
+              + "@JsonDeserialize/@JsonSerialize customization on "
+              + rawType.getName());
+    }
+  }
+
+  private void validatePatchableMetaProperty(ReadMappingProperty property, Class<?> rawType) {
+    validatePatchableProperty(property, rawType);
+    if (!wholeMetaTarget.validTypedPatchTarget(property.type())) {
+      throw new JsonApiMappingException(
+          MappingDiagnostic.INVALID_META_TARGET,
+          rawType,
+          ResolvedTypeSupport.location(property),
+          "PATCH DTO meta member '"
+              + property.logicalName()
+              + "' requires a presence wrapper around Bean, Map or Object (with at most one Optional inside) on "
+              + rawType.getName());
+    }
+  }
+
+  private static Map<String, MappingConstructionStart> constructionStarts(
+      ReadResourceMapping mapping) {
+    Map<String, MappingConstructionStart> starts = new LinkedHashMap<>();
+    mapping.forEachPatchProperty(property ->
+        starts.put(
+            property.externalName(),
+            new MappingConstructionStart(ResolvedTypeSupport.location(property), property.type())));
     return starts;
   }
 
-  // ============================== TypedPatchBackend ==============================
-
-  @Override
-  public void validateRelationshipLinkageMeta(
-      TypedPatchDefinition<ReadMappingProperty, JavaType> definition, Class<?> rawType) {
-    wholeMetaTarget.validateRelationshipLinkageMeta(
-        definition.relationships().stream().map(TypedPatchProperty::token).toList(), rawType);
-  }
-
-  @Override
-  public boolean acceptsOrdinaryAttribute(
-      TypedPatchProperty<ReadMappingProperty, JavaType> property) {
-    return structuredBinder.ordinaryReference(property.declaredType());
-  }
-
-  @Override
-  public Object parseIdentity(String wireIdentifier, Class<?> rawType) {
-    return converter.parseIdentity(wireIdentifier, rawType);
-  }
-
-  @Override
-  public @Nullable Object convertRelationship(
-      TypedPatchProperty<ReadMappingProperty, JavaType> property, RelationshipData data) {
-    JavaType inner = property.declaredType().containedType(0);
-    return converter.convertRelationshipForPatchDto(property.token(), data, inner, references);
-  }
-
-  @Override
-  public Object construct(
-      JavaType targetType,
-      Map<String, @Nullable Object> properties,
-      Class<?> rawType,
-      TypedPatchDefinition<ReadMappingProperty, JavaType> definition) {
-    ReadResourceMapping mapping = cache.resolveRead(targetType);
+  private Object bind(ResourceObject resource, JavaType targetType, ReadResourceMapping mapping) {
+    Class<?> rawType = targetType.getRawClass();
+    ResourceTypeMatch.requireMatching(mapping.resourceType(), resource, rawType);
+    Map<String, @Nullable Object> properties = binder.bind(resource, mapping, rawType);
     try {
       Object dto =
           BeanConstruction.convertBean(
@@ -351,45 +313,31 @@ public final class DomainPatchDtoBinder
               rawType,
               (failure, ignored) ->
                   structuredBinder.translateConstructionPath(
-                      BeanConstruction.pathNames(failure), constructionStarts(definition)),
+                      BeanConstruction.pathNames(failure), constructionStarts(mapping)),
               mapping.creatorPropertyNames());
-      for (TypedPatchProperty<ReadMappingProperty, JavaType> property : definition.members()) {
+      mapping.forEachPatchProperty(property -> {
         boolean attribute = property.role() == PropertyRole.ATTRIBUTE;
-        if (!property.bindable() && attribute) {
-          continue;
+        boolean bindable = mapping.patchBindable(property);
+        if (!bindable && attribute) {
+          return;
         }
         // Verify read-only relationship and meta wrappers without passing them to Jackson.
         Object input =
-            property.bindable()
-                ? properties.get(property.externalName())
-                : new PresenceMarker(false, null);
+            bindable ? properties.get(property.externalName()) : new PresenceMarker(false, null);
         if (input instanceof PresenceMarker || attribute) {
-          structuredBinder.verifyMember(dto, property.token(), input, rawType);
+          structuredBinder.verifyMember(dto, property, input, rawType);
         }
-      }
+      });
       return dto;
     } catch (JsonApiMappingException e) {
-      if (isIdentifierConstructionFailure(e, definition.identifier())) {
-        Throwable cause = e.getCause() == null ? e : e.getCause();
-        throw new JsonApiMappingException(
-            MappingDiagnostic.IDENTIFIER_CONVERSION_FAILED,
-            rawType,
-            ID_LOCATION,
-            "Failed to convert the wire identifier at '"
-                + ID_LOCATION
-                + "' for "
-                + rawType.getName(),
-            cause);
+      ReadMappingProperty id = mapping.identifierProperty();
+      if (id != null
+          && BeanConstruction.isConstructionFailureForProperty(
+              e, id, TypedPatchBinder.ID_LOCATION)) {
+        throw BasicResourceReader.identifierConversionFailure(
+            rawType, TypedPatchBinder.ID_LOCATION, e.getCause() == null ? e : e.getCause());
       }
       throw e;
     }
-  }
-
-  private static boolean isIdentifierConstructionFailure(
-      JsonApiMappingException failure,
-      @Nullable TypedPatchProperty<ReadMappingProperty, JavaType> identifier) {
-    return identifier != null
-        && BeanConstruction.isConstructionFailureForProperty(
-            failure, identifier.token(), ID_LOCATION);
   }
 }

@@ -160,7 +160,8 @@ final class MappingDefinitionResolver {
         List.copyOf(relationshipProperties),
         resourceMeta,
         List.copyOf(boundRelationshipMeta),
-        effective.creatorExternalNames());
+        effective.creatorExternalNames(),
+        effective.beanDeserializer());
   }
 
   /**

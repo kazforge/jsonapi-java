@@ -9,6 +9,7 @@ import com.kazforge.jsonapi.annotation.JsonApiAttribute
 import com.kazforge.jsonapi.annotation.JsonApiId
 import com.kazforge.jsonapi.annotation.JsonApiRelationship
 import com.kazforge.jsonapi.annotation.JsonApiResource
+import com.kazforge.jsonapi.core.model.Attributes
 import com.kazforge.jsonapi.core.model.DocumentData
 import com.kazforge.jsonapi.core.model.JsonApiDocument
 import com.kazforge.jsonapi.core.model.Meta
@@ -227,6 +228,68 @@ class PatchDtoBindingSpec extends Specification {
     dto.title() == PatchPresence.present("Hi")
   }
 
+  def "typed PATCH preserves #diagnostic at #path before identifier conversion"() {
+    given:
+    def converter = Mock(IdentifierConverter)
+    def reader = JsonApiJackson3.patchDtoReader(
+        JsonMapper.builder().build(), ValidationContext.defaults(), converter)
+    def resource = new ResourceObject(type, id, null, Attributes.ofAttributes([unknown: "x"]),
+        null, null, null, Map.of())
+    def document = JsonApiDocument.withData(new DocumentData.SingleResource(resource))
+
+    when:
+    reader.fromDocument(document, target)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == diagnostic
+    failure.propertyPath() == path
+    0 * converter._
+
+    where:
+    type       | id   | target                                 | diagnostic                                     | path
+    "other"    | "1"  | OrdinaryPatchFixtures.Primitive        | MappingDiagnostic.RESOURCE_TYPE_MISMATCH        | "/type"
+    "other"    | "1"  | InputOnlyPatchFixtures.LocalIdPresence | MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE  | "/lid"
+    "items"    | null | OrdinaryPatchFixtures.Primitive        | MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE  | "/attributes/checked"
+    "articles" | "1"  | WrapperSerializePatch                  | MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE  | "/attributes/title"
+    "articles" | null | ArticlePatch                           | MappingDiagnostic.IDENTIFIER_CONVERSION_FAILED | "/id"
+  }
+
+  def "a cached PATCH declaration still checks the resource type for each request"() {
+    given:
+    def patches = JsonApiJackson3.jsonApi(JsonMapper.builder().build()).patches()
+    patches.readPatch('{"data":{"type":"articles","id":"1"}}', ArticlePatch)
+
+    when:
+    patches.readPatchWithSources('{"data":{"type":"other","id":"2"}}', ArticlePatch)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.RESOURCE_TYPE_MISMATCH
+    failure.propertyPath() == "/type"
+  }
+
+  def "nested PATCH construction failures retain the wire pointer with sources #sources"() {
+    given:
+    def patches = JsonApiJackson3.jsonApi(JsonMapper.builder().build()).patches()
+    def json = '{"data":{"type":"source-things","id":"1","attributes":{"nested":{"value":{}}}}}'
+
+    when:
+    if (sources) {
+      patches.readPatchWithSources(json, BindingSourceFixtures.Patch)
+    } else {
+      patches.readPatch(json, BindingSourceFixtures.Patch)
+    }
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.UNSUPPORTED_ATTRIBUTE_VALUE
+    failure.propertyPath() == "/attributes/nested/value"
+
+    where:
+    sources << [false, true]
+  }
+
   def "to-many PatchPresence<List<AuthorId>> converts with a custom linkage mapper"() {
     given:
     def mapper = { RelationshipData data, JavaType target ->
@@ -394,15 +457,14 @@ class PatchDtoBindingSpec extends Specification {
     dto.title == PatchPresence.present(new SinglePassValue("hello!"))
   }
 
-  def "deserializes an optional relationship inner type once during DTO construction"() {
+  def "parses identity before linkage and deserializes the optional inner value once"() {
     given:
-    def linkageMapper = { RelationshipData data, JavaType target ->
-      new SinglePassValue("hello")
-    } as RelationshipLinkageMapper
+    def converter = Mock(IdentifierConverter)
+    def linkageMapper = Mock(RelationshipLinkageMapper)
     def reader = JsonApiJackson3.patchDtoReader(
         JsonMapper.builder().build(),
         ValidationContext.defaults(),
-        IdentifierConverter.defaults(),
+        converter,
         [(SinglePassValue): linkageMapper])
     def json = '{"data":{"type":"single-pass-things","id":"1","relationships":{"author":{"data":{"type":"people","id":"p1"}}}}}'
 
@@ -410,6 +472,12 @@ class PatchDtoBindingSpec extends Specification {
     def dto = reader.readValue(json, SinglePassRelationshipPatch)
 
     then:
+    1 * converter.parse("1") >> "parsed"
+
+    then:
+    1 * linkageMapper.map(_, _) >> new SinglePassValue("hello")
+    0 * _
+    dto.id == "parsed"
     dto.author == PatchPresence.present(Optional.of(new SinglePassValue("hello!")))
   }
 
@@ -742,8 +810,11 @@ class PatchDtoBindingSpec extends Specification {
 
     when:
     def dto = reader.fromDocument(document, ArticlePatch)
+    def withMeta = reader.fromDocument(document, ArticleWithMapMetaPatch)
 
     then:
+    withMeta.author.isOmitted()
+    withMeta.authorMeta.isOmitted()
     dto.id == "1"
     dto.author.isOmitted()
     dto.title.isOmitted()
