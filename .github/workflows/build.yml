@@ -56,8 +56,10 @@ jobs:
               - '.github/scripts/**'
               - 'renovate.json'
             snapshot:
-              - '**/src/main/**'
-              - '**/*.gradle*'
+              - 'jsonapi-java-*/src/main/**'
+              - 'jsonapi-java-*/build.gradle*'
+              - 'build.gradle*'
+              - 'settings.gradle*'
               - 'gradle.properties'
               - 'gradle/**'
               - 'gradlew'
