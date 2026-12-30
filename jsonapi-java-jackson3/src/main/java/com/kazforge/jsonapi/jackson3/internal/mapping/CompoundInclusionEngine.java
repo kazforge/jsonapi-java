@@ -21,38 +21,24 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.JavaType;
 
 /**
- * Backend-neutral compound-inclusion semantics: pre-validates include paths and walks domain
- * graphs.
- *
- * <p>This engine knows nothing about a concrete backend. Native type tokens, mapping definitions,
- * property access, declared to-many cardinality, conversion, and selective rendering stay behind
- * {@link InclusionBackend}. Optional unwrap, to-many materialization, relationship-linkage target
- * unwrapping, includable filtering, traversal order, include policy, identity aliasing,
- * deduplication, sparse-fieldset omissions, limits, and diagnostics live here once for every
- * backend.
- *
- * <p>All visit, identity, and included-output state is allocated per {@link #collectIncluded}
- * invocation. The engine instance itself is immutable and safe to share. Included resources are
- * emitted through the backend's fieldset-aware selective write path.
- *
- * @param <T> opaque backend-native type token
+ * Validates include paths and traverses domain graphs using the writer's configured mappings.
+ * Visit, identity, and output state is local to each {@link #collectIncluded} invocation.
  */
-public final class CompoundInclusionEngine<T> {
+public final class CompoundInclusionEngine {
 
   private static final String INCLUDE_PATH_CONTEXT = " in include path '";
   private static final String INCLUDE = "include";
 
-  private final InclusionBackend<T> backend;
+  private final DomainResourceWriter writer;
 
-  public CompoundInclusionEngine(InclusionBackend<T> backend) {
-    this.backend = Objects.requireNonNull(backend, "backend");
+  public CompoundInclusionEngine(DomainResourceWriter writer) {
+    this.writer = Objects.requireNonNull(writer, "writer");
   }
 
   /**
@@ -65,9 +51,9 @@ public final class CompoundInclusionEngine<T> {
    */
   public IncludedResourcesResult collectIncluded(
       List<?> primarySnapshot,
-      List<T> primaryTypes,
+      List<JavaType> primaryTypes,
       List<ResourceObject> primaryResources,
-      @Nullable T emptyPrimaryType,
+      @Nullable JavaType emptyPrimaryType,
       EffectiveRepresentation representation) {
     return collectIncluded(
         primarySnapshot, primaryTypes, primaryResources, emptyPrimaryType, representation, false);
@@ -86,9 +72,9 @@ public final class CompoundInclusionEngine<T> {
    */
   public IncludedResourcesResult collectIncluded(
       List<?> primarySnapshot,
-      List<T> primaryTypes,
+      List<JavaType> primaryTypes,
       List<ResourceObject> primaryResources,
-      @Nullable T emptyPrimaryType,
+      @Nullable JavaType emptyPrimaryType,
       EffectiveRepresentation representation,
       boolean allowIdentitylessRoots) {
     Objects.requireNonNull(primarySnapshot, "primarySnapshot");
@@ -107,12 +93,13 @@ public final class CompoundInclusionEngine<T> {
           representation.selection().includeRequested() ? List.of() : null, Set.of());
     }
 
-    List<T> validationTypes =
+    List<JavaType> validationTypes =
         primaryTypes.isEmpty() && emptyPrimaryType != null
             ? List.of(emptyPrimaryType)
             : primaryTypes;
-    List<T> distinctTypes = distinctTypesInOrder(validationTypes);
-    Map<IncludePath, Set<T>> referencePaths = preValidate(distinctTypes, representation, null);
+    List<JavaType> distinctTypes = validationTypes.stream().distinct().toList();
+    Map<IncludePath, Set<JavaType>> referencePaths =
+        preValidate(distinctTypes, representation, null);
 
     return new Traversal(
             representation,
@@ -124,29 +111,28 @@ public final class CompoundInclusionEngine<T> {
         .run();
   }
 
-  private static <T> List<T> distinctTypesInOrder(List<T> primaryTypes) {
-    return primaryTypes.stream().distinct().collect(Collectors.toCollection(ArrayList::new));
-  }
-
   /** Checks the paths without instances and returns their distinct mapped target types in order. */
-  public Set<T> validateDeclaredPaths(T primaryType, EffectiveRepresentation representation) {
-    Set<T> targets = new LinkedHashSet<>();
+  public Set<JavaType> validateDeclaredPaths(
+      JavaType primaryType, EffectiveRepresentation representation) {
+    Set<JavaType> targets = new LinkedHashSet<>();
     preValidate(List.of(primaryType), representation, targets);
     targets.remove(primaryType); // The caller has already checked the primary definition.
     targets.removeIf(type -> {
-      Class<?> raw = backend.rawClass(type);
+      Class<?> raw = type.getRawClass();
       return raw == ResourceIdentifier.class || RelationshipData.class.isAssignableFrom(raw);
     });
     return targets;
   }
 
-  private Map<IncludePath, Set<T>> preValidate(
-      List<T> distinctTypes, EffectiveRepresentation representation, @Nullable Set<T> targets) {
-    Map<IncludePath, Set<T>> referencePaths = new HashMap<>();
+  private Map<IncludePath, Set<JavaType>> preValidate(
+      List<JavaType> distinctTypes,
+      EffectiveRepresentation representation,
+      @Nullable Set<JavaType> targets) {
+    Map<IncludePath, Set<JavaType>> referencePaths = new HashMap<>();
     for (IncludePath path : representation.selection().includePaths()) {
       if (path.segments().size() > representation.policy().maxIncludeDepth()) {
         Class<?> resourceClass =
-            distinctTypes.isEmpty() ? null : backend.rawClass(distinctTypes.getFirst());
+            distinctTypes.isEmpty() ? null : distinctTypes.getFirst().getRawClass();
         // Include-path specification failures have no document member location; the dotted path
         // stays in the message per the mapping-location contract.
         throw JsonApiMappingException.forParameter(
@@ -158,7 +144,7 @@ public final class CompoundInclusionEngine<T> {
                 + ": "
                 + path.dotted());
       }
-      for (T resourceType : distinctTypes) {
+      for (JavaType resourceType : distinctTypes) {
         if (validatePathAgainstType(path, resourceType, representation, targets)) {
           referencePaths.computeIfAbsent(path, ignored -> new HashSet<>()).add(resourceType);
         }
@@ -169,18 +155,24 @@ public final class CompoundInclusionEngine<T> {
 
   private boolean validatePathAgainstType(
       IncludePath path,
-      T resourceType,
+      JavaType resourceType,
       EffectiveRepresentation representation,
-      @Nullable Set<T> targets) {
-    T currentType = resourceType;
+      @Nullable Set<JavaType> targets) {
+    JavaType currentType = resourceType;
     IncludePolicy policy = representation.policy().includePolicy();
     boolean referencePath = false;
     for (int i = 0; i < path.segments().size(); i++) {
       String segment = path.segments().get(i);
       String dottedThrough = path.dottedThrough(i);
-      requireIncludableRelationship(currentType, segment, dottedThrough, policy, null);
-      referencePath |= backend.referenceRelationship(currentType, segment);
-      currentType = backend.relatedType(currentType, segment, dottedThrough);
+      ResourceMapping owner = writer.mappingFor(currentType);
+      MappingProperty property =
+          requireIncludableRelationship(
+              owner, segment, dottedThrough, policy, currentType.getRawClass());
+      JavaType propertyType = property.type();
+      ResolvedReference reference =
+          resolveReference(MappingTypeSupport.referenceOccurrenceType(propertyType), property);
+      referencePath |= reference != null;
+      currentType = resolveRelatedType(currentType, propertyType, reference, dottedThrough);
       if (targets != null) {
         targets.add(currentType);
       }
@@ -188,58 +180,97 @@ public final class CompoundInclusionEngine<T> {
     return referencePath;
   }
 
-  private String requireIncludableRelationship(
-      T ownerType,
+  private static MappingProperty requireIncludableRelationship(
+      ResourceMapping owner,
       String segment,
       String path,
       IncludePolicy policy,
-      @Nullable Class<?> domainClass) {
-    String wireType = backend.resourceType(ownerType);
-    if (!backend.hasRelationship(ownerType, segment)) {
-      throw unknownRelationship(ownerType, wireType, segment, path);
+      Class<?> domainClass) {
+    String wireType = owner.resourceType();
+    for (MappingProperty property : owner.relationships()) {
+      if (!property.jsonapiName().equals(segment)) {
+        continue;
+      }
+      if (!policy.allows(wireType, segment)) {
+        throw JsonApiMappingException.forParameter(
+            MappingDiagnostic.DENIED_RELATIONSHIP_INCLUDE,
+            domainClass,
+            INCLUDE,
+            "Include denied for " + wireType + "." + segment + INCLUDE_PATH_CONTEXT + path + "'");
+      }
+      return property;
     }
-    if (!policy.allows(wireType, segment)) {
-      throw JsonApiMappingException.forParameter(
-          MappingDiagnostic.DENIED_RELATIONSHIP_INCLUDE,
-          domainClass == null ? backend.rawClass(ownerType) : domainClass,
-          INCLUDE,
-          "Include denied for " + wireType + "." + segment + INCLUDE_PATH_CONTEXT + path + "'");
-    }
-    return wireType;
-  }
-
-  private JsonApiMappingException unknownRelationship(
-      T ownerType, String resourceType, String segment, String dottedThrough) {
-    return JsonApiMappingException.forParameter(
+    throw JsonApiMappingException.forParameter(
         MappingDiagnostic.INVALID_INCLUDE_PATH,
-        backend.rawClass(ownerType),
+        owner.domainType().getRawClass(),
         INCLUDE,
         "Unknown relationship '"
             + segment
             + "' on "
-            + resourceType
+            + wireType
             + INCLUDE_PATH_CONTEXT
-            + dottedThrough
+            + path
             + "'");
+  }
+
+  private record ResolvedReference(
+      ResourceReferenceType type, String wireType, MappingLocation location) {}
+
+  private @Nullable ResolvedReference resolveReference(
+      @Nullable JavaType referenceType, MappingProperty property) {
+    if (referenceType == null) {
+      return null;
+    }
+    MappingLocation location = ResolvedTypeSupport.location(property);
+    ResourceReferenceType reference = ResourceReferenceType.resolve(referenceType, location);
+    return new ResolvedReference(
+        reference, writer.referenceWireType(reference, location), location);
+  }
+
+  private static JavaType resolveRelatedType(
+      JavaType ownerType,
+      JavaType propertyType,
+      @Nullable ResolvedReference reference,
+      String dottedPath) {
+    if (reference != null) {
+      return reference.type().resource();
+    }
+    JavaType relatedType = MappingTypeSupport.unwrapOptionalType(propertyType);
+    if (MappingTypeSupport.isToManyType(relatedType)) {
+      JavaType contentType = MappingTypeSupport.resolveContentType(relatedType);
+      if (contentType == null) {
+        throw JsonApiMappingException.withoutLocation(
+            MappingDiagnostic.UNSUPPORTED_RELATIONSHIP_COLLECTION_TYPE,
+            ownerType.getRawClass(),
+            "Cannot resolve collection content type for include path '" + dottedPath + "'");
+      }
+      relatedType = MappingTypeSupport.unwrapOptionalType(contentType);
+    }
+    JavaType linkageType = MappingTypeSupport.linkageJavaType(relatedType);
+    if (linkageType != null) {
+      return MappingTypeSupport.unwrapOptionalType(
+          MappingTypeSupport.linkageTargetType(linkageType));
+    }
+    return relatedType;
   }
 
   private final class Traversal {
     private final EffectiveRepresentation representation;
     private final List<?> primarySnapshot;
-    private final List<T> primaryTypes;
+    private final List<JavaType> primaryTypes;
     private final List<ResourceObject> primaryResources;
     private final boolean allowIdentitylessRoots;
     private final CompoundInclusionState state;
-    private final Map<VisitKey<T>, Set<Object>> visited = new HashMap<>();
-    private final Map<IncludePath, Set<T>> referencePaths;
+    private final Map<VisitKey, Set<Object>> visited = new HashMap<>();
+    private final Map<IncludePath, Set<JavaType>> referencePaths;
 
     Traversal(
         EffectiveRepresentation representation,
         List<?> primarySnapshot,
-        List<T> primaryTypes,
+        List<JavaType> primaryTypes,
         List<ResourceObject> primaryResources,
         boolean allowIdentitylessRoots,
-        Map<IncludePath, Set<T>> referencePaths) {
+        Map<IncludePath, Set<JavaType>> referencePaths) {
       this.representation = representation;
       this.primarySnapshot = primarySnapshot;
       this.primaryTypes = primaryTypes;
@@ -257,7 +288,7 @@ public final class CompoundInclusionEngine<T> {
       List<IncludePath> paths = representation.selection().includePaths();
       for (int primaryIndex = 0; primaryIndex < primarySnapshot.size(); primaryIndex++) {
         Object primaryDomain = primarySnapshot.get(primaryIndex);
-        T primaryType = primaryTypes.get(primaryIndex);
+        JavaType primaryType = primaryTypes.get(primaryIndex);
         for (int pathIndex = 0; pathIndex < paths.size(); pathIndex++) {
           walkPath(primaryDomain, primaryType, paths.get(pathIndex), pathIndex);
         }
@@ -265,21 +296,22 @@ public final class CompoundInclusionEngine<T> {
       return state.result();
     }
 
-    private void walkPath(Object primaryDomain, T primaryType, IncludePath path, int pathIndex) {
+    private void walkPath(
+        Object primaryDomain, JavaType primaryType, IncludePath path, int pathIndex) {
       boolean checkOccurrences = referencePaths.getOrDefault(path, Set.of()).contains(primaryType);
-      Queue<DomainAtSegment<T>> queue = new ArrayDeque<>();
-      queue.add(new DomainAtSegment<>(primaryDomain, primaryType, 0, true));
+      Queue<DomainAtSegment> queue = new ArrayDeque<>();
+      queue.add(new DomainAtSegment(primaryDomain, primaryType, 0, true));
       while (!queue.isEmpty()) {
         processSegment(queue.remove(), path, pathIndex, checkOccurrences, queue);
       }
     }
 
     private void processSegment(
-        DomainAtSegment<T> current,
+        DomainAtSegment current,
         IncludePath path,
         int pathIndex,
         boolean checkOccurrences,
-        Queue<DomainAtSegment<T>> queue) {
+        Queue<DomainAtSegment> queue) {
       Set<Object> occurrences = visitedOccurrences(current, pathIndex, checkOccurrences);
       if (occurrences == null) {
         return;
@@ -292,29 +324,27 @@ public final class CompoundInclusionEngine<T> {
     }
 
     private void followRelationship(
-        DomainAtSegment<T> current,
-        IncludePath path,
-        boolean include,
-        Queue<DomainAtSegment<T>> queue) {
+        DomainAtSegment current, IncludePath path, boolean include, Queue<DomainAtSegment> queue) {
       Object domain = current.domain();
-      T declaredType = current.declaredType();
+      JavaType declaredType = current.declaredType();
 
       String segment = path.segments().get(current.segmentIndex());
       String dottedThrough = path.dottedThrough(current.segmentIndex());
-      String mappedResourceType =
+      ResourceMapping owner = writer.mappingFor(declaredType);
+      MappingProperty property =
           requireIncludableRelationship(
-              declaredType,
+              owner,
               segment,
               dottedThrough,
               representation.policy().includePolicy(),
               domain.getClass());
-
-      boolean referenceRelationship = backend.referenceRelationship(declaredType, segment);
+      JavaType propertyType = property.type();
+      JavaType referenceType = MappingTypeSupport.referenceOccurrenceType(propertyType);
       List<Object> related =
           relatedDomainObjects(
-              backend.relationshipValue(domain, declaredType, segment),
-              backend.relationshipToMany(declaredType, segment),
-              referenceRelationship,
+              writer.readRelationshipValue(domain, property),
+              MappingTypeSupport.isToManyType(MappingTypeSupport.unwrapOptionalType(propertyType)),
+              referenceType != null,
               segment,
               dottedThrough);
       int nextSegment = current.segmentIndex() + 1;
@@ -322,101 +352,99 @@ public final class CompoundInclusionEngine<T> {
       if (!include && !hasNext) {
         return;
       }
-      T relatedType = backend.relatedType(declaredType, segment, dottedThrough);
+      ResolvedReference reference = resolveReference(referenceType, property);
+      JavaType relatedType =
+          resolveRelatedType(declaredType, propertyType, reference, dottedThrough);
       // When the owning resource's fieldset omits this segment, the traversed relationship is
       // absent from its wire representation while inclusion still follows it; resources reached
       // through such an edge legitimately lack inbound linkage in the produced document.
-      List<String> ownerFields = representation.fieldsFor(mappedResourceType);
+      List<String> ownerFields = representation.fieldsFor(owner.resourceType());
       boolean edgeOmittedByFieldset = ownerFields != null && !ownerFields.contains(segment);
       for (Object relatedDomain : related) {
-        if (referenceRelationship && !backend.rawClass(relatedType).isInstance(relatedDomain)) {
+        if (reference != null && !relatedType.getRawClass().isInstance(relatedDomain)) {
           throw new JsonApiMappingException(
               MappingDiagnostic.UNSUPPORTED_RELATIONSHIP_VALUE,
               relatedDomain.getClass(),
-              relationshipDataLocation(segment),
+              reference.location(),
               "Resource does not match the declared reference target for include '"
                   + dottedThrough
                   + "'");
         }
-        T effectiveType = backend.effectiveType(relatedDomain, relatedType);
+        JavaType effectiveType = writer.effectiveType(relatedDomain, relatedType);
         if (include) {
-          ResourceIdentifier identifier =
-              referenceRelationship
-                  ? backend.relatedIdentifier(relatedDomain, effectiveType, declaredType, segment)
-                  : backend.identifier(relatedDomain, effectiveType);
           includeRelated(
-              relatedDomain, effectiveType, identifier, edgeOmittedByFieldset, dottedThrough);
+              relatedDomain, effectiveType, reference, edgeOmittedByFieldset, dottedThrough);
         }
         if (hasNext) {
-          queue.add(new DomainAtSegment<>(relatedDomain, effectiveType, nextSegment, include));
+          queue.add(new DomainAtSegment(relatedDomain, effectiveType, nextSegment, include));
         }
       }
     }
 
     private @Nullable Set<Object> visitedOccurrences(
-        DomainAtSegment<T> current, int pathIndex, boolean checkOccurrences) {
+        DomainAtSegment current, int pathIndex, boolean checkOccurrences) {
       Object domain = current.domain();
-      T declaredType = current.declaredType();
+      JavaType declaredType = current.declaredType();
       int segment = current.segmentIndex();
       ResourceIdentity identity = null;
       if (current.include()) {
         if (isLenientRoot(domain, declaredType, segment)) {
           return new HashSet<>();
         }
-        identity = identityOf(domain, declaredType);
+        identity = state.preferredIdentity(writer.extractIdentifier(domain, declaredType));
         if (identity == null) {
           return null;
         }
       }
       // A null key identity marks descendants scanned only for materialization; they cannot
       // consume a later output visit, and do not need to resolve a wire identity.
-      VisitKey<T> key =
-          new VisitKey<>(identity, declaredType, pathIndex, segment, checkOccurrences);
+      VisitKey key = new VisitKey(identity, declaredType, pathIndex, segment, checkOccurrences);
       return visited.computeIfAbsent(
           key, ignored -> Collections.newSetFromMap(new IdentityHashMap<>(1)));
     }
 
     private void includeRelated(
         Object domain,
-        T type,
-        ResourceIdentifier identifier,
+        JavaType type,
+        @Nullable ResolvedReference reference,
         boolean omittedByFieldset,
         String path) {
+      ResourceIdentifier identifier =
+          reference == null
+              ? writer.extractIdentifier(domain, type)
+              : writer.materializedReferenceIdentifier(
+                  domain, type, reference.type(), reference.wireType(), reference.location());
       // A related occurrence matching a primary under any id/lid alias is already emitted.
       if (!state.matchesPrimary(identifier)) {
         if (omittedByFieldset) {
           state.addLinkageExemption(identifier);
         }
-        state.offerIncluded(backend.render(domain, type, representation), path);
+        state.offerIncluded(writer.toResource(domain, type, representation), path);
       }
-    }
-
-    private @Nullable ResourceIdentity identityOf(Object domain, T declaredType) {
-      return state.preferredIdentity(backend.identifier(domain, declaredType));
     }
 
     /**
      * Returns {@code true} for a create-request primary root carrying no wire identity. Only the
      * traversal roots (segment zero) qualify, and only when the invocation allows identity-less
      * roots; such a root is enqueued exactly once per path, so visit-key dedup is vacuous for it.
-     * Present-but-unconvertible identity values still fail through the backend exactly as on the
+     * Present-but-unconvertible identity values still fail through the writer exactly as on the
      * strict path.
      */
-    private boolean isLenientRoot(Object domain, T declaredType, int segmentIndex) {
+    private boolean isLenientRoot(Object domain, JavaType declaredType, int segmentIndex) {
       return allowIdentitylessRoots
           && segmentIndex == 0
-          && !backend.hasIdentity(domain, declaredType);
+          && !writer.hasIdentity(domain, declaredType);
     }
   }
 
   /**
    * Normalizes one already-read relationship value into includable domain objects. Related-value
-   * failures run before {@link InclusionBackend#relatedType} so an unsupported to-many container
-   * keeps that precedence.
+   * failures run before target type resolution so an unsupported to-many container keeps that
+   * precedence.
    */
   private static List<Object> relatedDomainObjects(
       @Nullable Object raw, boolean toMany, boolean reference, String segment, String path) {
-    Object value = unwrapOptional(raw);
+    Object value = DomainResourceWriter.unwrapOptional(raw);
     if (toMany) {
       if (value == null) {
         return List.of();
@@ -425,7 +453,12 @@ public final class CompoundInclusionEngine<T> {
       List<Object> domainObjects = new ArrayList<>();
       for (Object item : items) {
         Object unwrapped =
-            inclusionTarget(unwrapOptional(item), reference, segment, path, domainObjects.size());
+            inclusionTarget(
+                DomainResourceWriter.unwrapOptional(item),
+                reference,
+                segment,
+                path,
+                domainObjects.size());
         if (unwrapped != null && isIncludableDomainObject(unwrapped)) {
           domainObjects.add(unwrapped);
         }
@@ -476,19 +509,12 @@ public final class CompoundInclusionEngine<T> {
         && !(value instanceof RelationshipLinkage<?, ?>);
   }
 
-  private static @Nullable Object unwrapOptional(@Nullable Object value) {
-    if (value instanceof Optional<?> optional) {
-      return optional.orElse(null);
-    }
-    return value;
-  }
+  private record DomainAtSegment(
+      Object domain, JavaType declaredType, int segmentIndex, boolean include) {}
 
-  private record DomainAtSegment<T>(
-      Object domain, T declaredType, int segmentIndex, boolean include) {}
-
-  private record VisitKey<T>(
+  private record VisitKey(
       @Nullable ResourceIdentity identity,
-      T declaredType,
+      JavaType declaredType,
       int pathIndex,
       int segmentIndex,
       boolean checkOccurrences) {}

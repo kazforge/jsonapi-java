@@ -281,6 +281,23 @@ class ResourceReferenceSpec extends Specification {
     failure.propertyPath() == "/relationships/author/data/lid"
   }
 
+  def "sparse inclusion checks each materialized reference against the declared relationship"() {
+    given:
+    def article = new Article("1", null, [
+      available(person(ADA, "Ada")),
+      available(new Person(BEA, "local", "Bea", null))
+    ])
+    def selection = RepresentationSelection.builder().fields("articles").include("reviewers").build()
+
+    when:
+    api.resources().writeOne(article, ResourceWriteOptions.defaults().withSelection(selection))
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.UNSUPPORTED_RELATIONSHIP_VALUE
+    failure.propertyPath() == "/relationships/reviewers/data/lid"
+  }
+
   def "nested requests use the declared resource type and deduplicate materialized resources"() {
     given:
     def bea = available(person(BEA, "Bea"))

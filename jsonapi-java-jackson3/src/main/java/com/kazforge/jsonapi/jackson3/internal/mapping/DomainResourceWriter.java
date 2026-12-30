@@ -196,20 +196,10 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
     return basicWriter.identifier(resource, declaredType);
   }
 
-  /** Reads the mapped id role for inclusion identity checks; not linkage construction. */
-  @Nullable String extractId(Object resource, JavaType declaredType) {
-    return basicWriter.extractId(resource, declaredType);
-  }
-
-  /** Reads the mapped local-id role for inclusion identity checks; not linkage construction. */
-  @Nullable String extractLocalId(Object resource, JavaType declaredType) {
-    return basicWriter.extractLocalId(resource, declaredType);
-  }
-
   /** Returns whether the domain object currently carries either an id or local-id value. */
   boolean hasIdentity(Object resource, JavaType declaredType) {
-    return extractId(resource, declaredType) != null
-        || extractLocalId(resource, declaredType) != null;
+    return basicWriter.extractId(resource, declaredType) != null
+        || basicWriter.extractLocalId(resource, declaredType) != null;
   }
 
   /** Resolves the cached mapping definition for a complete declared type. */
