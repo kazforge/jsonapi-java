@@ -63,7 +63,7 @@ jobs:
       github.event_name == 'push' &&
       needs.java-ci.outputs.snapshot == 'true' &&
       needs.release-please.outputs.release_created != 'true'
-    uses: ./.github/workflows/snapshots.yml
+    uses: kazforge/github-workflows/.github/workflows/publish-snapshots.yml@17f0e4c690efbf2cbaec6faff7167f85f3ffa875 # v0.2.0
     permissions:
       contents: read
       pull-requests: read
