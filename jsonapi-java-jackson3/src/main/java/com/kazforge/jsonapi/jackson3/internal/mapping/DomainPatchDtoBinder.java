@@ -117,27 +117,7 @@ public final class DomainPatchDtoBinder
         || !definition.relationshipMetaProperties().isEmpty()) {
       return Optional.empty();
     }
-    var attributes = new ArrayList<ResourceDescription.Attribute>();
-    for (var attribute : definition.attributes()) {
-      if (!attribute.bindable()) {
-        continue;
-      }
-      var payload =
-          attribute.patchPresence()
-              ? structuredBinder.patchPresenceInner(attribute.declaredType())
-              : attribute.declaredType();
-      attributes.add(
-          new ResourceDescription.Attribute(
-              attribute.jsonapiName(),
-              attribute.logicalName(),
-              payload.getRawClass(),
-              attribute.patchPresence()
-                  ? ResourceDescription.Omission.TRACKED
-                  : ResourceDescription.Omission.JAVA_NULL,
-              structuredBinder.acceptsNull(attribute.declaredType())
-                  ? ResourceDescription.ExplicitNull.ACCEPTED
-                  : ResourceDescription.ExplicitNull.REJECTED));
-    }
+    var attributes = describeAttributes(definition.attributes());
     var relationships = new ArrayList<ResourceDescription.Linkage>();
     for (var relationship : definition.relationships()) {
       if (!relationship.bindable()) {
@@ -170,6 +150,32 @@ public final class DomainPatchDtoBinder
             relationships,
             new ResourceDescription.Identifier(
                 identifier.logicalName(), identifier.declaredType().getRawClass())));
+  }
+
+  private List<ResourceDescription.Attribute> describeAttributes(
+      List<TypedPatchProperty<ReadMappingProperty, JavaType>> properties) {
+    var attributes = new ArrayList<ResourceDescription.Attribute>();
+    for (var attribute : properties) {
+      if (!attribute.bindable()) {
+        continue;
+      }
+      var payload =
+          attribute.patchPresence()
+              ? structuredBinder.patchPresenceInner(attribute.declaredType())
+              : attribute.declaredType();
+      attributes.add(
+          new ResourceDescription.Attribute(
+              attribute.jsonapiName(),
+              attribute.logicalName(),
+              payload.getRawClass(),
+              attribute.patchPresence()
+                  ? ResourceDescription.Omission.TRACKED
+                  : ResourceDescription.Omission.JAVA_NULL,
+              structuredBinder.acceptsNull(attribute.declaredType())
+                  ? ResourceDescription.ExplicitNull.ACCEPTED
+                  : ResourceDescription.ExplicitNull.REJECTED));
+    }
+    return attributes;
   }
 
   /** Projects the deserialization-oriented mapping of {@code targetType} into the typed shape. */

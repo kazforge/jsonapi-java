@@ -2,6 +2,7 @@ package com.kazforge.jsonapi.jackson3.internal.mapping;
 
 import com.kazforge.jsonapi.core.model.Attributes;
 import com.kazforge.jsonapi.core.model.JsonApiMembers;
+import com.kazforge.jsonapi.core.model.Meta;
 import com.kazforge.jsonapi.core.model.Relationship;
 import com.kazforge.jsonapi.core.model.RelationshipData;
 import com.kazforge.jsonapi.core.model.Relationships;
@@ -240,33 +241,25 @@ final class TypedPatchBinder<P, T> {
       Class<?> rawType) {
     Relationships relationships = resource.relationships();
     Map<String, Relationship> supplied =
-        relationships == null ? null : relationships.relationships();
+        relationships == null ? Map.of() : relationships.relationships();
     Map<String, TypedPatchProperty<P, T>> byJsonapiName = byJsonapiName(definition.relationships());
-    if (supplied != null) {
-      for (String name : supplied.keySet()) {
-        if (!byJsonapiName.containsKey(name)) {
-          throw unknownPatchMember(
-              rawType, RELATIONSHIPS_LOCATION.append(name), "relationship", name);
-        }
+    for (String name : supplied.keySet()) {
+      if (!byJsonapiName.containsKey(name)) {
+        throw unknownPatchMember(
+            rawType, RELATIONSHIPS_LOCATION.append(name), "relationship", name);
       }
     }
     for (TypedPatchProperty<P, T> property : definition.relationships()) {
-      Relationship relationship = supplied == null ? null : supplied.get(property.jsonapiName());
+      Relationship relationship = supplied.get(property.jsonapiName());
       RelationshipData data = relationship == null ? null : relationship.data();
       if (!shouldBind(property, data != null, rawType)) {
         continue;
       }
-      if (data == null) {
-        // Omitted, or a supplied mapped relationship lacking data (only reachable on the
-        // non-revalidating fromDocument path): bind as Omitted, mirroring the low-level skip.
-        properties.put(
-            property.externalName(),
-            typedMemberBinder.marker(property.declaredType(), false, null));
-        continue;
-      }
-      Object value = backend.convertRelationship(property, data);
+      // Missing data on the non-revalidating path is omission. Null linkage is supplied data.
+      Object value = data == null ? null : backend.convertRelationship(property, data);
       properties.put(
-          property.externalName(), typedMemberBinder.marker(property.declaredType(), true, value));
+          property.externalName(),
+          typedMemberBinder.marker(property.declaredType(), data != null, value));
     }
   }
 
@@ -286,19 +279,7 @@ final class TypedPatchBinder<P, T> {
       }
       return;
     }
-    if (!shouldBind(property, resource.meta() != null, rawType)) {
-      return;
-    }
-    if (resource.meta() == null) {
-      properties.put(
-          property.externalName(), typedMemberBinder.marker(property.declaredType(), false, null));
-      return;
-    }
-    Object value =
-        typedMemberBinder.typedMemberValue(
-            resource.meta().members(), property.declaredType(), resourceMetaLocation(), rawType);
-    properties.put(
-        property.externalName(), typedMemberBinder.marker(property.declaredType(), true, value));
+    bindMeta(property, resource.meta(), properties, rawType);
   }
 
   /**
@@ -314,42 +295,44 @@ final class TypedPatchBinder<P, T> {
       Class<?> rawType) {
     Relationships relationships = resource.relationships();
     Map<String, Relationship> supplied =
-        relationships == null ? null : relationships.relationships();
+        relationships == null ? Map.of() : relationships.relationships();
     Map<String, TypedPatchProperty<P, T>> metaByTarget =
         byTarget(definition.relationshipMetaProperties());
-    if (supplied != null) {
-      for (Map.Entry<String, Relationship> entry : supplied.entrySet()) {
-        Relationship relationship = entry.getValue();
-        if (relationship.data() != null
-            && relationship.meta() != null
-            && !metaByTarget.containsKey(entry.getKey())) {
-          throw unknownPatchMember(
-              rawType,
-              relationshipMetaLocation(entry.getKey()),
-              "relationship meta",
-              entry.getKey());
-        }
+    for (Map.Entry<String, Relationship> entry : supplied.entrySet()) {
+      Relationship relationship = entry.getValue();
+      if (relationship.data() != null
+          && relationship.meta() != null
+          && !metaByTarget.containsKey(entry.getKey())) {
+        throw unknownPatchMember(
+            rawType, relationshipMetaLocation(entry.getKey()), "relationship meta", entry.getKey());
       }
     }
     for (TypedPatchProperty<P, T> property : definition.relationshipMetaProperties()) {
-      Relationship relationship = supplied == null ? null : supplied.get(property.jsonapiName());
+      Relationship relationship = supplied.get(property.jsonapiName());
       var meta = relationship == null || relationship.data() == null ? null : relationship.meta();
-      if (!shouldBind(property, meta != null, rawType)) {
-        continue;
-      }
-      if (meta == null) {
-        properties.put(
-            property.externalName(),
-            typedMemberBinder.marker(property.declaredType(), false, null));
-        continue;
-      }
-      MappingLocation location = relationshipMetaLocation(property.jsonapiName());
-      Object value =
-          typedMemberBinder.typedMemberValue(
-              meta.members(), property.declaredType(), location, rawType);
-      properties.put(
-          property.externalName(), typedMemberBinder.marker(property.declaredType(), true, value));
+      bindMeta(property, meta, properties, rawType);
     }
+  }
+
+  private void bindMeta(
+      TypedPatchProperty<P, T> property,
+      @Nullable Meta meta,
+      Map<String, @Nullable Object> properties,
+      Class<?> rawType) {
+    if (!shouldBind(property, meta != null, rawType)) {
+      return;
+    }
+    Object value =
+        meta == null
+            ? null
+            : typedMemberBinder.typedMemberValue(
+                meta.members(),
+                property.declaredType(),
+                ResolvedTypeSupport.location(property),
+                rawType);
+    properties.put(
+        property.externalName(),
+        typedMemberBinder.marker(property.declaredType(), meta != null, value));
   }
 
   private static <P, T> Map<String, TypedPatchProperty<P, T>> byJsonapiName(
