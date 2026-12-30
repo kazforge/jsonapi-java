@@ -109,7 +109,7 @@ public final class DomainPatchDtoBinder
   public Optional<ResourceDescription> describe(JavaType type) {
     ReadResourceMapping mapping = cache.resolveRead(type);
     var definition = definition(mapping, type);
-    binder.validatePatchDtoDeclaration(definition, type.getRawClass(), type);
+    binder.validatePatchDtoDeclaration(definition, type.getRawClass());
     var identifier = definition.identifier();
     if (identifier == null
         || mapping.localIdProperty() != null
@@ -319,7 +319,7 @@ public final class DomainPatchDtoBinder
 
   @Override
   public boolean acceptsOrdinaryAttribute(
-      JavaType targetType, TypedPatchProperty<ReadMappingProperty, JavaType> property) {
+      TypedPatchProperty<ReadMappingProperty, JavaType> property) {
     return structuredBinder.ordinaryReference(property.declaredType());
   }
 

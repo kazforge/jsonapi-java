@@ -136,7 +136,7 @@ final class StructuredValueBinder
   @Override
   public @Nullable StructuredShape<JavaType> shapeOf(JavaType type) {
     DeserializationConfig config = mapper.deserializationConfig();
-    CacheKey key = new CacheKey(type, configHash(config));
+    CacheKey key = new CacheKey(type, MappingDefinitionCache.configHash(config));
     StructuredShape<JavaType> cached = shapeCache.get(key);
     if (cached != null) {
       return cached == NO_SHAPE ? null : cached;
@@ -448,16 +448,6 @@ final class StructuredValueBinder
       while (inner instanceof Optional<?> optional) inner = optional.orElse(null);
       return inner;
     }
-  }
-
-  private static int configHash(DeserializationConfig config) {
-    int result =
-        config.getPropertyNamingStrategy() != null
-            ? config.getPropertyNamingStrategy().hashCode()
-            : 0;
-    result = 31 * result + config.getDefaultVisibilityChecker().hashCode();
-    Class<?> activeView = config.getActiveView();
-    return 31 * result + (activeView == null ? 0 : activeView.hashCode());
   }
 
   /**

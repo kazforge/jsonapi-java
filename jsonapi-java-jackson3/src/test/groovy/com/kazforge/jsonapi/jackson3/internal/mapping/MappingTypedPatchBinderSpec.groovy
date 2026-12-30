@@ -260,7 +260,7 @@ class MappingTypedPatchBinderSpec extends Specification {
     }
 
     @Override
-    boolean acceptsOrdinaryAttribute(String type, TypedPatchProperty<String, String> property) {
+    boolean acceptsOrdinaryAttribute(TypedPatchProperty<String, String> property) {
       false
     }
 
