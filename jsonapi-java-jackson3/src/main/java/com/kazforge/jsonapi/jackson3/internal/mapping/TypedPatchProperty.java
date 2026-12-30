@@ -14,7 +14,7 @@ import org.jspecify.annotations.NullMarked;
  * {@code @JsonDeserialize}/{@code @JsonSerialize} customization is present. For whole-meta members,
  * {@code validMetaTarget} records the adapter's resolved Bean/Map/Object target verdict. {@code
  * bindable} is false for a member whose declaration has no effective deserialization target; the
- * shared binder rejects supplied non-bindable attributes with the non-deserializable diagnostic at
+ * shared binder rejects supplied non-bindable members with the non-deserializable diagnostic at
  * their wire location, while omission stays valid. All four are native facts; the shared binder
  * owns the policy that consumes them.
  *
@@ -32,23 +32,12 @@ record TypedPatchProperty<P, T>(
     boolean patchPresence,
     boolean wrapperCustomization,
     boolean validMetaTarget,
-    boolean bindable) {
+    boolean bindable)
+    implements SemanticPropertyCarrier {
 
   public TypedPatchProperty {
     Objects.requireNonNull(token, "token");
     Objects.requireNonNull(metadata, "metadata");
     Objects.requireNonNull(declaredType, "declaredType");
-  }
-
-  public String logicalName() {
-    return metadata.logicalName();
-  }
-
-  public String externalName() {
-    return metadata.externalName();
-  }
-
-  public String jsonapiName() {
-    return metadata.jsonapiName();
   }
 }

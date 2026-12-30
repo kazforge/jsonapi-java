@@ -26,11 +26,10 @@ import org.jspecify.annotations.Nullable;
  * relationship meta, then handoff to native DTO construction. The preflight covers the complete
  * typed declaration before identity is required or any supplied member is bound. Supplied unknown
  * members fail with {@link MappingDiagnostic#UNKNOWN_PATCH_MEMBER} at their escaped supplied wire
- * name. A supplied attribute without an effective deserialization target fails with {@link
- * MappingDiagnostic#NON_DESERIALIZABLE_PROPERTY} at its attribute path, whether it is plain or
- * presence-wrapped; omitting it stays valid. Omitted attributes bind to null or {@code
- * PatchPresence.omitted()}. Relationship meta participates only when the relationship carries
- * {@code data}; document {@code included} is never read.
+ * name. A supplied member without an effective deserialization target fails with {@link
+ * MappingDiagnostic#NON_DESERIALIZABLE_PROPERTY} at its wire path. Omitting it stays valid. Omitted
+ * attributes bind to null or {@code PatchPresence.omitted()}. Relationship meta participates only
+ * when the relationship carries {@code data}; document {@code included} is never read.
  *
  * <p>Native mechanics stay backend-owned and are reached through {@link TypedPatchBackend}:
  * declared relationship-linkage identifier-meta target validation, wire-identifier parsing,
@@ -214,10 +213,7 @@ final class TypedPatchBinder<P, T> {
             : Scope.CHECK_REPLACEMENTS;
     for (TypedPatchProperty<P, T> property : definition.attributes()) {
       boolean present = supplied.containsKey(property.jsonapiName());
-      if (!property.bindable()) {
-        if (present) {
-          throw nonDeserializableAttribute(property, rawType);
-        }
+      if (!shouldBind(property, present, rawType)) {
         continue;
       }
       Object value =
@@ -257,6 +253,9 @@ final class TypedPatchBinder<P, T> {
     for (TypedPatchProperty<P, T> property : definition.relationships()) {
       Relationship relationship = supplied == null ? null : supplied.get(property.jsonapiName());
       RelationshipData data = relationship == null ? null : relationship.data();
+      if (!shouldBind(property, data != null, rawType)) {
+        continue;
+      }
       if (data == null) {
         // Omitted, or a supplied mapped relationship lacking data (only reachable on the
         // non-revalidating fromDocument path): bind as Omitted, mirroring the low-level skip.
@@ -285,6 +284,9 @@ final class TypedPatchBinder<P, T> {
       if (resource.meta() != null) {
         throw unknownPatchMember(rawType, resourceMetaLocation(), "meta", JsonApiMembers.META);
       }
+      return;
+    }
+    if (!shouldBind(property, resource.meta() != null, rawType)) {
       return;
     }
     if (resource.meta() == null) {
@@ -331,7 +333,11 @@ final class TypedPatchBinder<P, T> {
     }
     for (TypedPatchProperty<P, T> property : definition.relationshipMetaProperties()) {
       Relationship relationship = supplied == null ? null : supplied.get(property.jsonapiName());
-      if (relationship == null || relationship.data() == null || relationship.meta() == null) {
+      var meta = relationship == null || relationship.data() == null ? null : relationship.meta();
+      if (!shouldBind(property, meta != null, rawType)) {
+        continue;
+      }
+      if (meta == null) {
         properties.put(
             property.externalName(),
             typedMemberBinder.marker(property.declaredType(), false, null));
@@ -340,7 +346,7 @@ final class TypedPatchBinder<P, T> {
       MappingLocation location = relationshipMetaLocation(property.jsonapiName());
       Object value =
           typedMemberBinder.typedMemberValue(
-              relationship.meta().members(), property.declaredType(), location, rawType);
+              meta.members(), property.declaredType(), location, rawType);
       properties.put(
           property.externalName(), typedMemberBinder.marker(property.declaredType(), true, value));
     }
@@ -383,10 +389,16 @@ final class TypedPatchBinder<P, T> {
         "Unknown supplied " + kind + " '" + name + "' for PATCH DTO " + rawType.getName());
   }
 
-  private static <P, T> JsonApiMappingException nonDeserializableAttribute(
-      TypedPatchProperty<P, T> property, Class<?> rawType) {
-    MappingLocation location = attributeLocation(property);
-    return new JsonApiMappingException(
+  private static boolean shouldBind(
+      TypedPatchProperty<?, ?> property, boolean present, Class<?> rawType) {
+    if (property.bindable()) {
+      return true;
+    }
+    if (!present) {
+      return false;
+    }
+    MappingLocation location = ResolvedTypeSupport.location(property);
+    throw new JsonApiMappingException(
         MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY,
         rawType,
         location,
