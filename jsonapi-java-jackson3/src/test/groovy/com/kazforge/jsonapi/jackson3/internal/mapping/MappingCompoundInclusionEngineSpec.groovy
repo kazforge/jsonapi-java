@@ -1,18 +1,17 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping
 
-import com.fasterxml.jackson.annotation.JsonIgnore
-import com.kazforge.jsonapi.annotation.JsonApiId
-import com.kazforge.jsonapi.annotation.JsonApiLocalId
-import com.kazforge.jsonapi.annotation.JsonApiRelationship
-import com.kazforge.jsonapi.annotation.JsonApiResource
 import com.kazforge.jsonapi.core.model.ResourceIdentifier
 import com.kazforge.jsonapi.core.model.ResourceIdentity
 import com.kazforge.jsonapi.core.model.ResourceObject
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
-import com.kazforge.jsonapi.fixtures.compoundwrite.BaseComment
+import com.kazforge.jsonapi.fixtures.compoundwrite.HiddenAuthorComment
+import com.kazforge.jsonapi.fixtures.compoundwrite.InclusionNode
+import com.kazforge.jsonapi.fixtures.compoundwrite.IterableCommentArticle
 import com.kazforge.jsonapi.fixtures.compoundwrite.ModeratedComment
+import com.kazforge.jsonapi.fixtures.compoundwrite.OptionalLinkageArticle
 import com.kazforge.jsonapi.fixtures.compoundwrite.PolymorphicArticle
+import com.kazforge.jsonapi.fixtures.compoundwrite.PrimitiveArrayArticle
 import com.kazforge.jsonapi.fixtures.domainwrite.Article
 import com.kazforge.jsonapi.fixtures.domainwrite.Comment
 import com.kazforge.jsonapi.fixtures.domainwrite.Person
@@ -153,7 +152,7 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   def "surfaces native related-type failures with the dotted include path"() {
     when:
-    engine.validateDeclaredPaths(mapper.constructType(IterableOwner), representation(['comments']))
+    engine.validateDeclaredPaths(mapper.constructType(IterableCommentArticle), representation(['comments']))
 
     then:
     def exception = thrown(JsonApiMappingException)
@@ -163,7 +162,7 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   def "decides policy before native related-type resolution"() {
     when:
-    engine.validateDeclaredPaths(mapper.constructType(IterableOwner),
+    engine.validateDeclaredPaths(mapper.constructType(IterableCommentArticle),
         representation(['comments'], IncludePolicy.denyAll()))
 
     then:
@@ -173,11 +172,12 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   def "rejects an unsupported to-many relationship value before related-type resolution"() {
     given:
-    def type = mapper.constructType(ArrayOwner)
+    def owner = new PrimitiveArrayArticle('1', [1] as int[])
+    def type = writer.inferredType(owner)
     def primary = ResourceObject.of('articles', '1')
 
     when:
-    engine.collectIncluded([new ArrayOwner()], [type], [primary], null, representation(['comments']))
+    engine.collectIncluded([owner], [type], [primary], null, representation(['comments']))
 
     then:
     def exception = thrown(JsonApiMappingException)
@@ -194,7 +194,7 @@ class MappingCompoundInclusionEngineSpec extends Specification {
       ResourceIdentifier.of('comments', 'c1'),
       new Comment('c2', null, null)
     ]
-    def owner = new WrappedOwner(author: Optional.of(author), comments: comments)
+    def owner = new OptionalLinkageArticle('1', Optional.of(author), comments)
     def type = writer.inferredType(owner)
     def primary = ResourceObject.of('articles', '1')
     def selection = representation(['author', 'comments'])
@@ -251,7 +251,7 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   def "suppresses a related occurrence matching the primary id alias and keeps traversing"() {
     given:
-    def root = new Node(id: '1', child: new Node(id: '1', child: new Node(id: 'c1')))
+    def root = new InclusionNode(id: '1', child: new InclusionNode(id: '1', child: new InclusionNode(id: 'c1')))
 
     when:
     def result = collect([root], representation(['child.child']))
@@ -262,7 +262,7 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   def "suppresses a related occurrence matching the primary local-id alias"() {
     given:
-    def root = new Node(id: '1', lid: 'l1', child: new Node(lid: 'l1'))
+    def root = new InclusionNode(id: '1', lid: 'l1', child: new InclusionNode(lid: 'l1'))
 
     when:
     def result = collect([root], representation(['child']))
@@ -274,7 +274,7 @@ class MappingCompoundInclusionEngineSpec extends Specification {
   def "includes a lid-only related occurrence with its local identity"() {
     when:
     def result = collect([
-      new Node(id: '1', child: new Node(lid: 'local-c1'))
+      new InclusionNode(id: '1', child: new InclusionNode(lid: 'local-c1'))
     ], representation(['child']))
 
     then:
@@ -284,12 +284,12 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   def "visits a shared intermediate occurrence at the same traversal position once"() {
     given:
-    def shared = new Node(id: 'p1', child: new Node(id: 'p2'))
+    def shared = new InclusionNode(id: 'p1', child: new InclusionNode(id: 'p2'))
     def children = [
-      new Node(id: 'c1', child: shared),
-      new Node(id: 'c2', child: shared)
+      new InclusionNode(id: 'c1', child: shared),
+      new InclusionNode(id: 'c2', child: shared)
     ]
-    def root = new Node(id: '1', children: children)
+    def root = new InclusionNode(id: '1', children: children)
 
     when:
     def result = collect([root], representation(['children.child.child'], IncludePolicy.allowAll(), ['nodes': []]))
@@ -301,8 +301,8 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   def "stops a cyclic path at the primary-suppressed owner"() {
     given:
-    def root = new Node(id: '1')
-    root.child = new Node(id: '2', child: root)
+    def root = new InclusionNode(id: '1')
+    root.child = new InclusionNode(id: '2', child: root)
 
     when:
     def result = collect([root], representation(['child.child.child']))
@@ -313,7 +313,7 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   def "traverses create-request roots with and without identity"() {
     given:
-    def root = new Node(id: id, child: new Node(id: 'p1', child: new Node(id: 'p2')))
+    def root = new InclusionNode(id: id, child: new InclusionNode(id: 'p1', child: new InclusionNode(id: 'p2')))
     def type = writer.inferredType(root)
     def selection = representation(['child.child'])
     def primary = writer.toCreateResource(root, type, selection)
@@ -366,7 +366,7 @@ class MappingCompoundInclusionEngineSpec extends Specification {
 
   def "records a linkage exemption for a fieldset-omitted relationship"() {
     given:
-    def root = new Node(id: '1', child: new Node(id: 'p1', lid: 'pl1'))
+    def root = new InclusionNode(id: '1', child: new InclusionNode(id: 'p1', lid: 'pl1'))
 
     when:
     def result = collect([root], representation(['child'], IncludePolicy.allowAll(), ['nodes': []]))
@@ -438,51 +438,6 @@ class MappingCompoundInclusionEngineSpec extends Specification {
       new Comment('c1', null, new Person('p1', null)),
       new Comment('c2', null, new Person('p2', null))
     ], new Person('p1', null))
-  }
-
-  @JsonApiResource(type = 'nodes')
-  static class Node {
-    @JsonApiId String id
-    @JsonApiLocalId String lid
-    @JsonApiRelationship List<Node> children = []
-    int childReads
-    Node child
-
-    @JsonApiRelationship
-    Node getChild() {
-      childReads++
-      child
-    }
-  }
-
-  @JsonApiResource(type = 'moderated-comments')
-  static class HiddenAuthorComment extends BaseComment {
-    @Override
-    @JsonIgnore
-    Person getAuthor() {
-      null
-    }
-  }
-
-  static interface Comments extends Iterable<Comment> {}
-
-  @JsonApiResource(type = 'articles')
-  static class IterableOwner {
-    @JsonApiId String id
-    @JsonApiRelationship Comments comments
-  }
-
-  @JsonApiResource(type = 'articles')
-  static class ArrayOwner {
-    @JsonApiId String id = '1'
-    @JsonApiRelationship int[] comments = [1]
-  }
-
-  @JsonApiResource(type = 'articles')
-  static class WrappedOwner {
-    @JsonApiId String id = '1'
-    @JsonApiRelationship Optional<RelationshipLinkage<Person, String>> author
-    @JsonApiRelationship List<Comment> comments
   }
 
   private static EffectiveRepresentation representation(
