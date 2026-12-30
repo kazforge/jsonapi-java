@@ -11,6 +11,9 @@ on:
       java:
         description: Whether Java CI is required
         value: ${{ jobs.changes.outputs.java }}
+      snapshot:
+        description: Whether publishable inputs changed
+        value: ${{ jobs.changes.outputs.snapshot }}
 
 jobs:
   changes:
@@ -21,6 +24,7 @@ jobs:
       pull-requests: read
     outputs:
       java: ${{ github.event_name == 'release' || steps.filter.outputs.java }}
+      snapshot: ${{ steps.filter.outputs.snapshot }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name != 'release'
@@ -38,6 +42,8 @@ jobs:
               - '**/*.kts'
               - '**/*.gradle'
               - '**/*.groovy'
+              - '**/src/main/**'
+              - '**/src/test/**'
               - 'build.gradle*'
               - 'settings.gradle*'
               - 'gradle.properties'
@@ -49,6 +55,15 @@ jobs:
               - '.github/workflows/build.yml'
               - '.github/scripts/**'
               - 'renovate.json'
+            snapshot:
+              - '**/src/main/**'
+              - '**/*.gradle*'
+              - 'gradle.properties'
+              - 'gradle/**'
+              - 'gradlew'
+              - 'gradlew.bat'
+              - 'build-logic/**'
+              - 'config/**'
 
   build:
     name: Build (Java ${{ matrix.java-version }})

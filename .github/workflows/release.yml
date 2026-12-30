@@ -61,7 +61,7 @@ jobs:
     needs: [java-ci, release-please]
     if: >-
       github.event_name == 'push' &&
-      needs.java-ci.outputs.java == 'true' &&
+      needs.java-ci.outputs.snapshot == 'true' &&
       needs.release-please.outputs.release_created != 'true'
     uses: ./.github/workflows/snapshots.yml
     permissions:
