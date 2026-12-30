@@ -234,7 +234,7 @@ class PatchDtoBindingSpec extends Specification {
     def reader = JsonApiJackson3.patchDtoReader(
         JsonMapper.builder().build(), ValidationContext.defaults(), converter)
     def resource = new ResourceObject(type, id, null, Attributes.ofAttributes([unknown: "x"]),
-        null, null, null, Map.of())
+    null, null, null, Map.of())
     def document = JsonApiDocument.withData(new DocumentData.SingleResource(resource))
 
     when:
