@@ -12,10 +12,10 @@
  *   <li>resource writes: {@link DomainResourceWriter} supplies configured Jackson mechanics to
  *       {@link BasicResourceWriter} through {@link WriteResourceBackend}; {@link
  *       ResourceDecorationWriter} applies additive links;
- *   <li>compound inclusion: {@link Jackson3InclusionBackend} connects the resource writer to {@link
- *       CompoundInclusionEngine} through {@link InclusionBackend}; {@link CompoundInclusionState}
- *       tracks per-operation identities and output. {@link EffectiveRepresentation} combines
- *       selection and policy for writes and traversal;
+ *   <li>compound inclusion: {@link CompoundInclusionEngine} uses {@link DomainResourceWriter} for
+ *       mapped property access and selective rendering. {@link CompoundInclusionState} tracks
+ *       per-operation identities and output. {@link EffectiveRepresentation} combines selection and
+ *       policy for writes and traversal;
  *   <li>flat reads: {@link DomainResourceBinder} constructs DTOs from the properties bound by
  *       {@link BasicResourceReader} using the resolved {@link ReadResourceMapping}; {@link
  *       FlatConstructionPaths} translates construction failures. {@link TypedEnvelopeBinder} binds

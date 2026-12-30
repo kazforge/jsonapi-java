@@ -10,7 +10,6 @@ import com.kazforge.jsonapi.jackson3.internal.mapping.CompoundInclusionEngine;
 import com.kazforge.jsonapi.jackson3.internal.mapping.DomainResourceWriter;
 import com.kazforge.jsonapi.jackson3.internal.mapping.EffectiveRepresentation;
 import com.kazforge.jsonapi.jackson3.internal.mapping.IncludedResourcesResult;
-import com.kazforge.jsonapi.jackson3.internal.mapping.Jackson3InclusionBackend;
 import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
 import com.kazforge.jsonapi.mapping.MappedDocument;
@@ -76,11 +75,11 @@ public final class JsonApiResourceMapper {
   private static final String RESOURCE_TYPE = "resourceType";
 
   private final DomainResourceWriter writer;
-  private final CompoundInclusionEngine<JavaType> inclusionEngine;
+  private final CompoundInclusionEngine inclusionEngine;
 
   JsonApiResourceMapper(DomainResourceWriter writer) {
     this.writer = Objects.requireNonNull(writer, "writer");
-    this.inclusionEngine = new CompoundInclusionEngine<>(new Jackson3InclusionBackend(writer));
+    this.inclusionEngine = new CompoundInclusionEngine(writer);
   }
 
   void validateRepresentation(

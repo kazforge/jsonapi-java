@@ -1,5 +1,6 @@
 package com.kazforge.jsonapi.jackson3
 
+import com.kazforge.jsonapi.api.ResourceWriteOptions
 import com.kazforge.jsonapi.core.model.JsonApiDocument
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
@@ -35,10 +36,29 @@ class CompoundMappingIntegrationSpec extends Specification {
 
     then:
     assertIncluded(document, [["people", "9"]])
-    counting.authorReads == baseline.authorReads + 1
-    counting.commentsReads == baseline.commentsReads
-    counting.authorReads == 2
-    counting.commentsReads == 1
+    baseline.reads.count("author") == 1
+    baseline.reads.count("comments") == 1
+    counting.reads == baseline.reads + ["author"]
+  }
+
+  def "sparse inclusion reads each overlapping path in request order"() {
+    given:
+    def resources = JsonApiJackson3.builder(JsonMapper.builder().build())
+        .representationPolicy(includePolicy(IncludePolicy.allowAll())).build().resources()
+    def article = new AccessCountingArticle("1", dan(), [comment()])
+    def selection = RepresentationSelection.builder().fields("articles")
+        .include("comments").include("author").include("comments.author").build()
+
+    when:
+    resources.validateRepresentation(AccessCountingArticle, selection)
+    resources.writeOne(article, ResourceWriteOptions.defaults().withSelection(selection))
+
+    then:
+    article.reads == [
+      "comments",
+      "author",
+      "comments"
+    ]
   }
 
   def "linked article inclusion matches the shared compound golden"() {
