@@ -204,9 +204,11 @@ class ResourceReferenceSpec extends Specification {
     def ids = 1L..16L
     def reads = ids.collect { id ->
       def json = JsonOutput.toJson([data: [type: "articles", id: "wire:1", relationships: [
-        author: [data: [type: "employees", id: "wire:employee-$id"]]
-      ]]])
-      return { -> configured.patches().readPatch(json, EmployeePatch).author() } as Callable
+            author: [data: [type: "employees", id: "wire:employee-$id"]]
+          ]]])
+      return {
+        -> configured.patches().readPatch(json, EmployeePatch).author()
+      } as Callable
     }
 
     when:
