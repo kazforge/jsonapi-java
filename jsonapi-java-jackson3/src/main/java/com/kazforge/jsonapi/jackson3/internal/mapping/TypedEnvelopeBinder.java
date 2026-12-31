@@ -2,7 +2,6 @@ package com.kazforge.jsonapi.jackson3.internal.mapping;
 
 import com.kazforge.jsonapi.core.model.DocumentData;
 import com.kazforge.jsonapi.core.model.JsonApiDocument;
-import com.kazforge.jsonapi.core.model.Meta;
 import com.kazforge.jsonapi.core.model.ResourceIdentifier;
 import com.kazforge.jsonapi.core.model.ResourceIdentity;
 import com.kazforge.jsonapi.core.model.ResourceObject;
@@ -12,110 +11,34 @@ import com.kazforge.jsonapi.diagnostic.MappingLocation;
 import com.kazforge.jsonapi.mapping.DomainData;
 import com.kazforge.jsonapi.mapping.IncludedResources;
 import com.kazforge.jsonapi.mapping.ResourceTypeRegistry;
-import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.BiFunction;
-import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Backend-neutral typed-envelope document binding shared by Jackson adapters.
- *
- * <p>It owns eager registry coherence, primary-data dispatch (including identifier pass-through),
- * included-resource binding with identity aliasing and duplicate-identity rejection,
- * document-prefix composition of binder failures, and {@code /meta} conversion-failure translation.
- * Native target-type construction, configured resource-type name resolution, raw diagnostic class,
- * and per-resource binding stay backend-owned and are reached through {@link Backend}.
- *
- * <p>This type is unsupported implementation detail for backend cooperation, not consumer SPI, and
- * must not appear in supported backend public signatures.
- *
- * @param <T> opaque backend-native type token
+ * Checks the registry against configured resource metadata at construction and binds primary and
+ * included resources with document-relative diagnostics and identity indexing.
  */
-public final class TypedEnvelopeBinder<T> {
-
-  /**
-   * Thin native edge required by the shared typed-envelope binder.
-   *
-   * <p>Only native mechanics live here: constructing a target-type token from the registered
-   * reflection {@link Type}, the raw class used in diagnostics, configured resource-type name
-   * resolution, and per-resource binding. Native failures surface as the backend's own {@code
-   * JsonApiMappingException} diagnostic.
-   */
-  public interface Backend<T> {
-
-    /** Constructs the backend-native target type for one registered reflection type. */
-    T targetType(Type registeredType);
-
-    /** Raw class of a native target type, for registry-coherence diagnostics. */
-    Class<?> rawClass(T targetType);
-
-    /**
-     * Resolves and validates the configured resource-type name for a native target type.
-     *
-     * @throws JsonApiMappingException when configured metadata is missing or invalid
-     */
-    String requireResourceTypeName(T targetType);
-
-    /** Binds one resource object to the registered native target type. */
-    Object bindResource(ResourceObject resource, T targetType);
-  }
-
-  private record FunctionBackend<T>(
-      Function<Type, T> targetTypes,
-      Function<T, Class<?>> rawClasses,
-      Function<T, String> resourceTypeNames,
-      BiFunction<ResourceObject, T, Object> resourceBinder)
-      implements Backend<T> {
-
-    @Override
-    public T targetType(Type registeredType) {
-      return targetTypes.apply(registeredType);
-    }
-
-    @Override
-    public Class<?> rawClass(T targetType) {
-      return rawClasses.apply(targetType);
-    }
-
-    @Override
-    public String requireResourceTypeName(T targetType) {
-      return resourceTypeNames.apply(targetType);
-    }
-
-    @Override
-    public Object bindResource(ResourceObject resource, T targetType) {
-      return resourceBinder.apply(resource, targetType);
-    }
-  }
-
-  /**
-   * Builds a backend from native method references so adapters do not each host a duplicated {@link
-   * Backend} class.
-   */
-  public static <T> Backend<T> backend(
-      Function<Type, T> targetType,
-      Function<T, Class<?>> rawClass,
-      Function<T, String> requireResourceTypeName,
-      BiFunction<ResourceObject, T, Object> bindResource) {
-    return new FunctionBackend<>(
-        Objects.requireNonNull(targetType, "targetType"),
-        Objects.requireNonNull(rawClass, "rawClass"),
-        Objects.requireNonNull(requireResourceTypeName, "requireResourceTypeName"),
-        Objects.requireNonNull(bindResource, "bindResource"));
-  }
+public final class TypedEnvelopeBinder {
 
   private final ResourceTypeRegistry registry;
-  private final Backend<T> backend;
+  private final JsonMapper mapper;
+  private final DomainResourceBinder resourceBinder;
 
-  public TypedEnvelopeBinder(ResourceTypeRegistry registry, Backend<T> backend) {
+  public TypedEnvelopeBinder(
+      ResourceTypeRegistry registry,
+      JsonMapper mapper,
+      MappingDefinitionCache metadataAuthority,
+      DomainResourceBinder resourceBinder) {
     this.registry = Objects.requireNonNull(registry, "registry");
-    this.backend = Objects.requireNonNull(backend, "backend");
-    requireRegistryCoherence();
+    this.mapper = Objects.requireNonNull(mapper, "mapper");
+    this.resourceBinder = Objects.requireNonNull(resourceBinder, "resourceBinder");
+    requireRegistryCoherence(metadataAuthority);
   }
 
   /**
@@ -134,34 +57,12 @@ public final class TypedEnvelopeBinder<T> {
         document.additionalMembers());
   }
 
-  /**
-   * Converts document-level meta through the caller-supplied native conversion, or returns {@code
-   * null} when {@code meta} is absent. Conversion failures become {@link
-   * MappingDiagnostic#UNSUPPORTED_ATTRIBUTE_VALUE} at {@code /meta}.
-   */
-  public static @Nullable Object convertMeta(
-      @Nullable Meta meta, Object targetType, Function<Meta, Object> conversion) {
-    if (meta == null) {
-      return null;
-    }
-    try {
-      return conversion.apply(meta);
-    } catch (RuntimeException ex) {
-      throw new JsonApiMappingException(
-          MappingDiagnostic.UNSUPPORTED_ATTRIBUTE_VALUE,
-          null,
-          MappingLocation.of("meta"),
-          "Failed to convert meta members to " + targetType,
-          ex);
-    }
-  }
-
-  private void requireRegistryCoherence() {
+  private void requireRegistryCoherence(MappingDefinitionCache metadataAuthority) {
     for (ResourceTypeRegistry.Registration registered : registry.registrations()) {
-      T targetType = backend.targetType(registered.targetType());
-      String configuredType = backend.requireResourceTypeName(targetType);
+      JavaType targetType = mapper.constructType(registered.targetType());
+      String configuredType = metadataAuthority.requireResourceTypeName(targetType);
       if (!configuredType.equals(registered.jsonApiType())) {
-        Class<?> rawClass = backend.rawClass(targetType);
+        Class<?> rawClass = targetType.getRawClass();
         throw JsonApiMappingException.withoutLocation(
             MappingDiagnostic.RESOURCE_TYPE_MISMATCH,
             rawClass,
@@ -257,9 +158,9 @@ public final class TypedEnvelopeBinder<T> {
           documentPrefix,
           "No DTO target registered for JSON:API resource type '" + checkedResource.type() + "'");
     }
-    T targetType = backend.targetType(registered.targetType());
+    JavaType targetType = mapper.constructType(registered.targetType());
     try {
-      return backend.bindResource(checkedResource, targetType);
+      return resourceBinder.fromResource(checkedResource, targetType);
     } catch (JsonApiMappingException ex) {
       String message = ex.getMessage() != null ? ex.getMessage() : ex.diagnostic().name();
       MappingLocation relative = ex.location();

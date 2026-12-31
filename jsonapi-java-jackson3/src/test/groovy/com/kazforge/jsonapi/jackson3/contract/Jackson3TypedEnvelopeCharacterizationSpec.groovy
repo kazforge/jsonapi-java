@@ -4,6 +4,7 @@ import com.kazforge.jsonapi.fixtures.contract.NestedLocationArticle
 import com.kazforge.jsonapi.fixtures.contract.RenamedLocationArticle
 import com.kazforge.jsonapi.jackson3.JsonApiDomainDocument
 import com.kazforge.jsonapi.jackson3.JsonApiJackson3
+import tools.jackson.databind.exc.MismatchedInputException
 import tools.jackson.databind.json.JsonMapper
 
 import com.kazforge.jsonapi.annotation.JsonApiResource
@@ -11,6 +12,7 @@ import com.kazforge.jsonapi.api.JsonApi
 import com.kazforge.jsonapi.core.model.Attributes
 import com.kazforge.jsonapi.core.model.DocumentData
 import com.kazforge.jsonapi.core.model.JsonApiDocument
+import com.kazforge.jsonapi.core.model.Meta
 import com.kazforge.jsonapi.core.model.Relationship
 import com.kazforge.jsonapi.core.model.RelationshipData
 import com.kazforge.jsonapi.core.model.Relationships
@@ -521,16 +523,32 @@ class Jackson3TypedEnvelopeCharacterizationSpec extends Specification {
     envelope.metaAs(Integer) == null
   }
 
+  def "metaAs uses the derived binder mapper for core meta"() {
+    given:
+    def envelope = bind(read(META_ONLY), ResourceTypeRegistry.builder().build())
+
+    expect:
+    envelope.metaAs(Meta) == envelope.meta()
+    envelope.metaAs(JsonMapper.builder().build().constructType(Meta)) == envelope.meta()
+  }
+
   def "incompatible metaAs fails at /meta with the shared diagnostic"() {
     when:
-    bind(read(META_ONLY), ResourceTypeRegistry.builder().build()).metaAs(Integer)
+    bind(read(META_ONLY), ResourceTypeRegistry.builder().build()).metaAs(targetType)
 
     then:
     def failure = thrown(JsonApiMappingException)
     failure.diagnostic() == MappingDiagnostic.UNSUPPORTED_ATTRIBUTE_VALUE
     failure.resourceClass() == null
     failure.propertyPath() == "/meta"
-    failure.message == "Failed to convert meta members to " + Integer
+    failure.message == "Failed to convert meta members to " + targetType
+    failure.cause instanceof MismatchedInputException
+
+    where:
+    targetType << [
+      Integer,
+      JsonMapper.builder().build().constructType(Integer)
+    ]
   }
 
   def "errors additional members and included resources are unmodifiable"() {

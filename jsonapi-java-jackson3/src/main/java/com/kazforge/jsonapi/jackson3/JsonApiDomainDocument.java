@@ -6,15 +6,17 @@ import com.kazforge.jsonapi.core.model.Links;
 import com.kazforge.jsonapi.core.model.Meta;
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
-import com.kazforge.jsonapi.jackson3.internal.mapping.TypedEnvelopeBinder;
+import com.kazforge.jsonapi.diagnostic.MappingLocation;
 import com.kazforge.jsonapi.jackson3.internal.mapping.TypedEnvelopeComponents;
 import com.kazforge.jsonapi.mapping.DomainData;
 import com.kazforge.jsonapi.mapping.IncludedResources;
+import java.lang.reflect.Type;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Immutable, validated, domain-facing JSON:API document envelope with flat primary DTOs and
@@ -22,21 +24,21 @@ import tools.jackson.databind.JavaType;
  *
  * <p>Construct instances via {@link JsonApiDomainDocumentReader#readValue} or {@link
  * JsonApiDomainDocumentReader#fromDocument}; there is no public constructor because {@link
- * #metaAs(Class)} and {@link #metaAs(JavaType)} require the reader-derived meta conversion retained
- * at construction. Component nullness mirrors {@link
- * com.kazforge.jsonapi.core.model.JsonApiDocument}: Java {@code null} means the member is absent,
- * {@link DomainData.NullData} means explicit JSON {@code null}, and a present-empty {@code
- * included: []} yields a non-null empty {@link IncludedResources}. Collections are defensively
- * copied at construction and exposed as unmodifiable views.
+ * #metaAs(Class)} and {@link #metaAs(JavaType)} require the reader's derived mapper retained at
+ * construction. Component nullness mirrors {@link com.kazforge.jsonapi.core.model.JsonApiDocument}:
+ * Java {@code null} means the member is absent, {@link DomainData.NullData} means explicit JSON
+ * {@code null}, and a present-empty {@code included: []} yields a non-null empty {@link
+ * IncludedResources}. Collections are defensively copied at construction and exposed as
+ * unmodifiable views.
  */
 public final class JsonApiDomainDocument {
 
   private final TypedEnvelopeComponents components;
-  private final MetaConverter metaConverter;
+  private final JsonMapper binderMapper;
 
-  JsonApiDomainDocument(TypedEnvelopeComponents components, MetaConverter metaConverter) {
+  JsonApiDomainDocument(TypedEnvelopeComponents components, JsonMapper binderMapper) {
     this.components = Objects.requireNonNull(components, "components");
-    this.metaConverter = Objects.requireNonNull(metaConverter, "metaConverter");
+    this.binderMapper = Objects.requireNonNull(binderMapper, "binderMapper");
   }
 
   /** Primary data; {@code null} when the {@code data} member is absent. */
@@ -83,14 +85,7 @@ public final class JsonApiDomainDocument {
    *     {@code /meta} when conversion fails
    */
   public <T> @Nullable T metaAs(Class<T> targetType) {
-    Objects.requireNonNull(targetType, "targetType");
-    Object converted =
-        TypedEnvelopeBinder.convertMeta(
-            components.meta(), targetType, meta -> metaConverter.convert(meta, targetType));
-    if (converted == null) {
-      return null;
-    }
-    return targetType.cast(converted);
+    return targetType.cast(convertMeta(targetType));
   }
 
   /**
@@ -101,20 +96,24 @@ public final class JsonApiDomainDocument {
    *     {@code /meta} when conversion fails
    */
   public @Nullable Object metaAs(JavaType targetType) {
-    Objects.requireNonNull(targetType, "targetType");
-    return TypedEnvelopeBinder.convertMeta(
-        components.meta(), targetType, meta -> metaConverter.convert(meta, targetType));
+    return convertMeta(targetType);
   }
 
-  /**
-   * Package-private conversion seam for {@link #metaAs(Class)} / {@link #metaAs(JavaType)}: applies
-   * the domain reader's derived binder mapper to {@link Meta#members()} without retaining the
-   * mapper itself on the envelope.
-   */
-  interface MetaConverter {
-
-    Object convert(Meta meta, JavaType targetType);
-
-    Object convert(Meta meta, Class<?> rawType);
+  private @Nullable Object convertMeta(Type targetType) {
+    Objects.requireNonNull(targetType, "targetType");
+    Meta meta = components.meta();
+    if (meta == null) {
+      return null;
+    }
+    try {
+      return binderMapper.convertValue(meta.members(), binderMapper.constructType(targetType));
+    } catch (RuntimeException ex) {
+      throw new JsonApiMappingException(
+          MappingDiagnostic.UNSUPPORTED_ATTRIBUTE_VALUE,
+          null,
+          MappingLocation.of("meta"),
+          "Failed to convert meta members to " + targetType,
+          ex);
+    }
   }
 }
