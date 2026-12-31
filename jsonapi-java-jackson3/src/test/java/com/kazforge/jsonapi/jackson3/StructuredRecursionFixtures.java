@@ -14,7 +14,7 @@ import tools.jackson.databind.deser.std.StdDeserializer;
  * Structured domain value types that probe how recursive structured binding honors Jackson
  * property-scoped authority: property-level deserializers, setter-level type refinement, null
  * providers, and polymorphic property TypeDeserializers. Owned by {@code
- * PatchStructuredBindingSpec} and the internal {@code StructuredValueBinderSpec} engine tests.
+ * PatchStructuredBindingSpec} and the internal {@code StructuredPatchBinderSpec} engine tests.
  */
 @SuppressWarnings("unused")
 public final class StructuredRecursionFixtures {

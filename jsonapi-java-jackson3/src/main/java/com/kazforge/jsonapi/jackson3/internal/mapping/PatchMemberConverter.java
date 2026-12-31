@@ -138,6 +138,35 @@ final class PatchMemberConverter {
         beanType, property.externalName(), property.type(), targetType, rawValue);
   }
 
+  /** Nested command values retain property conversion, including the property's null provider. */
+  @Nullable Object convertNested(
+      JavaType beanType,
+      StructuredShape.Member member,
+      @Nullable Object wire,
+      MappingLocation pointer,
+      Class<?> rawType) {
+    JavaType declared = member.declaredType();
+    JavaType target =
+        WrapperCustomization.isPatchPresence(declared) ? declared.containedType(0) : declared;
+    if (wire == null && target.isPrimitive()) {
+      throw new JsonApiMappingException(
+          MappingDiagnostic.UNSUPPORTED_ATTRIBUTE_VALUE,
+          rawType,
+          pointer,
+          "Explicit null is not supported for a primitive nested member at '" + pointer + "'");
+    }
+    try {
+      return propertyScoped.convert(beanType, member.wireName(), declared, target, wire);
+    } catch (RuntimeException e) {
+      throw new JsonApiMappingException(
+          MappingDiagnostic.UNSUPPORTED_ATTRIBUTE_VALUE,
+          rawType,
+          pointer,
+          "Failed to convert the nested structured value at '" + pointer + "'",
+          e);
+    }
+  }
+
   /**
    * Converts one whole-meta value atomically on the low-level path. Reuses the same property-scoped
    * Jackson authority as attribute conversion, but the caller supplies the location-specific meta

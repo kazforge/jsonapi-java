@@ -3,34 +3,19 @@ package com.kazforge.jsonapi.jackson3.internal.mapping;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.introspect.AnnotatedMember;
 
-/**
- * Backend-neutral resolved structured shape of one adapter-native type token: the visible, bindable
- * members that participate in structured PATCH traversal.
- *
- * <p>Each member carries only native facts discovered by the adapter's own introspection: the
- * internal and wire names, the member's declared type token, whether the property declares a
- * presence wrapper, whether its type attempts to represent presence, and whether wrapper
- * customization or an invalid application wrapper prevents binding. The optional reader uses the
- * same resolved property to verify ordinary attributes after construction. The shared typed and
- * low-level traversal policy is derived from those facts by {@link StructuredPatchBinder}; the
- * adapter never decides atomic-versus-recursive behavior.
- *
- * <p>This type is unsupported implementation detail for backend cooperation, not consumer SPI, and
- * must not appear in supported backend public signatures.
- *
- * @param <T> opaque backend-native type token
- */
-record StructuredShape<T>(List<Member<T>> members) {
+/** Bindable members in Jackson declaration order, shared by both PATCH paths. */
+record StructuredShape(List<Member> members) {
 
-  public StructuredShape {
-    Objects.requireNonNull(members, "members");
+  StructuredShape {
     members = List.copyOf(members);
   }
 
   /** Returns the member whose wire name is {@code name}, or {@code null} when none matches. */
-  public @Nullable Member<T> memberByWire(String name) {
-    for (Member<T> member : members) {
+  @Nullable Member memberByWire(String name) {
+    for (Member member : members) {
       if (member.wireName().equals(name)) {
         return member;
       }
@@ -42,64 +27,33 @@ record StructuredShape<T>(List<Member<T>> members) {
    * True when every visible member declares a presence wrapper (at least one presence attempt, none
    * other), so the shape is a deliberately presence-aware nested PATCH shape.
    */
-  public boolean presenceAware() {
-    return !members.isEmpty() && hasPresenceAttempt() && allExactlyPresence();
+  boolean presenceAware() {
+    return !members.isEmpty() && members.stream().allMatch(Member::patchPresence);
   }
 
-  /**
-   * True when at least one member is a presence-aware attempt but not every member declares a
-   * presence wrapper; only attributes may combine valid wrappers and ordinary references.
-   */
-  public boolean mixed() {
-    return hasPresenceAttempt() && !allExactlyPresence();
-  }
-
-  /** A malformed wrapper attempt must never fall back to an ordinary reference. */
+  /** Only attributes may mix wrappers and ordinary references. Malformed attempts never qualify. */
   boolean mixedAttribute() {
-    return mixed() && members.stream().noneMatch(m -> m.presenceAttempt() && !m.patchPresence());
+    return hasPresenceAttempt()
+        && !presenceAware()
+        && members.stream().noneMatch(m -> m.presenceAttempt() && !m.patchPresence());
   }
 
   boolean hasPresenceAttempt() {
-    for (Member<T> member : members) {
-      if (member.presenceAttempt()) {
-        return true;
-      }
-    }
-    return false;
+    return members.stream().anyMatch(Member::presenceAttempt);
   }
 
-  private boolean allExactlyPresence() {
-    for (Member<T> member : members) {
-      if (!member.patchPresence()) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  /** Reads a possibly null result from a non-null constructed bean. */
-  @FunctionalInterface
-  interface MemberReader {
-    @Nullable Object read(Object bean);
-  }
-
-  /**
-   * One visible, bindable member of a structured shape with its native facts.
-   *
-   * @param <T> opaque backend-native type token
-   */
-  public record Member<T>(
+  record Member(
       String internalName,
       String wireName,
-      T declaredType,
+      JavaType declaredType,
       boolean patchPresence,
       boolean presenceAttempt,
       boolean wrapperCustomization,
       boolean deserializationCustomization,
       boolean excludedByView,
-      @Nullable MemberReader reader) {
+      @Nullable AnnotatedMember accessor) {
 
-    public Member {
+    Member {
       Objects.requireNonNull(internalName, "internalName");
       Objects.requireNonNull(wireName, "wireName");
       Objects.requireNonNull(declaredType, "declaredType");

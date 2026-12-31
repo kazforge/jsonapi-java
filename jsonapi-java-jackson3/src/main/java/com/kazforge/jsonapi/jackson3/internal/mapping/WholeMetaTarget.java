@@ -35,7 +35,7 @@ import tools.jackson.databind.type.LogicalType;
  * java.util.UUID}, {@link java.net.URI}/{@link java.net.URL}), enums, containers, and custom scalar
  * deserializers (which report a non-POJO or null logical type). {@code Object} and {@link Map}-like
  * targets are valid and atomic. Presence-aware recursion is a separate {@link
- * StructuredValueBinder} decision and is never required here.
+ * StructuredPatchBinder} decision and is never required here.
  */
 final class WholeMetaTarget {
 

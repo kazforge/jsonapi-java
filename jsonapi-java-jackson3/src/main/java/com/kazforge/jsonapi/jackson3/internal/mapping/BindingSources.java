@@ -58,13 +58,13 @@ final class BindingSources {
   private final EffectiveReadShapes shapes;
   private final Map<Class<?>, RelationshipLinkageMapper> linkageMappers;
   private final ResourceReferenceReader references;
-  private final @Nullable StructuredValueBinder structured;
+  private final @Nullable StructuredPatchShapes structured;
 
   BindingSources(
       JsonMapper mapper,
       Map<Class<?>, RelationshipLinkageMapper> linkageMappers,
       ResourceReferenceReader references,
-      @Nullable StructuredValueBinder structured) {
+      @Nullable StructuredPatchShapes structured) {
     this.mapper = mapper;
     this.shapes = new EffectiveReadShapes(mapper);
     this.linkageMappers = linkageMappers;
@@ -247,7 +247,7 @@ final class BindingSources {
   private Map<String, Node> bean(
       Map<?, ?> wire, JavaType type, BeanDeserializerBase deserializer, MappingLocation location) {
     Map<String, Node> children = new LinkedHashMap<>();
-    StructuredShape<JavaType> typedShape = structured == null ? null : structured.shapeOf(type);
+    StructuredShape typedShape = structured == null ? null : structured.shapeOf(type);
     for (var member : shapes.members(type, deserializer)) {
       String logicalName = member.logicalName();
       String wireName = member.wireName();

@@ -23,8 +23,8 @@
  *   <li>PATCH: {@link DomainPatchBinder} validates command targets before {@link
  *       PatchCommandBinder} binds supplied changes. {@link DomainPatchDtoBinder} constructs and
  *       verifies DTOs from the properties bound by {@link TypedPatchBinder}. Both use {@link
- *       StructuredValueBinder} and {@link StructuredPatchBinder} for recursive values; {@link
- *       PatchPresenceModule} handles typed presence markers;
+ *       StructuredPatchBinder} for recursive values. {@link PatchPresenceVerifier} checks
+ *       constructed DTOs; {@link PatchPresenceModule} handles typed presence markers;
  *   <li>shared mechanics: {@link RelationshipLinkageBinder} and {@link RelationshipLinkageSupport}
  *       bind linkage across reads and PATCH; {@link PropertyScopedValueConverter} preserves
  *       configured property conversion, {@link BeanConstruction} constructs DTOs, and {@link
@@ -32,7 +32,7 @@
  *   <li>successful-binding attribution: {@link BindingSources} snapshots the operation's resolved
  *       definition and actual wire presence after binding. {@link EffectiveReadShapes} shares the
  *       effective deserialization-property authority with construction-path translation; structured
- *       PATCH shape metadata remains owned by {@link StructuredValueBinder}. Snapshots retain no
+ *       PATCH shape metadata remains owned by {@link StructuredPatchShapes}. Snapshots retain no
  *       raw values or native metadata and are independent of later DTO mutation.
  * </ul>
  *
