@@ -545,7 +545,10 @@ class Jackson3TypedEnvelopeCharacterizationSpec extends Specification {
     failure.cause instanceof MismatchedInputException
 
     where:
-    targetType << [Integer, JsonMapper.builder().build().constructType(Integer)]
+    targetType << [
+      Integer,
+      JsonMapper.builder().build().constructType(Integer)
+    ]
   }
 
   def "errors additional members and included resources are unmodifiable"() {
