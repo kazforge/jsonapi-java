@@ -35,7 +35,7 @@ class FlatConstructionPathsSpec extends Specification {
         property(RESOURCE_META, 'meta', 'meta', 'meta'),
         [
           property(RELATIONSHIP_META, 'authorMeta', 'authorMeta', 'r/s')
-        ], Set.of(), true)
+        ], Set.of(), Set.of(), true)
     def byId = new ResourceObject('articles', '1', null, null, null, null, null, Map.of())
     def byLid = new ResourceObject('articles', null, 'local', null, null, null, null, Map.of())
 

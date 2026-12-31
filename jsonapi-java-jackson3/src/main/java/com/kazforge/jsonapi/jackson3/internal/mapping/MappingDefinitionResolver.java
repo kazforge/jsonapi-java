@@ -161,6 +161,9 @@ final class MappingDefinitionResolver {
         resourceMeta,
         List.copyOf(boundRelationshipMeta),
         effective.creatorExternalNames(),
+        EffectiveReadShapes.sourceDefinitions(deserializationDescription)
+            .map(BeanPropertyDefinition::getName)
+            .collect(Collectors.toUnmodifiableSet()),
         effective.beanDeserializer());
   }
 

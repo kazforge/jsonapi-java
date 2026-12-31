@@ -18,6 +18,9 @@ import org.jspecify.annotations.Nullable;
  * non-injection, view-eligible effective creator property, including unannotated properties that
  * are absent from the JSON:API read mapping, feed message-independent construction-failure
  * classification.
+ *
+ * <p>{@code sourceExternalNames} contains the non-ignored deserialization names. Source attribution
+ * still requires an ordinary property on the contextual root deserializer.
  */
 record ReadResourceMapping(
     String resourceType,
@@ -28,6 +31,7 @@ record ReadResourceMapping(
     @Nullable ReadMappingProperty resourceMeta,
     List<ReadMappingProperty> relationshipMetaProperties,
     Set<String> creatorPropertyNames,
+    Set<String> sourceExternalNames,
     boolean beanDeserializer) {
 
   // A custom whole-DTO deserializer consumes the synthetic input without bean properties.

@@ -74,7 +74,8 @@ final class BindingSources {
 
   <T> BoundResource<T> read(
       T dto, ResourceObject resource, ReadResourceMapping mapping, JavaType dtoType) {
-    Map<String, SettableBeanProperty> effective = effectiveProperties(dtoType);
+    Map<String, SettableBeanProperty> effective =
+        effectiveProperties(dtoType, mapping.sourceExternalNames());
     Map<String, Node> children = new LinkedHashMap<>();
     boolean patch = structured != null;
     Consumer<ReadMappingProperty> add =
@@ -90,14 +91,19 @@ final class BindingSources {
     return new Snapshot<>(dto, present(DATA, false, children));
   }
 
-  private Map<String, SettableBeanProperty> effectiveProperties(JavaType type) {
+  private Map<String, SettableBeanProperty> effectiveProperties(
+      JavaType type, Set<String> sourceNames) {
     Map<String, SettableBeanProperty> effective = new LinkedHashMap<>();
     ValueDeserializer<?> deserializer = rootDeserializer(type);
     if (deserializer instanceof BeanDeserializer bean
         && deserializer.getClass() == BeanDeserializer.class) {
-      for (var member : shapes.members(type, bean)) {
-        if (member.logicalName() != null) {
-          effective.put(member.wireName(), member.property());
+      // findProperty can also match creator-only remnants, which do not prove wire membership.
+      Class<?> activeView = mapper.deserializationConfig().getActiveView();
+      for (var properties = bean.properties(); properties.hasNext(); ) {
+        SettableBeanProperty property = properties.next();
+        if (sourceNames.contains(property.getName())
+            && EffectiveReadShapes.visible(property, activeView)) {
+          effective.putIfAbsent(property.getName(), property);
         }
       }
     }
