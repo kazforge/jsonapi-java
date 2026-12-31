@@ -35,7 +35,9 @@ class ResourceWritePolicySpec extends Specification {
 
   def "a present identity that converts to null fails at #path"() {
     given:
-    def converter = { value -> value == rejected ? null : value } as IdentifierConverter
+    def converter = { value ->
+      value == rejected ? null : value
+    } as IdentifierConverter
 
     when:
     JsonApiJackson3.resourceMapper(jackson, converter).toResource(new IdentifiedComment("1", "tmp", null))
@@ -95,7 +97,9 @@ class ResourceWritePolicySpec extends Specification {
     given:
     def second = ResourceIdentifier.of("comments", "2")
     def article = new MapRelationshipLinkageArticle("1", [
-      new RelationshipLinkage(COMMENT, [pinned: true]), null, new RelationshipLinkage(second, null)
+      new RelationshipLinkage(COMMENT, [pinned: true]),
+      null,
+      new RelationshipLinkage(second, null)
     ])
 
     when:
@@ -103,7 +107,8 @@ class ResourceWritePolicySpec extends Specification {
 
     then:
     identifiers == [
-      new ResourceIdentifier("comments", "1", "tmp", Meta.of([pinned: true]), [custom: "kept"]), second
+      new ResourceIdentifier("comments", "1", "tmp", Meta.of([pinned: true]), [custom: "kept"]),
+      second
     ]
   }
 
@@ -122,7 +127,10 @@ class ResourceWritePolicySpec extends Specification {
     failure.message == "RelationshipLinkage requires a mappable target for relationship 'author'"
 
     where:
-    target << [Optional.empty(), RelationshipData.IdentifierCollectionLinkage.empty()]
+    target << [
+      Optional.empty(),
+      RelationshipData.IdentifierCollectionLinkage.empty()
+    ]
   }
 
   def "malformed wrapper values fail at the relationship data member"() {
@@ -156,7 +164,9 @@ class ResourceWritePolicySpec extends Specification {
     new ArticleWithMapMeta("1", null, COMMENT, [problem: new FailingValue()], null) | "/meta"
     new ArticleWithMapMeta("1", null, COMMENT, null, [problem: new FailingValue()]) | "/relationships/author/meta"
     new MapRelationshipLinkageArticle("1", [
-      null, new RelationshipLinkage(COMMENT, null), new RelationshipLinkage(COMMENT, [problem: new FailingValue()])
+      null,
+      new RelationshipLinkage(COMMENT, null),
+      new RelationshipLinkage(COMMENT, [problem: new FailingValue()])
     ]) | "/relationships/comments/data/1/meta"
   }
 
