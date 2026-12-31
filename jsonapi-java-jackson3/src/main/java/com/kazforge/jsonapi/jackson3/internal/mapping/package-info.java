@@ -20,11 +20,11 @@
  *       {@link BasicResourceReader} using the resolved {@link ReadResourceMapping}; {@link
  *       FlatConstructionPaths} translates construction failures. {@link TypedEnvelopeBinder} binds
  *       heterogeneous documents; {@link PrimaryDataShape} owns Level-1 primary-data shape policy;
- *   <li>PATCH: {@link DomainPatchBinder} supplies {@link PatchResourceBackend} mechanics to {@link
- *       PatchCommandBinder}; {@link DomainPatchDtoBinder} constructs and verifies DTOs from the
- *       properties bound by {@link TypedPatchBinder}. Both use {@link StructuredValueBinder} and
- *       {@link StructuredPatchBinder} for recursive values; {@link PatchPresenceModule} handles
- *       typed presence markers;
+ *   <li>PATCH: {@link DomainPatchBinder} validates command targets before {@link
+ *       PatchCommandBinder} binds supplied changes. {@link DomainPatchDtoBinder} constructs and
+ *       verifies DTOs from the properties bound by {@link TypedPatchBinder}. Both use {@link
+ *       StructuredValueBinder} and {@link StructuredPatchBinder} for recursive values; {@link
+ *       PatchPresenceModule} handles typed presence markers;
  *   <li>shared mechanics: {@link RelationshipLinkageBinder} and {@link RelationshipLinkageSupport}
  *       bind linkage across reads and PATCH; {@link PropertyScopedValueConverter} preserves
  *       configured property conversion, {@link BeanConstruction} constructs DTOs, and {@link

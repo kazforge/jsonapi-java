@@ -64,8 +64,8 @@ public final class MappingDefinitionCache {
   }
 
   /**
-   * Resolves the deserialization-oriented property view used by ordinary flat reads and typed PATCH
-   * DTOs. This cache is deliberately separate from {@link #writeCache}: write mapping remains
+   * Resolves the deserialization-oriented property view used by ordinary flat reads and both PATCH
+   * paths. This cache is deliberately separate from {@link #writeCache}: write mapping remains
    * serialization-oriented and continues to own resource writing. Create reads use a distinct read
    * key so their relaxed identity requirement cannot affect strict reads.
    */

@@ -50,12 +50,12 @@ final class BasicResourceReader<T> {
     Map<String, @Nullable Object> properties = new LinkedHashMap<>();
     ReadMappingProperty id = mapping.identifierProperty();
     if (id != null && resource.hasId()) {
-      requireBindable(id, rawType);
+      id.requireDeserializable(rawType);
       bindIdentifier(Objects.requireNonNull(resource.id()), ID_LOCATION, id, properties);
     }
     ReadMappingProperty lid = mapping.localIdProperty();
     if (lid != null && resource.hasLid()) {
-      requireBindable(lid, rawType);
+      lid.requireDeserializable(rawType);
       bindIdentifier(Objects.requireNonNull(resource.lid()), LID_LOCATION, lid, properties);
     }
     bindAttributes(resource, mapping, properties, rawType);
@@ -102,7 +102,7 @@ final class BasicResourceReader<T> {
       if (!members.containsKey(property.jsonapiName())) {
         continue;
       }
-      requireBindable(property, rawType);
+      property.requireDeserializable(rawType);
       properties.put(property.externalName(), members.get(property.jsonapiName()));
     }
   }
@@ -125,7 +125,7 @@ final class BasicResourceReader<T> {
       if (data == null) {
         continue;
       }
-      requireBindable(property, rawType);
+      property.requireDeserializable(rawType);
       properties.put(property.externalName(), linkageBinder.bind(property, data));
     }
   }
@@ -140,7 +140,7 @@ final class BasicResourceReader<T> {
     if (property == null || meta == null) {
       return;
     }
-    requireBindable(property, rawType);
+    property.requireDeserializable(rawType);
     properties.put(property.externalName(), meta.members());
   }
 
@@ -162,26 +162,9 @@ final class BasicResourceReader<T> {
       if (meta == null) {
         continue;
       }
-      requireBindable(property, rawType);
+      property.requireDeserializable(rawType);
       properties.put(property.externalName(), meta.members());
     }
-  }
-
-  private static void requireBindable(ReadMappingProperty property, Class<?> rawType) {
-    if (property.deserializable()) {
-      return;
-    }
-    MappingLocation location = ResolvedTypeSupport.location(property);
-    throw new JsonApiMappingException(
-        MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY,
-        rawType,
-        location,
-        "Supplied JSON:API member at '"
-            + location
-            + "' targets property '"
-            + property.logicalName()
-            + "' without an effective deserialization target on "
-            + rawType.getName());
   }
 
   /**

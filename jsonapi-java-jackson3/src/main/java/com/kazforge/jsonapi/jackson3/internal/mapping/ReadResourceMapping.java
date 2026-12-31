@@ -1,6 +1,5 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -8,7 +7,7 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /**
- * JSON:API role and wire metadata for inbound binding: ordinary flat reads and typed PATCH DTOs.
+ * JSON:API role and wire metadata for ordinary flat reads and both PATCH paths.
  *
  * <p>Unlike {@link ResourceMapping}, this mapping is resolved from Jackson's effective
  * deserialization model and records whether each mapped property has a bindable effective property.
@@ -59,40 +58,5 @@ record ReadResourceMapping(
             Stream.ofNullable(resourceMeta),
             relationshipMetaProperties.stream())
         .flatMap(stream -> stream);
-  }
-
-  /**
-   * Projects the low-level PATCH definition from this same configured inbound mapping. Identity is
-   * the {@code id} role only: {@code lid} never enters the command-identity fallback path even when
-   * it is independently mapped for ordinary reads. Attribute, relationship, resource-meta, and
-   * matched relationship-meta properties keep their effective deserialization types and bindability
-   * and their resolved semantic names.
-   */
-  PatchResourceDefinition<ReadMappingProperty> patchDefinition() {
-    return new PatchResourceDefinition<>(
-        resourceType,
-        patchPropertyOrNull(identifierProperty),
-        patchProperties(attributes),
-        patchProperties(relationships),
-        patchPropertyOrNull(resourceMeta),
-        patchProperties(relationshipMetaProperties));
-  }
-
-  private static List<PatchProperty<ReadMappingProperty>> patchProperties(
-      List<ReadMappingProperty> properties) {
-    List<PatchProperty<ReadMappingProperty>> patchProperties = new ArrayList<>(properties.size());
-    for (ReadMappingProperty property : properties) {
-      patchProperties.add(patchProperty(property));
-    }
-    return patchProperties;
-  }
-
-  private static @Nullable PatchProperty<ReadMappingProperty> patchPropertyOrNull(
-      @Nullable ReadMappingProperty property) {
-    return property == null ? null : patchProperty(property);
-  }
-
-  private static PatchProperty<ReadMappingProperty> patchProperty(ReadMappingProperty property) {
-    return new PatchProperty<>(property, property.metadata(), property.deserializable());
   }
 }
