@@ -109,27 +109,20 @@ final class WholeMetaTarget {
     validateRelationshipLinkageMeta(mapping.relationships(), rawType);
   }
 
-  /**
-   * Validates the declared whole-meta targets of the dedicated low-level PATCH projection,
-   * considering only effective/bindable inbound properties. A serialization-only declaration has no
-   * effective deserialization target, so it contributes no declared target and cannot block a PATCH
-   * that does not supply it; a supplied member is failed by the shared binder's bindability check
-   * at its member location instead of being validated from a serialization-side fallback type.
-   */
-  void validateDeclaredPatchTargets(
-      PatchResourceDefinition<ReadMappingProperty> definition, Class<?> rawType) {
-    PatchProperty<ReadMappingProperty> resourceMeta = definition.resourceMeta();
+  // A read-only property has no PATCH target. Diagnose it only when supplied.
+  void validateDeclaredPatchTargets(ReadResourceMapping mapping, Class<?> rawType) {
+    ReadMappingProperty resourceMeta = mapping.resourceMeta();
     if (resourceMeta != null
-        && resourceMeta.bindable()
-        && invalidReadWriteTarget(resourceMeta.token().type())) {
+        && resourceMeta.deserializable()
+        && invalidReadWriteTarget(resourceMeta.type())) {
       throw invalidTarget(
           RESOURCE_META_LABEL,
           resourceMeta.logicalName(),
           rawType,
           RelationshipMetaSupport.resourceMetaLocation());
     }
-    for (PatchProperty<ReadMappingProperty> property : definition.relationshipMetaProperties()) {
-      if (property.bindable() && invalidReadWriteTarget(property.token().type())) {
+    for (ReadMappingProperty property : mapping.relationshipMetaProperties()) {
+      if (property.deserializable() && invalidReadWriteTarget(property.type())) {
         throw invalidTarget(
             RELATIONSHIP_META_LABEL,
             property.logicalName(),
@@ -137,9 +130,9 @@ final class WholeMetaTarget {
             RelationshipMetaSupport.relationshipMetaLocation(property.jsonapiName()));
       }
     }
-    for (PatchProperty<ReadMappingProperty> property : definition.relationships()) {
-      if (property.bindable()) {
-        validateRelationshipLinkageMeta(List.of(property.token()), rawType);
+    for (ReadMappingProperty property : mapping.relationships()) {
+      if (property.deserializable()) {
+        validateRelationshipLinkageMeta(property, rawType);
       }
     }
   }
@@ -147,23 +140,26 @@ final class WholeMetaTarget {
   void validateRelationshipLinkageMeta(
       List<? extends MappingPropertyView> relationships, Class<?> rawType) {
     for (MappingPropertyView property : relationships) {
-      JavaType linkageType = MappingTypeSupport.linkageJavaType(property.type());
-      if (linkageType == null) {
-        continue;
-      }
-      MappingLocation location =
-          IdentifierMetaSupport.identifierMetaLocation(property.jsonapiName());
-      if (linkageType.containedTypeCount() < 2
-          || linkageType.getBindings().isEmpty()
-          || MappingTypeSupport.isLinkageType(
-              MappingTypeSupport.unwrapOptionalType(
-                  MappingTypeSupport.linkageTargetType(linkageType)))) {
-        throw invalidIdentifierMetaTarget(property.logicalName(), rawType, location);
-      }
-      JavaType metaType = MappingTypeSupport.linkageMetaType(linkageType);
-      if (invalidReadWriteTarget(metaType)) {
-        throw invalidIdentifierMetaTarget(property.logicalName(), rawType, location);
-      }
+      validateRelationshipLinkageMeta(property, rawType);
+    }
+  }
+
+  private void validateRelationshipLinkageMeta(MappingPropertyView property, Class<?> rawType) {
+    JavaType linkageType = MappingTypeSupport.linkageJavaType(property.type());
+    if (linkageType == null) {
+      return;
+    }
+    MappingLocation location = IdentifierMetaSupport.identifierMetaLocation(property.jsonapiName());
+    if (linkageType.containedTypeCount() < 2
+        || linkageType.getBindings().isEmpty()
+        || MappingTypeSupport.isLinkageType(
+            MappingTypeSupport.unwrapOptionalType(
+                MappingTypeSupport.linkageTargetType(linkageType)))) {
+      throw invalidIdentifierMetaTarget(property.logicalName(), rawType, location);
+    }
+    JavaType metaType = MappingTypeSupport.linkageMetaType(linkageType);
+    if (invalidReadWriteTarget(metaType)) {
+      throw invalidIdentifierMetaTarget(property.logicalName(), rawType, location);
     }
   }
 

@@ -25,6 +25,7 @@ import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
 import com.kazforge.jsonapi.fixtures.domainpatch.ArticleWithMapMeta
 import com.kazforge.jsonapi.fixtures.domainpatch.AuthorIdMeta
 import com.kazforge.jsonapi.fixtures.domainpatch.CommentIdMeta
+import com.kazforge.jsonapi.fixtures.domainpatch.WholeMetaTargetFixtures.ScalarMetaArticle
 import com.kazforge.jsonapi.fixtures.domainread.FlatArticle
 import com.kazforge.jsonapi.fixtures.domainread.FlatMappedTargetArticle
 import com.kazforge.jsonapi.fixtures.domainread.FlatRelationshipLinkageArticle
@@ -97,6 +98,77 @@ class Jackson3PatchCommandCharacterizationSpec extends Specification {
     def failure = thrown(JsonApiMappingException)
     failure.diagnostic() == MappingDiagnostic.IDENTIFIER_CONVERSION_FAILED
     failure.propertyPath() == "/id"
+  }
+
+  def "checks type, declared meta targets and identity before supplied members"() {
+    given:
+    def document = singleResource(type, null, "local", Attributes.ofAttributes([title: "T"]), null)
+
+    when:
+    api().patches().bindCommand(document, target)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == diagnostic
+    failure.resourceClass() == target
+    failure.propertyPath() == path
+
+    where:
+    type             | target                   | diagnostic                                     | path
+    "people"         | ScalarMetaArticle        | MappingDiagnostic.RESOURCE_TYPE_MISMATCH       | "/type"
+    "articles"       | ScalarMetaArticle        | MappingDiagnostic.INVALID_META_TARGET          | "/meta"
+    "binding-getter" | BindingGetterOnlyArticle | MappingDiagnostic.IDENTIFIER_CONVERSION_FAILED | "/id"
+  }
+
+  def "ignores unknown members and keeps wire order within attributes and relationships"() {
+    when:
+    def command = api().patches().readCommand(
+        '''{"data":{"type":"articles","id":"1",
+          "relationships":{"comments":{"data":[]},"other":{"data":null},"author":{"data":null}},
+          "attributes":{"body-text":null,"unknown":"ignored","title":"T"}}}''', FlatArticle)
+
+    then:
+    command.changes() == [
+      new PatchChange.AttributeChange("body-text", "body", null),
+      new PatchChange.AttributeChange("title", "title", "T"),
+      new PatchChange.RelationshipChange("comments", "comments", []),
+      new PatchChange.RelationshipChange("author", "author", null)
+    ]
+  }
+
+  def "emits relationship meta immediately after its linkage in wire order"() {
+    when:
+    def command = api().patches().readCommand(
+        '''{"data":{"type":"articles","id":"1","relationships":{
+          "comments":{"data":[],"meta":{"status":"open"}},
+          "author":{"data":null,"meta":{"displayName":"Alice"}}}}}''', FlatRelationshipLinkageArticle)
+
+    then:
+    command.changes()*.logicalName() == ["comments", "commentsMeta", "author", "authorMeta"]
+  }
+
+  def "leaves omitted linkage unresolved and skips custom conversion for null or empty linkage"() {
+    given:
+    def mapper = { RelationshipData data, JavaType target ->
+      throw new AssertionError("Unexpected linkage conversion for $data")
+    } as RelationshipLinkageMapper
+    def configured = JsonApiJackson3.builder(JsonMapper.builder().build())
+        .linkageMappers([(MappedReadTarget): mapper])
+        .build()
+
+    when:
+    def omitted = api().patches().readCommand(
+        '{"data":{"type":"articles","id":"1"}}', FlatMappedTargetArticle)
+    def cleared = configured.patches().readCommand(
+        '{"data":{"type":"articles","id":"1","relationships":{"author":{"data":null},"contributors":{"data":[]}}}}',
+        FlatMappedTargetArticle)
+
+    then:
+    omitted.changes() == []
+    cleared.changes() == [
+      new PatchChange.RelationshipChange("author", "author", null),
+      new PatchChange.RelationshipChange("contributors", "contributors", [])
+    ]
   }
 
   def "projects omitted, supplied, and explicit-null attributes"() {
@@ -365,8 +437,7 @@ class Jackson3PatchCommandCharacterizationSpec extends Specification {
 
     then:
     def resourceMetaFailure = thrown(JsonApiMappingException)
-    resourceMetaFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
-    resourceMetaFailure.propertyPath() == "/meta"
+    assertReadOnly(resourceMetaFailure, SerializationOnlyResourceMetaArticle, "/meta", "meta")
 
     when:
     api().patches().readCommand(
@@ -376,8 +447,7 @@ class Jackson3PatchCommandCharacterizationSpec extends Specification {
 
     then:
     def relationshipMetaFailure = thrown(JsonApiMappingException)
-    relationshipMetaFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
-    relationshipMetaFailure.propertyPath() == "/relationships/author/meta"
+    assertReadOnly(relationshipMetaFailure, SerializationOnlyRelationshipMetaArticle, "/relationships/author/meta", "authorMeta")
 
     when:
     api().patches().readCommand(
@@ -387,8 +457,7 @@ class Jackson3PatchCommandCharacterizationSpec extends Specification {
 
     then:
     def identifierMetaFailure = thrown(JsonApiMappingException)
-    identifierMetaFailure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
-    identifierMetaFailure.propertyPath() == "/relationships/author/data"
+    assertReadOnly(identifierMetaFailure, SerializationOnlyIdentifierMetaArticle, "/relationships/author/data", "author")
   }
 
   def "binds a deserialization-only mapped property"() {
@@ -412,8 +481,16 @@ class Jackson3PatchCommandCharacterizationSpec extends Specification {
 
     then:
     def failure = thrown(JsonApiMappingException)
-    failure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
-    failure.propertyPath() == "/attributes/title"
+    assertReadOnly(failure, BindingGetterOnlyArticle, "/attributes/title", "title")
+  }
+
+  private static void assertReadOnly(
+      JsonApiMappingException failure, Class target, String path, String property) {
+    assert failure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
+    assert failure.resourceClass() == target
+    assert failure.propertyPath() == path
+    assert failure.message == "Supplied JSON:API member at '$path' targets property '$property'" +
+        " without an effective deserialization target on ${target.name}"
   }
 
   private static JsonApiDocument singleResource(
