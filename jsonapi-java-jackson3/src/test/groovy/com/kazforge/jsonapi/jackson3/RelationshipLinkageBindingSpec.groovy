@@ -11,6 +11,7 @@ import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
 import com.kazforge.jsonapi.fixtures.domainpatch.CommentIdMeta
 import com.kazforge.jsonapi.fixtures.domainread.FlatArticle
 import com.kazforge.jsonapi.fixtures.domainread.FlatMappedTargetArticle
+import com.kazforge.jsonapi.fixtures.domainread.FlatRelationshipLinkageArticle
 import com.kazforge.jsonapi.fixtures.domainread.FlatWrappedMappedTargetArticle
 import com.kazforge.jsonapi.fixtures.domainread.MappedReadTarget
 import com.kazforge.jsonapi.jackson3.mapping.RelationshipLinkageMapper
@@ -68,6 +69,21 @@ class RelationshipLinkageBindingSpec extends Specification {
     0 * mapper._
   }
 
+  def "to-one identifier meta fails before relationship meta at its own location"() {
+    given:
+    def json = '''{"data":{"type":"articles","id":"1","relationships":{"author":{
+      "data":{"type":"people","id":"1","meta":{"role":{}}},"meta":{"displayName":{}}}}}}'''
+
+    when:
+    JsonApiJackson3.jsonApi(JsonMapper.builder().build()).resources().readOne(json, FlatRelationshipLinkageArticle)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.INVALID_META_TARGET
+    failure.propertyPath() == '/relationships/author/data/meta'
+    failure.resourceClass() == RelationshipLinkage
+  }
+
   def "typed PATCH maps each wrapped occurrence once with the inner target and its own meta"() {
     given:
     def calls = []
@@ -83,7 +99,10 @@ class RelationshipLinkageBindingSpec extends Specification {
         {"type":"comments","id":"2"}]}}}}''', WrappedPatch)
 
     then:
-    calls == [['1', MappedReadTarget], ['2', MappedReadTarget]]
+    calls == [
+      ['1', MappedReadTarget],
+      ['2', MappedReadTarget]
+    ]
     patch.comments.value() == [
       new RelationshipLinkage(new MappedReadTarget('comments', '1'), new CommentIdMeta(true)),
       new RelationshipLinkage(new MappedReadTarget('comments', '2'), null)

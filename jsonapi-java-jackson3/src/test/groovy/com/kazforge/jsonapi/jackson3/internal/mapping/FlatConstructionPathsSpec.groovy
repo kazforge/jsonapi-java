@@ -25,10 +25,17 @@ class FlatConstructionPathsSpec extends Specification {
     def mapping = new ReadResourceMapping('articles',
         property(ID, 'identifier', 'blog_id', 'id'),
         property(LOCAL_ID, 'localKey', 'wire_lid', 'lid'),
-        [property(ATTRIBUTE, 'title', 'a/b~c', 'a/b~c'), property(ATTRIBUTE, 'hidden', 'hidden', 'hidden', false)],
-        [property(RELATIONSHIP, 'author', 'r/s', 'r/s')],
+        [
+          property(ATTRIBUTE, 'title', 'a/b~c', 'a/b~c'),
+          property(ATTRIBUTE, 'hidden', 'hidden', 'hidden', false)
+        ],
+        [
+          property(RELATIONSHIP, 'author', 'r/s', 'r/s')
+        ],
         property(RESOURCE_META, 'meta', 'meta', 'meta'),
-        [property(RELATIONSHIP_META, 'authorMeta', 'authorMeta', 'r/s')], Set.of(), true)
+        [
+          property(RELATIONSHIP_META, 'authorMeta', 'authorMeta', 'r/s')
+        ], Set.of(), true)
     def byId = new ResourceObject('articles', '1', null, null, null, null, null, Map.of())
     def byLid = new ResourceObject('articles', null, 'local', null, null, null, null, Map.of())
 
