@@ -6,8 +6,13 @@ import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.kazforge.jsonapi.annotation.JsonApiAttribute
 import com.kazforge.jsonapi.annotation.JsonApiId
+import com.kazforge.jsonapi.annotation.JsonApiLocalId
+import com.kazforge.jsonapi.annotation.JsonApiMeta
+import com.kazforge.jsonapi.annotation.JsonApiRelationship
+import com.kazforge.jsonapi.annotation.JsonApiRelationshipMeta
 import com.kazforge.jsonapi.annotation.JsonApiResource
 import com.kazforge.jsonapi.core.model.Attributes
+import com.kazforge.jsonapi.core.model.Meta
 import com.kazforge.jsonapi.core.model.Relationship
 import com.kazforge.jsonapi.core.model.RelationshipData
 import com.kazforge.jsonapi.core.model.Relationships
@@ -554,6 +559,64 @@ class ResourceBinderSpec extends Specification {
     def emptyFailure = thrown(JsonApiMappingException)
     emptyFailure.diagnostic() == MappingDiagnostic.UNSUPPORTED_RELATIONSHIP_TARGET
     emptyFailure.propertyPath() == "/relationships/comments/data"
+  }
+
+  def "a supplied read-only member fails at #path before linkage resolution"() {
+    given:
+    def input = new ResourceObject(ARTICLES, '1', null, null,
+        Relationships.ofRelationships([author: relationship]), null, meta, [:])
+
+    when:
+    binder.fromResource(input, ReadOnlyArticle)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.NON_DESERIALIZABLE_PROPERTY
+    failure.propertyPath() == path
+    failure.resourceClass() == ReadOnlyArticle
+
+    where:
+    relationship                          | meta            | path
+    single(PEOPLE, 'p1')                  | null            | '/relationships/author/data'
+    Relationship.metaOnly(Meta.of([:]))   | Meta.of([:])    | '/meta'
+    Relationship.metaOnly(Meta.of([:]))   | null            | '/relationships/author/meta'
+  }
+
+  def "a failed #member parse reports the property type and wire location"() {
+    given:
+    def converter = Mock(IdentifierConverter)
+    def localBinder = JsonApiJackson3.resourceBinder(JsonMapper.builder().build(), converter)
+    def input = new ResourceObject(ARTICLES, id, lid, null, null, null, null, [:])
+
+    when:
+    localBinder.fromResource(input, ReadOnlyArticle)
+
+    then:
+    1 * converter.parse('1') >> {
+      if (member == 'lid') {
+        throw new IllegalArgumentException('bad local ID')
+      }
+      null
+    }
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.IDENTIFIER_CONVERSION_FAILED
+    failure.propertyPath() == "/$member"
+    failure.resourceClass() == declaredType
+
+    where:
+    member | id   | lid  | declaredType
+    'id'   | '1'  | null | Integer
+    'lid'  | null | '1'  | Long
+  }
+
+  @JsonApiResource(type = 'articles')
+  static class ReadOnlyArticle {
+    @JsonApiId Integer id
+    @JsonApiLocalId Long localId
+    @JsonApiRelationship @JsonProperty(access = JsonProperty.Access.READ_ONLY) FlatAuthor author
+    @JsonApiMeta @JsonProperty(access = JsonProperty.Access.READ_ONLY) Map<String, Object> meta
+    @JsonApiRelationshipMeta(relationship = 'author')
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY) Map<String, Object> authorMeta
   }
 
   private static ResourceObject resource(String type, String id, Map attrs, Map rels) {

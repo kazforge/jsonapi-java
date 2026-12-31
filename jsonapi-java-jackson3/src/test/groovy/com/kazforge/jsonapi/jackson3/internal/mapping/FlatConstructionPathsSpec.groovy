@@ -1,6 +1,5 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping
 
-import static com.kazforge.jsonapi.jackson3.internal.mapping.MappingFakeReadResourceBackend.property
 import static com.kazforge.jsonapi.jackson3.internal.mapping.PropertyRole.ATTRIBUTE
 import static com.kazforge.jsonapi.jackson3.internal.mapping.PropertyRole.ID
 import static com.kazforge.jsonapi.jackson3.internal.mapping.PropertyRole.LOCAL_ID
@@ -9,25 +8,27 @@ import static com.kazforge.jsonapi.jackson3.internal.mapping.PropertyRole.RELATI
 import static com.kazforge.jsonapi.jackson3.internal.mapping.PropertyRole.RESOURCE_META
 
 import com.kazforge.jsonapi.core.model.ResourceObject
+import com.kazforge.jsonapi.fixtures.domainread.FlatArticle
 import spock.lang.Specification
 import tools.jackson.databind.json.JsonMapper
 
 class FlatConstructionPathsSpec extends Specification {
 
-  private final FlatConstructionPaths paths = new FlatConstructionPaths(JsonMapper.builder().build())
+  private final JsonMapper mapper = JsonMapper.builder().build()
+
+  private final ReadMappingProperty attribute = new MappingDefinitionCache(mapper).resolveRead(mapper.constructType(FlatArticle)).attributes().first()
 
   def "translates the failing external name using the current resource's identity roles"() {
     given:
-    def backend = new MappingFakeReadResourceBackend()
-    backend.define('articles',
+    def paths = new FlatConstructionPaths(mapper)
+    // Synthetic names exercise pointer escaping even for characters forbidden in declarations.
+    def mapping = new ReadResourceMapping('articles',
         property(ID, 'identifier', 'blog_id', 'id'),
         property(LOCAL_ID, 'localKey', 'wire_lid', 'lid'),
-        property(ATTRIBUTE, 'title', 'a/b~c', 'a/b~c'),
-        property(ATTRIBUTE, 'hidden', 'hidden', 'hidden', false),
-        property(RELATIONSHIP, 'author', 'r/s', 'r/s'),
+        [property(ATTRIBUTE, 'title', 'a/b~c', 'a/b~c'), property(ATTRIBUTE, 'hidden', 'hidden', 'hidden', false)],
+        [property(RELATIONSHIP, 'author', 'r/s', 'r/s')],
         property(RESOURCE_META, 'meta', 'meta', 'meta'),
-        property(RELATIONSHIP_META, 'authorMeta', 'authorMeta', 'r/s'))
-    def mapping = backend.definitionOrFail('articles')
+        [property(RELATIONSHIP_META, 'authorMeta', 'authorMeta', 'r/s')], Set.of(), true)
     def byId = new ResourceObject('articles', '1', null, null, null, null, null, Map.of())
     def byLid = new ResourceObject('articles', null, 'local', null, null, null, null, Map.of())
 
@@ -42,5 +43,10 @@ class FlatConstructionPathsSpec extends Specification {
     paths.translateConstructionPath(['authorMeta'], mapping, byId).pointer() == '/relationships/r~1s/meta'
     paths.translateConstructionPath(['hidden'], mapping, byId) == null
     paths.translateConstructionPath(['unknown'], mapping, byId) == null
+  }
+
+  private ReadMappingProperty property(PropertyRole role, String logical, String external, String wire, boolean bindable = true) {
+    new ReadMappingProperty(attribute.definition(), null, bindable ? attribute.effectiveProperty() : null,
+        new SemanticProperty(role, logical, external, wire))
   }
 }
