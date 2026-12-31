@@ -12,16 +12,14 @@ import com.kazforge.jsonapi.mapping.ResourceDecoratorRegistry;
 import com.kazforge.jsonapi.mapping.ResourceReference;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
 
-public final class DomainResourceWriter implements WriteResourceBackend<JavaType, MappingProperty> {
+public final class DomainResourceWriter {
 
   private static final String RESOURCE = "resource";
   private static final String DECLARED_TYPE = "declaredType";
@@ -32,9 +30,7 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
   private final WholeMetaTarget wholeMetaTarget;
   private final PropertyScopedValueConverter propertyScoped;
   private final ResourceDecoratorRegistry decoratorRegistry;
-  private final BasicResourceWriter<JavaType, MappingProperty> basicWriter;
-  private final Map<JavaType, WriteResourceDefinition<MappingProperty>> definitions =
-      new ConcurrentHashMap<>();
+  private final BasicResourceWriter basicWriter;
 
   public DomainResourceWriter(
       JsonMapper mapper,
@@ -46,7 +42,7 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
     this.decoratorRegistry = Objects.requireNonNull(decoratorRegistry, "decoratorRegistry");
     this.wholeMetaTarget = new WholeMetaTarget(mapper);
     this.propertyScoped = new PropertyScopedValueConverter(mapper);
-    this.basicWriter = new BasicResourceWriter<>(this);
+    this.basicWriter = new BasicResourceWriter(this);
   }
 
   public JavaType inferredType(Object resource) {
@@ -54,7 +50,6 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
     return cache.constructType(resource.getClass());
   }
 
-  @Override
   public JavaType effectiveType(Object resource, JavaType declaredType) {
     Objects.requireNonNull(resource, RESOURCE);
     Objects.requireNonNull(declaredType, DECLARED_TYPE);
@@ -65,141 +60,78 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
   }
 
   public ResourceObject toResource(Object resource, JavaType declaredType) {
-    Objects.requireNonNull(resource, RESOURCE);
-    Objects.requireNonNull(declaredType, DECLARED_TYPE);
-    requireAssignable(resource, declaredType);
-    ResourceMapping mapping = mappingFor(declaredType);
-    validateMetaTargets(mapping, resource.getClass());
-    ResourceObject base = basicWriter.writeBasic(resource, declaredType, null, false);
-    return decorateResource(resource, declaredType, base, null);
+    return writeResource(resource, mappingFor(resource, declaredType), null, false);
   }
 
-  /**
-   * Selective emission using fieldsets and {@link com.kazforge.jsonapi.representation.FieldPolicy}
-   * from {@code representation}. Validates a present fieldset entry for the resource's mapped type
-   * before any selective attribute or relationship reads.
-   */
   public ResourceObject toResource(
       Object resource, JavaType declaredType, EffectiveRepresentation representation) {
-    Objects.requireNonNull(resource, RESOURCE);
-    Objects.requireNonNull(declaredType, DECLARED_TYPE);
     Objects.requireNonNull(representation, REPRESENTATION);
-    requireAssignable(resource, declaredType);
-    ResourceMapping mapping = mappingFor(declaredType);
-    List<String> fields = representation.fieldsFor(mapping.resourceType());
-    if (fields != null) {
-      basicWriter.validateFieldset(
-          resource, declaredType, fields, representation.policy().fieldPolicy());
-    }
-    return toResourceSelective(resource, declaredType, mapping, fields);
+    return toResource(resource, mappingFor(resource, declaredType), representation);
+  }
+
+  ResourceObject toResource(
+      Object resource, ResourceMapping mapping, EffectiveRepresentation representation) {
+    return writeResource(resource, mapping, representation, false);
+  }
+
+  /** Only the primary resource of a create request can omit both identity values. */
+  public ResourceObject toCreateResource(
+      Object resource, JavaType declaredType, EffectiveRepresentation representation) {
+    Objects.requireNonNull(representation, REPRESENTATION);
+    return writeResource(resource, mappingFor(resource, declaredType), representation, true);
   }
 
   /**
-   * Validates a declared write definition and its fieldset without an instance. Resolving the
-   * declared mapping rejects unknown or non-resource types; no property is read and no decorator is
-   * invoked.
+   * Validates the declared mapping and fieldset without reading properties or invoking decorators.
    */
   public void validateDeclaredResource(
       JavaType declaredType, EffectiveRepresentation representation) {
     Objects.requireNonNull(declaredType, DECLARED_TYPE);
     Objects.requireNonNull(representation, REPRESENTATION);
-    ResourceMapping mapping = mappingFor(declaredType);
-    List<String> fields = representation.fieldsFor(mapping.resourceType());
-    if (fields != null) {
-      basicWriter.validateFieldset(
-          declaredType, declaredType.getRawClass(), fields, representation.policy().fieldPolicy());
-    }
+    BasicResourceWriter.validatedFields(
+        mappingFor(declaredType), declaredType.getRawClass(), representation);
   }
 
-  /**
-   * Selective create-request emission mirroring {@link #toResourceSelective} except for primary
-   * identity: when both identity roles yield nothing, the resource maps with absent {@code id} and
-   * {@code lid} instead of failing, leaving that leniency to core {@code CREATE_REQUEST}
-   * validation. Related linkage extraction and included resources stay strict.
-   */
-  public ResourceObject toCreateResource(
-      Object resource, JavaType declaredType, EffectiveRepresentation representation) {
-    Objects.requireNonNull(resource, RESOURCE);
-    Objects.requireNonNull(declaredType, DECLARED_TYPE);
-    Objects.requireNonNull(representation, REPRESENTATION);
-    requireAssignable(resource, declaredType);
-    ResourceMapping mapping = mappingFor(declaredType);
-    List<String> fields = representation.fieldsFor(mapping.resourceType());
-    if (fields != null) {
-      basicWriter.validateFieldset(
-          resource, declaredType, fields, representation.policy().fieldPolicy());
-    }
-    return toResourceSelective(resource, declaredType, mapping, fields, true);
-  }
-
-  private ResourceObject toResourceSelective(
+  private ResourceObject writeResource(
       Object resource,
-      JavaType declaredType,
       ResourceMapping mapping,
-      @Nullable List<String> fields) {
-    return toResourceSelective(resource, declaredType, mapping, fields, false);
-  }
-
-  private ResourceObject toResourceSelective(
-      Object resource,
-      JavaType declaredType,
-      ResourceMapping mapping,
-      @Nullable List<String> fields,
+      @Nullable EffectiveRepresentation representation,
       boolean allowAbsentIdentity) {
-    validateMetaTargets(mapping, resource.getClass());
+    List<String> fields =
+        representation == null
+            ? null
+            : BasicResourceWriter.validatedFields(mapping, resource.getClass(), representation);
+    wholeMetaTarget.validateReadWriteTargets(mapping, resource.getClass());
     Set<String> allowedFields = fields == null ? null : Set.copyOf(fields);
     ResourceObject base =
-        basicWriter.writeBasic(resource, declaredType, allowedFields, allowAbsentIdentity);
-    return decorateResource(resource, declaredType, base, allowedFields);
-  }
-
-  /**
-   * Applies additive link decoration after the basic write. An empty registry returns the base
-   * resource before any effective-type resolution; with a non-empty registry the effective runtime
-   * type is resolved before the shared writer's exact-class lookup.
-   */
-  private ResourceObject decorateResource(
-      Object domain,
-      JavaType declaredType,
-      ResourceObject base,
-      @Nullable Set<String> allowedFields) {
+        basicWriter.writeBasic(resource, mapping, allowedFields, allowAbsentIdentity);
     if (decoratorRegistry.isEmpty()) {
       return base;
     }
-    JavaType effectiveType = effectiveType(domain, declaredType);
+    JavaType effective = effectiveType(resource, mapping.domainType());
     return ResourceDecorationWriter.decorate(
-        base,
-        domain,
-        effectiveType.getRawClass(),
-        definition(declaredType),
-        allowedFields,
-        decoratorRegistry);
+        base, resource, effective.getRawClass(), mapping, allowedFields, decoratorRegistry);
   }
 
-  /**
-   * Whole-meta declared-target validation for the write mapping role: Bean / Map / Object with at
-   * most one {@link Optional} wrapper. Validation lives at the consuming entry point, not the
-   * kind-agnostic resolver.
-   */
-  private void validateMetaTargets(ResourceMapping mapping, Class<?> rawType) {
-    wholeMetaTarget.validateReadWriteTargets(mapping, rawType);
+  ResourceIdentifier extractIdentifier(Object resource, ResourceMapping mapping) {
+    return basicWriter.identifier(resource, mapping);
   }
 
-  /**
-   * Extracts the JSON:API identity of one mapped domain object through the shared strict identity
-   * rule.
-   */
-  public ResourceIdentifier extractIdentifier(Object resource, JavaType declaredType) {
+  boolean hasIdentity(Object resource, ResourceMapping mapping) {
+    return basicWriter.hasIdentity(resource, mapping);
+  }
+
+  private ResourceMapping mappingFor(Object resource, JavaType declaredType) {
     Objects.requireNonNull(resource, RESOURCE);
     Objects.requireNonNull(declaredType, DECLARED_TYPE);
-    requireAssignable(resource, declaredType);
-    return basicWriter.identifier(resource, declaredType);
-  }
-
-  /** Returns whether the domain object currently carries either an id or local-id value. */
-  boolean hasIdentity(Object resource, JavaType declaredType) {
-    return basicWriter.extractId(resource, declaredType) != null
-        || basicWriter.extractLocalId(resource, declaredType) != null;
+    if (!declaredType.getRawClass().isInstance(resource)) {
+      throw new IllegalArgumentException(
+          "Resource of type "
+              + resource.getClass().getName()
+              + " is not assignable to declared type "
+              + declaredType.toCanonical());
+    }
+    return mappingFor(declaredType);
   }
 
   /** Resolves the cached mapping definition for a complete declared type. */
@@ -217,21 +149,6 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
     return validated.mapping();
   }
 
-  /** Reads a relationship property for inclusion traversal (not linkage construction). */
-  @Nullable Object readRelationshipValue(Object resource, MappingProperty property) {
-    return readValue(resource, property, PropertyRole.RELATIONSHIP);
-  }
-
-  private static void requireAssignable(Object resource, JavaType declaredType) {
-    if (!declaredType.getRawClass().isInstance(resource)) {
-      throw new IllegalArgumentException(
-          "Resource of type "
-              + resource.getClass().getName()
-              + " is not assignable to declared type "
-              + declaredType.toCanonical());
-    }
-  }
-
   static @Nullable Object unwrapOptional(@Nullable Object value) {
     if (value instanceof Optional<?> optional) {
       return optional.orElse(null);
@@ -239,13 +156,8 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
     return value;
   }
 
-  /**
-   * Resolves the declared element-type token for one ordinary to-many branch: the declared element
-   * type must carry resource metadata as the configured mapper sees it (including class-level
-   * mix-ins), and an unresolvable content type keeps the stable collection diagnostic. The shared
-   * relationship writer consults this only from that lazy branch.
-   */
-  private JavaType resolveToManyDeclaredTarget(
+  /** A collection of domain values requires a declared resource element type. */
+  JavaType resolveToManyDeclaredTarget(
       @Nullable JavaType declaredTarget, MappingLocation location) {
     if (declaredTarget == null) {
       throw new JsonApiMappingException(
@@ -254,47 +166,45 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
           location,
           "Cannot resolve collection content type");
     }
-    checkDeclaredTargetHasResourceMetadata(declaredTarget, location);
+    if (cache.findResourceTypeName(declaredTarget) == null) {
+      throw new JsonApiMappingException(
+          MappingDiagnostic.UNSUPPORTED_RELATIONSHIP_COLLECTION_TYPE,
+          declaredTarget.getRawClass(),
+          location,
+          "Collection element type " + declaredTarget.toCanonical() + " lacks @JsonApiResource");
+    }
     return declaredTarget;
   }
 
-  /**
-   * Resolves the declared target token for one ordinary to-one branch: untyped declared targets
-   * fall back to the runtime type, otherwise the target specializes through configured Jackson.
-   */
-  private JavaType resolveToOneTarget(@Nullable Object target, @Nullable JavaType declaredTarget) {
+  JavaType resolveToOneTarget(Object target, @Nullable JavaType declaredTarget) {
     JavaType declared = Objects.requireNonNull(declaredTarget, "declaredTarget");
     if (declared.getRawClass() == Object.class
         || (declared.getRawClass() == Optional.class && declared.containedTypeCount() == 0)) {
-      return inferredType(Objects.requireNonNull(target));
+      return inferredType(target);
     }
-    return effectiveType(Objects.requireNonNull(target), declared);
+    return effectiveType(target, declared);
   }
 
-  @Override
-  public RelationshipShape<JavaType> relationshipShape(WriteProperty<MappingProperty> property) {
-    return MappingTypeSupport.relationshipShape(property.token().accessor().getType());
-  }
-
-  @Override
-  public ResourceIdentifier referenceIdentifier(
+  ResourceIdentifier referenceIdentifier(
       Object value, JavaType declaredReference, MappingLocation location) {
     ResourceReferenceType reference = ResourceReferenceType.resolve(declaredReference, location);
-    String wireType = referenceWireType(reference, location);
+    ResourceMapping declared = referenceMapping(reference, location);
     if (!declaredReference.getRawClass().isInstance(value)
         || !(value instanceof ResourceReference<?, ?> resourceReference)) {
       throw invalidReferenceValue(value, location, "Expected a typed resource reference");
     }
     return switch (resourceReference) {
       case ResourceReference.ById<?, ?>(Object id) ->
-          referenceById(reference, wireType, id, location);
+          referenceById(reference, declared.resourceType(), id, location);
       case ResourceReference.Materialized<?, ?>(Object resource) -> {
         if (!reference.resource().getRawClass().isInstance(resource)) {
           throw invalidReferenceValue(
               resource, location, "Resource does not match the declared reference type");
         }
-        yield materializedReferenceIdentifier(
-            resource, effectiveType(resource, reference.resource()), reference, wireType, location);
+        ResourceMapping effective =
+            materializedReferenceMapping(
+                effectiveType(resource, reference.resource()), reference, declared, location);
+        yield materializedReferenceIdentifier(resource, effective, location);
       }
     };
   }
@@ -317,29 +227,41 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
     return ResourceIdentifier.of(wireType, converted);
   }
 
-  String referenceWireType(ResourceReferenceType reference, MappingLocation location) {
-    return referenceWireType(reference, reference.resource(), location);
+  ResourceMapping referenceMapping(ResourceReferenceType reference, MappingLocation location) {
+    ResourceMapping mapping = mappingFor(reference.resource());
+    validateReferenceId(reference, mapping, location);
+    return mapping;
   }
 
-  private String referenceWireType(
-      ResourceReferenceType reference, JavaType type, MappingLocation location) {
-    ResourceMapping mapping = mappingFor(type);
+  ResourceMapping materializedReferenceMapping(
+      JavaType effective,
+      ResourceReferenceType reference,
+      ResourceMapping declared,
+      MappingLocation location) {
+    if (effective.equals(declared.domainType())) {
+      return declared;
+    }
+    ResourceMapping mapping = mappingFor(effective);
+    validateReferenceId(reference, mapping, location);
+    if (!declared.resourceType().equals(mapping.resourceType())) {
+      throw new JsonApiMappingException(
+          MappingDiagnostic.UNSUPPORTED_RELATIONSHIP_VALUE,
+          effective.getRawClass(),
+          location,
+          "Resource does not match the declared reference wire type");
+    }
+    return mapping;
+  }
+
+  private void validateReferenceId(
+      ResourceReferenceType reference, ResourceMapping mapping, MappingLocation location) {
     MappingProperty id = mapping.identifierProperty();
     reference.requireMappedId(id == null ? null : id.type(), cache, location);
-    return mapping.resourceType();
   }
 
   ResourceIdentifier materializedReferenceIdentifier(
-      Object resource,
-      JavaType effective,
-      ResourceReferenceType reference,
-      String wireType,
-      MappingLocation location) {
-    if (!wireType.equals(referenceWireType(reference, effective, location))) {
-      throw invalidReferenceValue(
-          resource, location, "Resource does not match the declared reference wire type");
-    }
-    ResourceIdentifier identifier = extractIdentifier(resource, effective);
+      Object resource, ResourceMapping mapping, MappingLocation location) {
+    ResourceIdentifier identifier = basicWriter.identifier(resource, mapping);
     if (identifier.lid() != null || identifier.id() == null) {
       throw invalidReferenceValue(
           resource,
@@ -355,82 +277,37 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
         MappingDiagnostic.UNSUPPORTED_RELATIONSHIP_VALUE, value.getClass(), location, message);
   }
 
-  @Override
-  public JavaType resolveRelationshipTarget(
-      @Nullable Object target,
-      @Nullable JavaType declaredTarget,
-      boolean relationshipToMany,
-      MappingLocation relationshipLocation) {
-    if (relationshipToMany) {
-      return resolveToManyDeclaredTarget(declaredTarget, relationshipLocation);
-    }
-    return resolveToOneTarget(target, declaredTarget);
-  }
-
-  @Override
-  public MemberConversion convertWholeMeta(
+  MemberConversion convertMember(
       Object resource,
-      JavaType declaredType,
-      WriteProperty<MappingProperty> property,
+      ResourceMapping mapping,
+      MappingProperty property,
       @Nullable Object rawValue,
       @Nullable Object unwrappedValue) {
-    MappingProperty nativeProperty = property.token();
-    PropertyScopedValueConverter.SerializationResult serialized =
-        propertyScoped.serialize(
-            mappingFor(declaredType).domainType(),
-            nativeProperty.definition().getFullName().getSimpleName(),
-            resource,
-            rawValue,
-            unwrappedValue);
-    return serialized.emitted()
-        ? MemberConversion.emitted(serialized.value())
-        : MemberConversion.omitted();
+    return propertyScoped.serialize(
+        mapping.domainType(), property.externalName(), resource, rawValue, unwrappedValue);
   }
 
-  @Override
-  public MemberConversion convertIdentifierMeta(
-      JavaType declaredMetaToken, @Nullable Object metaValue) {
-    PropertyScopedValueConverter.SerializationResult serialized =
-        propertyScoped.serializeDeclared(declaredMetaToken, Objects.requireNonNull(metaValue));
-    return serialized.emitted()
-        ? MemberConversion.emitted(serialized.value())
-        : MemberConversion.omitted();
+  MemberConversion convertIdentifierMeta(JavaType declaredMetaType, Object metaValue) {
+    return propertyScoped.serializeDeclared(declaredMetaType, metaValue);
   }
 
-  private static @Nullable Object readValue(
-      Object resource, MappingProperty property, PropertyRole role) {
+  static @Nullable Object readValue(Object resource, MappingProperty property) {
     try {
       return property.accessor().getValue(resource);
     } catch (JsonApiMappingException e) {
       throw e;
     } catch (Exception e) {
       throw new JsonApiMappingException(
-          diagnosticFor(role),
+          diagnosticFor(property.role()),
           resource.getClass(),
-          memberLocation(property, role),
+          ResolvedTypeSupport.location(property),
           "Failed to read property '"
               + property.logicalName()
               + "' ("
-              + role.name().toLowerCase()
+              + property.role().name().toLowerCase()
               + ")",
           e);
     }
-  }
-
-  /**
-   * Resource-relative wire location of one mapped member, per the mapping-location contract: the
-   * JSON:API member name is escaped as pointer segments, never the Jackson logical name.
-   */
-  private static MappingLocation memberLocation(MappingProperty property, PropertyRole role) {
-    return switch (role) {
-      case ID -> MappingLocation.of("id");
-      case LOCAL_ID -> MappingLocation.of("lid");
-      case ATTRIBUTE -> MappingLocation.of("attributes", property.jsonapiName());
-      case RELATIONSHIP -> MappingLocation.of("relationships", property.jsonapiName(), "data");
-      case RESOURCE_META -> RelationshipMetaSupport.resourceMetaLocation();
-      case RELATIONSHIP_META ->
-          RelationshipMetaSupport.relationshipMetaLocation(property.jsonapiName());
-    };
   }
 
   private static MappingDiagnostic diagnosticFor(PropertyRole role) {
@@ -442,124 +319,50 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
     };
   }
 
-  @Override
-  public MemberConversion convertAttribute(
-      Object domain, JavaType declaredType, WriteProperty<MappingProperty> property) {
-    MappingProperty nativeProperty = property.token();
-    Object rawValue = readValue(domain, nativeProperty, PropertyRole.ATTRIBUTE);
+  MemberConversion convertAttribute(
+      Object domain, ResourceMapping mapping, MappingProperty property) {
+    Object rawValue = readValue(domain, property);
     if (rawValue instanceof Optional<?> optional && optional.isEmpty()) {
       return MemberConversion.omitted();
     }
     try {
-      PropertyScopedValueConverter.SerializationResult converted =
-          propertyScoped.serialize(
-              mappingFor(declaredType).domainType(),
-              nativeProperty.definition().getFullName().getSimpleName(),
-              domain,
-              rawValue,
-              unwrapOptional(rawValue));
-      return converted.emitted()
-          ? MemberConversion.emitted(converted.value())
-          : MemberConversion.omitted();
+      return convertMember(domain, mapping, property, rawValue, unwrapOptional(rawValue));
     } catch (RuntimeException e) {
       throw new JsonApiMappingException(
           MappingDiagnostic.UNSUPPORTED_ATTRIBUTE_VALUE,
           domain.getClass(),
-          memberLocation(nativeProperty, PropertyRole.ATTRIBUTE),
-          "Failed to serialize attribute '" + nativeProperty.logicalName() + "'",
+          ResolvedTypeSupport.location(property),
+          "Failed to serialize attribute '" + property.logicalName() + "'",
           e);
     }
   }
 
-  @Override
-  public WriteResourceDefinition<MappingProperty> definition(JavaType declaredType) {
-    // Identity extraction for linked targets revisits one declared type many times per write, so
-    // the immutable neutral view is memoized alongside the adapter mapping cache that owns the
-    // resolved mapping it is built from.
-    return definitions.computeIfAbsent(declaredType, this::buildDefinition);
-  }
-
-  // Accumulate nullable projections through every phase; definition construction rejects nulls.
-  @SuppressWarnings("java:S9391")
-  private WriteResourceDefinition<MappingProperty> buildDefinition(JavaType declaredType) {
-    ResourceMapping mapping = mappingFor(declaredType);
-    List<WriteProperty<MappingProperty>> attributes = new ArrayList<>(mapping.attributes().size());
-    for (MappingProperty property : mapping.attributes()) {
-      attributes.add(writeProperty(property));
-    }
-    List<WriteProperty<MappingProperty>> relationships =
-        new ArrayList<>(mapping.relationships().size());
-    for (MappingProperty property : mapping.relationships()) {
-      relationships.add(writeProperty(property));
-    }
-    List<WriteProperty<MappingProperty>> relationshipMeta =
-        new ArrayList<>(mapping.relationshipMetaProperties().size());
-    for (MappingProperty property : mapping.relationshipMetaProperties()) {
-      relationshipMeta.add(writeProperty(property));
-    }
-    return new WriteResourceDefinition<>(
-        mapping.resourceType(),
-        writeProperty(mapping.identifierProperty()),
-        writeProperty(mapping.localIdProperty()),
-        attributes,
-        relationships,
-        writeProperty(mapping.resourceMeta()),
-        relationshipMeta);
-  }
-
-  @Override
-  public @Nullable Object readValue(Object domain, WriteProperty<MappingProperty> property) {
-    return readValue(domain, property.token(), property.role());
-  }
-
-  @Override
-  public @Nullable String convertIdentifier(@Nullable Object value) {
+  @Nullable String convertIdentifier(Object value) {
     return identifierConverter.convert(value);
-  }
-
-  private static @Nullable WriteProperty<MappingProperty> writeProperty(
-      @Nullable MappingProperty property) {
-    return property == null ? null : new WriteProperty<>(property, property.metadata());
-  }
-
-  /**
-   * Declared to-many target validation through the canonical configured-Jackson metadata authority:
-   * the declared element type must carry resource metadata as the configured mapper sees it
-   * (including class-level mix-ins). Presence-only, so absence keeps this path's stable diagnostic.
-   */
-  private void checkDeclaredTargetHasResourceMetadata(
-      JavaType targetType, MappingLocation relationshipLocation) {
-    if (cache.findResourceTypeName(targetType) == null) {
-      throw new JsonApiMappingException(
-          MappingDiagnostic.UNSUPPORTED_RELATIONSHIP_COLLECTION_TYPE,
-          targetType.getRawClass(),
-          relationshipLocation,
-          "Collection element type " + targetType.toCanonical() + " lacks @JsonApiResource");
-    }
   }
 
   /** Describes the declared mapping before field selection, decoration or inclusion. */
   public Optional<ResourceDescription> describe(JavaType type) {
-    var definition = definition(type);
-    var identifier = definition.identifier();
+    var mapping = mappingFor(type);
+    var identifier = mapping.identifierProperty();
     if (identifier == null
-        || definition.localId() != null
-        || definition.resourceMeta() != null
-        || !definition.relationshipMeta().isEmpty()) {
+        || mapping.localIdProperty() != null
+        || mapping.resourceMeta() != null
+        || !mapping.relationshipMetaProperties().isEmpty()) {
       return Optional.empty();
     }
     var attributes =
-        definition.attributes().stream()
+        mapping.attributes().stream()
             .map(attribute ->
                 new ResourceDescription.Attribute(
                     attribute.jsonapiName(),
-                    attribute.token().logicalName(),
-                    attribute.token().type().getRawClass(),
+                    attribute.logicalName(),
+                    attribute.type().getRawClass(),
                     ResourceDescription.Omission.UNSPECIFIED,
                     ResourceDescription.ExplicitNull.UNKNOWN))
             .toList();
     var relationships = new ArrayList<Linkage>();
-    for (var relationship : definition.relationships()) {
+    for (var relationship : mapping.relationships()) {
       var linkage = describeRelationship(relationship);
       if (linkage == null) {
         return Optional.empty();
@@ -569,24 +372,24 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
     return Optional.of(
         new ResourceDescription(
             ResourceDescription.Use.RESOURCE_WRITE,
-            definition.resourceType(),
+            mapping.resourceType(),
             attributes,
             relationships,
             new ResourceDescription.Identifier(
-                identifier.logicalName(), identifier.token().type().getRawClass())));
+                identifier.logicalName(), identifier.type().getRawClass())));
   }
 
-  private @Nullable Linkage describeRelationship(WriteProperty<MappingProperty> relationship) {
-    var shape = relationshipShape(relationship);
+  private @Nullable Linkage describeRelationship(MappingProperty relationship) {
+    var shape = MappingTypeSupport.relationshipShape(relationship.type());
     JavaType target;
     String wireType;
-    if (shape instanceof RelationshipShape.Reference<JavaType> reference) {
-      var location = RelationshipMetaSupport.relationshipLocation(relationship.token());
+    if (shape instanceof RelationshipShape.Reference reference) {
+      var location = RelationshipMetaSupport.relationshipLocation(relationship);
       var resolved = ResourceReferenceType.resolve(reference.declaredReference(), location);
       target = resolved.resource();
-      wireType = referenceWireType(resolved, location);
-    } else {
-      target = shape.ordinaryTarget();
+      wireType = referenceMapping(resolved, location).resourceType();
+    } else if (shape instanceof RelationshipShape.Ordinary ordinary) {
+      target = ordinary.declaredTarget();
       if (target == null || !target.isConcrete() || cache.findResourceTypeName(target) == null) {
         return null;
       }
@@ -595,6 +398,8 @@ public final class DomainResourceWriter implements WriteResourceBackend<JavaType
         return null;
       }
       wireType = mapping.resourceType();
+    } else {
+      return null;
     }
     var targetClass = target.getRawClass();
     return new Linkage(

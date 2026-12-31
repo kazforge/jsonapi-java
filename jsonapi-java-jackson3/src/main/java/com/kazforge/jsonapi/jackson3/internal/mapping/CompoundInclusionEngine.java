@@ -214,7 +214,7 @@ public final class CompoundInclusionEngine {
   }
 
   private record ResolvedReference(
-      ResourceReferenceType type, String wireType, MappingLocation location) {}
+      ResourceReferenceType type, ResourceMapping mapping, MappingLocation location) {}
 
   private @Nullable ResolvedReference resolveReference(
       @Nullable JavaType referenceType, MappingProperty property) {
@@ -223,8 +223,7 @@ public final class CompoundInclusionEngine {
     }
     MappingLocation location = ResolvedTypeSupport.location(property);
     ResourceReferenceType reference = ResourceReferenceType.resolve(referenceType, location);
-    return new ResolvedReference(
-        reference, writer.referenceWireType(reference, location), location);
+    return new ResolvedReference(reference, writer.referenceMapping(reference, location), location);
   }
 
   private static JavaType resolveRelatedType(
@@ -312,25 +311,29 @@ public final class CompoundInclusionEngine {
         int pathIndex,
         boolean checkOccurrences,
         Queue<DomainAtSegment> queue) {
-      Set<Object> occurrences = visitedOccurrences(current, pathIndex, checkOccurrences);
+      ResourceMapping owner = writer.mappingFor(current.declaredType());
+      Set<Object> occurrences = visitedOccurrences(current, owner, pathIndex, checkOccurrences);
       if (occurrences == null) {
         return;
       }
       // Check distinct instances even when a legacy wire-identity visit already owns the output.
       boolean include = current.include() && (checkOccurrences || occurrences.isEmpty());
       if (occurrences.add(current.domain())) {
-        followRelationship(current, path, include, queue);
+        followRelationship(current, owner, path, include, queue);
       }
     }
 
     private void followRelationship(
-        DomainAtSegment current, IncludePath path, boolean include, Queue<DomainAtSegment> queue) {
+        DomainAtSegment current,
+        ResourceMapping owner,
+        IncludePath path,
+        boolean include,
+        Queue<DomainAtSegment> queue) {
       Object domain = current.domain();
       JavaType declaredType = current.declaredType();
 
       String segment = path.segments().get(current.segmentIndex());
       String dottedThrough = path.dottedThrough(current.segmentIndex());
-      ResourceMapping owner = writer.mappingFor(declaredType);
       MappingProperty property =
           requireIncludableRelationship(
               owner,
@@ -342,7 +345,7 @@ public final class CompoundInclusionEngine {
       JavaType referenceType = MappingTypeSupport.referenceOccurrenceType(propertyType);
       List<Object> related =
           relatedDomainObjects(
-              writer.readRelationshipValue(domain, property),
+              DomainResourceWriter.readValue(domain, property),
               MappingTypeSupport.isToManyType(MappingTypeSupport.unwrapOptionalType(propertyType)),
               referenceType != null,
               segment,
@@ -382,16 +385,16 @@ public final class CompoundInclusionEngine {
     }
 
     private @Nullable Set<Object> visitedOccurrences(
-        DomainAtSegment current, int pathIndex, boolean checkOccurrences) {
+        DomainAtSegment current, ResourceMapping owner, int pathIndex, boolean checkOccurrences) {
       Object domain = current.domain();
       JavaType declaredType = current.declaredType();
       int segment = current.segmentIndex();
       ResourceIdentity identity = null;
       if (current.include()) {
-        if (isLenientRoot(domain, declaredType, segment)) {
+        if (isLenientRoot(domain, owner, segment)) {
           return new HashSet<>();
         }
-        identity = state.preferredIdentity(writer.extractIdentifier(domain, declaredType));
+        identity = state.preferredIdentity(writer.extractIdentifier(domain, owner));
         if (identity == null) {
           return null;
         }
@@ -409,17 +412,23 @@ public final class CompoundInclusionEngine {
         @Nullable ResolvedReference reference,
         boolean omittedByFieldset,
         String path) {
-      ResourceIdentifier identifier =
-          reference == null
-              ? writer.extractIdentifier(domain, type)
-              : writer.materializedReferenceIdentifier(
-                  domain, type, reference.type(), reference.wireType(), reference.location());
+      ResourceMapping mapping;
+      ResourceIdentifier identifier;
+      if (reference == null) {
+        mapping = writer.mappingFor(type);
+        identifier = writer.extractIdentifier(domain, mapping);
+      } else {
+        mapping =
+            writer.materializedReferenceMapping(
+                type, reference.type(), reference.mapping(), reference.location());
+        identifier = writer.materializedReferenceIdentifier(domain, mapping, reference.location());
+      }
       // A related occurrence matching a primary under any id/lid alias is already emitted.
       if (!state.matchesPrimary(identifier)) {
         if (omittedByFieldset) {
           state.addLinkageExemption(identifier);
         }
-        state.offerIncluded(writer.toResource(domain, type, representation), path);
+        state.offerIncluded(writer.toResource(domain, mapping, representation), path);
       }
     }
 
@@ -430,10 +439,8 @@ public final class CompoundInclusionEngine {
      * Present-but-unconvertible identity values still fail through the writer exactly as on the
      * strict path.
      */
-    private boolean isLenientRoot(Object domain, JavaType declaredType, int segmentIndex) {
-      return allowIdentitylessRoots
-          && segmentIndex == 0
-          && !writer.hasIdentity(domain, declaredType);
+    private boolean isLenientRoot(Object domain, ResourceMapping mapping, int segmentIndex) {
+      return allowIdentitylessRoots && segmentIndex == 0 && !writer.hasIdentity(domain, mapping);
     }
   }
 

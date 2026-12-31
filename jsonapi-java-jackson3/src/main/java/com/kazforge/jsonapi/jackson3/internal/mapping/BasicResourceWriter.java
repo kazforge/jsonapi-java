@@ -1,5 +1,10 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping;
 
+import static com.kazforge.jsonapi.jackson3.internal.mapping.DomainResourceWriter.readValue;
+import static com.kazforge.jsonapi.jackson3.internal.mapping.DomainResourceWriter.unwrapOptional;
+import static com.kazforge.jsonapi.jackson3.internal.mapping.RelationshipMetaSupport.relationshipLocation;
+import static com.kazforge.jsonapi.jackson3.internal.mapping.RelationshipMetaSupport.relationshipMetaLocation;
+
 import com.kazforge.jsonapi.core.model.Attributes;
 import com.kazforge.jsonapi.core.model.JsonApiMembers;
 import com.kazforge.jsonapi.core.model.Meta;
@@ -21,72 +26,33 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.JavaType;
 
 /**
- * Backend-neutral writer for basic and advanced domain-to-core write semantics.
- *
- * <p>It owns fieldset validation and filtering, strict versus create identity rules, attribute
- * orchestration, ordinary domain-object to-one/to-many linkage construction, advanced
- * relationship-value normalization (see {@link #relationshipData}), relationship-member assembly,
- * resource/relationship/identifier meta construction and attachment, member naming, and base {@link
- * ResourceObject} assembly. Configured conversion stays in the backend's own write orchestration
- * reached through the {@link WriteResourceBackend} capability boundary; additive link decoration is
- * applied by {@link ResourceDecorationWriter} after {@link #writeBasic} returns.
- *
- * <p>Write phase order is part of the contract: the backend validates its declared meta targets
- * before calling {@link #writeBasic}; within the shared write, all declared meta targets are
- * validated before any basic member read, each selected relationship's linkage read and
- * normalization precedes that relationship's meta conversion, and one relationship's meta completes
- * before the next relationship property is read. Resource meta is applied independently of
- * fieldsets, and additive link decoration is applied by {@link ResourceDecorationWriter} after
- * {@link #writeBasic} returns.
- *
- * @param <T> opaque backend-native type token
- * @param <P> opaque backend-native property token
+ * Applies field selection and identity rules and assembles the resource before decoration. Each
+ * relationship's linkage and meta complete before the next relationship is read.
  */
-final class BasicResourceWriter<T, P> {
+final class BasicResourceWriter {
 
-  private static final String RESOURCE = "resource";
-  private static final String DECLARED_TYPE = "declaredType";
-  private static final String DOMAIN = "domain";
+  private final DomainResourceWriter writer;
 
-  private final WriteResourceBackend<T, P> backend;
-
-  public BasicResourceWriter(WriteResourceBackend<T, P> backend) {
-    this.backend = Objects.requireNonNull(backend, "backend");
+  BasicResourceWriter(DomainResourceWriter writer) {
+    this.writer = writer;
   }
 
-  /**
-   * Validates a present fieldset against the mapped write definition before any selective read. An
-   * empty fieldset selects no fields and is not validated field by field.
-   */
-  public void validateFieldset(
-      Object resource, T declaredType, List<String> fields, FieldPolicy fieldPolicy) {
-    Objects.requireNonNull(resource, RESOURCE);
-    validateFieldset(declaredType, resource.getClass(), fields, fieldPolicy);
-  }
-
-  /**
-   * Validates a present fieldset against the mapped write definition without requiring a resource
-   * instance, reporting the given owner class in diagnostics.
-   */
-  public void validateFieldset(
-      T declaredType, Class<?> ownerClass, List<String> fields, FieldPolicy fieldPolicy) {
-    Objects.requireNonNull(declaredType, DECLARED_TYPE);
-    Objects.requireNonNull(ownerClass, "ownerClass");
-    Objects.requireNonNull(fields, "fields");
-    Objects.requireNonNull(fieldPolicy, "fieldPolicy");
-    if (fields.isEmpty()) {
-      return;
+  /** Validate in request order before reading even the identifier. */
+  static @Nullable List<String> validatedFields(
+      ResourceMapping mapping, Class<?> ownerClass, EffectiveRepresentation representation) {
+    List<String> fields = representation.fieldsFor(mapping.resourceType());
+    if (fields == null || fields.isEmpty()) {
+      return fields;
     }
-    WriteResourceDefinition<P> definition = backend.definition(declaredType);
+    FieldPolicy fieldPolicy = representation.policy().fieldPolicy();
     Set<String> mappedNames = new HashSet<>();
-    definition.attributes().stream().map(WriteProperty::jsonapiName).forEach(mappedNames::add);
-    definition.relationships().stream().map(WriteProperty::jsonapiName).forEach(mappedNames::add);
+    mapping.attributes().stream().map(MappingProperty::jsonapiName).forEach(mappedNames::add);
+    mapping.relationships().stream().map(MappingProperty::jsonapiName).forEach(mappedNames::add);
     for (String name : fields) {
       if (!mappedNames.contains(name)) {
         // Fieldset specification failures have no document member location; the offending field
@@ -94,46 +60,31 @@ final class BasicResourceWriter<T, P> {
         throw JsonApiMappingException.forParameter(
             MappingDiagnostic.INVALID_FIELDSET_FIELD,
             ownerClass,
-            "fields[" + definition.resourceType() + "]",
-            "Unknown fieldset field '" + name + "' on " + definition.resourceType());
+            "fields[" + mapping.resourceType() + "]",
+            "Unknown fieldset field '" + name + "' on " + mapping.resourceType());
       }
-      if (!fieldPolicy.allows(definition.resourceType(), name)) {
+      if (!fieldPolicy.allows(mapping.resourceType(), name)) {
         throw JsonApiMappingException.forParameter(
             MappingDiagnostic.DENIED_FIELDSET_FIELD,
             ownerClass,
-            "fields[" + definition.resourceType() + "]",
-            "Fieldset field denied for " + definition.resourceType() + "." + name);
+            "fields[" + mapping.resourceType() + "]",
+            "Fieldset field denied for " + mapping.resourceType() + "." + name);
       }
     }
+    return fields;
   }
 
-  /**
-   * Renders one resource's members, applying resource meta independently of any fieldset. {@code
-   * allowAbsentIdentity} selects create-request leniency: when both identity roles yield nothing
-   * the resource maps with absent {@code id} and {@code lid} instead of failing, leaving that
-   * decision to core {@code CREATE_REQUEST} validation. Present values convert and fail identically
-   * on both paths.
-   */
-  public ResourceObject writeBasic(
+  ResourceObject writeBasic(
       Object resource,
-      T declaredType,
+      ResourceMapping mapping,
       @Nullable Set<String> allowedFields,
       boolean allowAbsentIdentity) {
-    Objects.requireNonNull(resource, RESOURCE);
-    Objects.requireNonNull(declaredType, DECLARED_TYPE);
-    WriteResourceDefinition<P> definition = backend.definition(declaredType);
-    IdentityValues identity =
-        allowAbsentIdentity
-            ? new IdentityValues(
-                extractIdValue(resource, definition.identifier()),
-                extractLocalIdValue(resource, definition.localId()))
-            : requireIdentity(resource, definition);
-    Attributes attributes = buildAttributes(resource, declaredType, definition, allowedFields);
-    Relationships relationships =
-        buildRelationships(resource, declaredType, definition, allowedFields);
+    IdentityValues identity = identityValues(resource, mapping, allowAbsentIdentity);
+    Attributes attributes = buildAttributes(resource, mapping, allowedFields);
+    Relationships relationships = buildRelationships(resource, mapping, allowedFields);
     ResourceObject base =
         new ResourceObject(
-            definition.resourceType(),
+            mapping.resourceType(),
             identity.id(),
             identity.localId(),
             attributes.isEmpty() ? null : attributes,
@@ -141,97 +92,28 @@ final class BasicResourceWriter<T, P> {
             null,
             null,
             Map.of());
-    Meta meta = buildResourceMeta(resource, declaredType, definition);
+    Meta meta = buildResourceMeta(resource, mapping);
     if (meta == null) {
       return base;
     }
     return base.withMeta(meta);
   }
 
-  /**
-   * Extracts the JSON:API identity of one mapped domain object using the strict identity rule:
-   * {@code id} and {@code lid} stay independent and a resource with neither value fails.
-   */
-  public ResourceIdentifier identifier(Object domain, T declaredType) {
-    Objects.requireNonNull(domain, DOMAIN);
-    Objects.requireNonNull(declaredType, DECLARED_TYPE);
-    WriteResourceDefinition<P> definition = backend.definition(declaredType);
-    IdentityValues identity = requireIdentity(domain, definition);
+  ResourceIdentifier identifier(Object domain, ResourceMapping mapping) {
+    IdentityValues identity = identityValues(domain, mapping, false);
     return new ResourceIdentifier(
-        definition.resourceType(), identity.id(), identity.localId(), null, Map.of());
+        mapping.resourceType(), identity.id(), identity.localId(), null, Map.of());
   }
 
-  /** Reads only the mapped {@code id} role; a null value means the member is absent. */
-  public @Nullable String extractId(Object domain, T declaredType) {
-    Objects.requireNonNull(domain, DOMAIN);
-    Objects.requireNonNull(declaredType, DECLARED_TYPE);
-    return extractIdValue(domain, backend.definition(declaredType).identifier());
+  boolean hasIdentity(Object domain, ResourceMapping mapping) {
+    return extractIdValue(domain, mapping.identifierProperty()) != null
+        || extractLocalIdValue(domain, mapping.localIdProperty()) != null;
   }
 
-  /** Reads only the mapped {@code lid} role; a null value means the member is absent. */
-  public @Nullable String extractLocalId(Object domain, T declaredType) {
-    Objects.requireNonNull(domain, DOMAIN);
-    Objects.requireNonNull(declaredType, DECLARED_TYPE);
-    return extractLocalIdValue(domain, backend.definition(declaredType).localId());
-  }
-
-  /**
-   * Builds ordinary to-one linkage for one domain target, resolving its effective type and strict
-   * identity through the backend.
-   */
-  public RelationshipData singleLinkage(Object target, T declaredType) {
-    return new RelationshipData.SingleLinkage(
-        identifier(target, backend.effectiveType(target, declaredType)));
-  }
-
-  /**
-   * Builds ordinary to-many linkage for domain targets in value order, resolving each target's
-   * effective type and strict identity through the backend. An empty list stays present-empty
-   * to-many linkage.
-   */
-  public RelationshipData collectionLinkage(List<?> targets, T declaredType) {
-    if (targets.isEmpty()) {
-      return RelationshipData.IdentifierCollectionLinkage.empty();
-    }
-    List<ResourceIdentifier> identifiers = new ArrayList<>(targets.size());
-    for (Object target : targets) {
-      Object nonNullTarget = Objects.requireNonNull(target);
-      identifiers.add(
-          identifier(nonNullTarget, backend.effectiveType(nonNullTarget, declaredType)));
-    }
-    return new RelationshipData.IdentifierCollectionLinkage(identifiers);
-  }
-
-  /**
-   * Normalizes one advanced relationship value into core linkage, owning the runtime normalization
-   * and core-model decisions: one outer {@link Optional}, {@link List}, object-array, and {@link
-   * Iterable} materialization, null/empty linkage states, direct {@link ResourceIdentifier}
-   * pass-through, direct to-one {@link RelationshipData} pass-through, ordinary target linkage,
-   * {@link RelationshipLinkage} target recursion, per-occurrence ordering, null-item skipping, and
-   * direct-identifier/domain-object mixed-value rejection.
-   *
-   * <p>Declared cardinality and backend-native type tokens come from the {@link RelationshipShape}
-   * and stay opaque. The ordinary target token is never resolved or validated eagerly: the
-   * backend's target resolution is invoked only when normalization selects the ordinary
-   * domain-object branch, while null/empty, all-null to-many, direct-identifier, and direct-data
-   * branches return without consulting it. Wrapper identifier-meta conversion is requested through
-   * the backend's declared-type conversion operation; occurrences without a meta value are returned
-   * without enrichment.
-   *
-   * <p>After a {@link RelationshipLinkage} occurrence's target is mapped, to-one linkage is
-   * required before wrapper meta is considered: explicit-null and collection linkage fail
-   * consistently with {@link MappingDiagnostic#INVALID_IDENTIFIER_META_TARGET} at the occurrence's
-   * identifier-meta location, including when the wrapper meta value is absent. Primitive arrays and
-   * unsupported to-many containers still fail, optional to-many and nested transport shapes gain no
-   * new support, to-one null stays {@code NullLinkage}, null/empty/all-null to-many stays
-   * present-empty collection linkage, and direct identifier collections retain all supplied
-   * members.
-   */
-  public RelationshipData relationshipData(
-      Object resource,
-      WriteProperty<P> property,
-      RelationshipShape<T> shape,
-      @Nullable Object value) {
+  /** Direct linkage and empty values need no target mapping. */
+  private RelationshipData relationshipData(
+      Object resource, MappingProperty property, @Nullable Object value) {
+    RelationshipShape shape = MappingTypeSupport.relationshipShape(property.type());
     if (shape.toMany()) {
       return toManyRelationshipData(resource, property, shape, value);
     }
@@ -240,41 +122,48 @@ final class BasicResourceWriter<T, P> {
 
   private RelationshipData toOneRelationshipData(
       Object resource,
-      WriteProperty<P> property,
-      RelationshipShape<T> shape,
+      MappingProperty property,
+      RelationshipShape shape,
       @Nullable Object rawValue,
       int occurrenceIndex) {
     Object value = unwrapOptional(rawValue);
     if (value == null) {
       return RelationshipData.NullLinkage.INSTANCE;
     }
-    if (shape instanceof RelationshipShape.Wrapped<T> wrapped) {
-      return new RelationshipData.SingleLinkage(
-          wrapperIdentifier(resource, property, wrapped, value, occurrenceIndex));
-    }
-    if (shape instanceof RelationshipShape.Reference<T> reference) {
-      return new RelationshipData.SingleLinkage(
-          referenceIdentifier(property, reference, value, occurrenceIndex));
-    }
+    return switch (shape) {
+      case RelationshipShape.Wrapped wrapped ->
+          new RelationshipData.SingleLinkage(
+              wrapperIdentifier(resource, property, wrapped, value, occurrenceIndex));
+      case RelationshipShape.Reference reference ->
+          new RelationshipData.SingleLinkage(
+              referenceIdentifier(property, reference, value, occurrenceIndex));
+      case RelationshipShape.Ordinary ordinary ->
+          ordinaryLinkage(value, ordinary.declaredTarget(), property, occurrenceIndex);
+    };
+  }
+
+  private RelationshipData ordinaryLinkage(
+      Object value, @Nullable JavaType declared, MappingProperty property, int occurrenceIndex) {
     return switch (value) {
       case ResourceIdentifier resourceIdentifier ->
           new RelationshipData.SingleLinkage(resourceIdentifier);
       case RelationshipData relationshipData -> relationshipData;
-      default ->
-          singleLinkage(
-              value,
-              resolveTarget(
-                  value,
-                  shape.ordinaryTarget(),
-                  occurrenceIndex >= 0,
-                  relationshipLocation(property)));
+      default -> {
+        JavaType effective =
+            occurrenceIndex < 0
+                ? writer.resolveToOneTarget(value, declared)
+                : writer.effectiveType(
+                    value,
+                    writer.resolveToManyDeclaredTarget(declared, relationshipLocation(property)));
+        yield new RelationshipData.SingleLinkage(identifier(value, writer.mappingFor(effective)));
+      }
     };
   }
 
   private ResourceIdentifier wrapperIdentifier(
       Object resource,
-      WriteProperty<P> property,
-      RelationshipShape.Wrapped<T> wrapped,
+      MappingProperty property,
+      RelationshipShape.Wrapped wrapped,
       Object value,
       int occurrenceIndex) {
     if (!(value instanceof RelationshipLinkage<?, ?>(Object target, Object meta))) {
@@ -297,23 +186,23 @@ final class BasicResourceWriter<T, P> {
   }
 
   private RelationshipData toManyRelationshipData(
-      Object resource,
-      WriteProperty<P> property,
-      RelationshipShape<T> shape,
-      @Nullable Object value) {
+      Object resource, MappingProperty property, RelationshipShape shape, @Nullable Object value) {
     if (value == null) {
       return RelationshipData.IdentifierCollectionLinkage.empty();
     }
     MappingLocation location = relationshipLocation(property);
     List<@Nullable Object> items = materializeToMany(value, location);
-    if (shape instanceof RelationshipShape.Wrapped<T>
-        || shape instanceof RelationshipShape.Reference<T>) {
+    if (!(shape instanceof RelationshipShape.Ordinary ordinary)) {
       return toManyOccurrenceLinkage(resource, property, shape, items);
     }
+    return ordinaryCollectionLinkage(items, ordinary.declaredTarget(), location);
+  }
+
+  private RelationshipData ordinaryCollectionLinkage(
+      List<@Nullable Object> items, @Nullable JavaType declaredTarget, MappingLocation location) {
     if (items.isEmpty()) {
       return RelationshipData.IdentifierCollectionLinkage.empty();
     }
-    boolean hasIdentifier = false;
     List<ResourceIdentifier> identifiers = new ArrayList<>();
     List<Object> domainObjects = new ArrayList<>();
     for (Object item : items) {
@@ -321,46 +210,47 @@ final class BasicResourceWriter<T, P> {
         continue;
       }
       if (item instanceof ResourceIdentifier resourceIdentifier) {
-        hasIdentifier = true;
         identifiers.add(resourceIdentifier);
       } else {
         domainObjects.add(item);
       }
     }
-    if (hasIdentifier && !domainObjects.isEmpty()) {
-      throw mixedToManyElements(domainObjects.getFirst(), location);
-    }
-    if (hasIdentifier) {
+    if (!identifiers.isEmpty()) {
+      if (!domainObjects.isEmpty()) {
+        throw mixedToManyElements(domainObjects.getFirst(), location);
+      }
       return new RelationshipData.IdentifierCollectionLinkage(identifiers);
     }
     if (domainObjects.isEmpty()) {
       return RelationshipData.IdentifierCollectionLinkage.empty();
     }
-    return collectionLinkage(
-        domainObjects,
-        resolveTarget(domainObjects.getFirst(), shape.ordinaryTarget(), true, location));
+    JavaType declared = writer.resolveToManyDeclaredTarget(declaredTarget, location);
+    for (Object target : domainObjects) {
+      JavaType effective = writer.effectiveType(target, declared);
+      identifiers.add(identifier(target, writer.mappingFor(effective)));
+    }
+    return new RelationshipData.IdentifierCollectionLinkage(identifiers);
   }
 
   private RelationshipData toManyOccurrenceLinkage(
       Object resource,
-      WriteProperty<P> property,
-      RelationshipShape<T> shape,
+      MappingProperty property,
+      RelationshipShape shape,
       List<@Nullable Object> items) {
     List<ResourceIdentifier> identifiers = new ArrayList<>();
     for (Object item : items) {
-      Object occurrence =
-          shape instanceof RelationshipShape.Wrapped<T> ? unwrapOptional(item) : item;
+      Object occurrence = shape instanceof RelationshipShape.Wrapped ? unwrapOptional(item) : item;
       if (occurrence == null) {
         continue;
       }
       int index = identifiers.size();
       ResourceIdentifier identifier =
           switch (shape) {
-            case RelationshipShape.Wrapped<T> wrapped ->
+            case RelationshipShape.Wrapped wrapped ->
                 wrapperIdentifier(resource, property, wrapped, occurrence, index);
-            case RelationshipShape.Reference<T> reference ->
+            case RelationshipShape.Reference reference ->
                 referenceIdentifier(property, reference, occurrence, index);
-            case RelationshipShape.Ordinary<T> ignored ->
+            case RelationshipShape.Ordinary ignored ->
                 throw new IllegalStateException("Expected a mapped occurrence shape");
           };
       identifiers.add(identifier);
@@ -369,13 +259,10 @@ final class BasicResourceWriter<T, P> {
   }
 
   private ResourceIdentifier referenceIdentifier(
-      WriteProperty<P> property,
-      RelationshipShape.Reference<T> reference,
-      Object value,
-      int index) {
+      MappingProperty property, RelationshipShape.Reference reference, Object value, int index) {
     MappingLocation data = relationshipLocation(property);
     MappingLocation location = index < 0 ? data : data.append(Integer.toString(index));
-    return backend.referenceIdentifier(value, reference.declaredReference(), location);
+    return writer.referenceIdentifier(value, reference.declaredReference(), location);
   }
 
   /**
@@ -386,10 +273,10 @@ final class BasicResourceWriter<T, P> {
    */
   private ResourceIdentifier requireWrapperSingleIdentifier(
       Object resource,
-      WriteProperty<P> property,
+      MappingProperty property,
       RelationshipData mappedTarget,
       @Nullable Object occurrenceMeta,
-      @Nullable T declaredMetaToken,
+      JavaType declaredMetaType,
       int occurrenceIndex) {
     String relationshipName = property.jsonapiName();
     if (!(mappedTarget instanceof RelationshipData.SingleLinkage(ResourceIdentifier identifier))) {
@@ -404,9 +291,8 @@ final class BasicResourceWriter<T, P> {
     if (occurrenceMeta == null) {
       return identifier;
     }
-    Objects.requireNonNull(declaredMetaToken, "declaredMetaToken");
     return overlayIdentifierMeta(
-        resource, relationshipName, occurrenceIndex, declaredMetaToken, occurrenceMeta, identifier);
+        resource, relationshipName, occurrenceIndex, declaredMetaType, occurrenceMeta, identifier);
   }
 
   /**
@@ -420,13 +306,13 @@ final class BasicResourceWriter<T, P> {
       Object resource,
       String relationshipName,
       int occurrenceIndex,
-      T declaredMetaToken,
+      JavaType declaredMetaType,
       Object occurrenceMeta,
       ResourceIdentifier identifier) {
     MappingLocation location = identifierMetaLocation(relationshipName, occurrenceIndex);
     MemberConversion converted;
     try {
-      converted = backend.convertIdentifierMeta(declaredMetaToken, occurrenceMeta);
+      converted = writer.convertIdentifierMeta(declaredMetaType, occurrenceMeta);
     } catch (RuntimeException e) {
       throw new JsonApiMappingException(
           MappingDiagnostic.INVALID_META_TARGET,
@@ -490,24 +376,6 @@ final class BasicResourceWriter<T, P> {
         message);
   }
 
-  private T resolveTarget(
-      @Nullable Object target,
-      @Nullable T declaredTarget,
-      boolean relationshipToMany,
-      MappingLocation relationshipLocation) {
-    return backend.resolveRelationshipTarget(
-        target, declaredTarget, relationshipToMany, relationshipLocation);
-  }
-
-  private static MappingLocation relationshipLocation(WriteProperty<?> property) {
-    return MappingLocation.of(
-        JsonApiMembers.RELATIONSHIPS, property.jsonapiName(), JsonApiMembers.DATA);
-  }
-
-  private static MappingLocation relationshipMetaLocation(String relationshipName) {
-    return MappingLocation.of(JsonApiMembers.RELATIONSHIPS, relationshipName, JsonApiMembers.META);
-  }
-
   private static MappingLocation identifierMetaLocation(
       String relationshipName, int occurrenceIndex) {
     return occurrenceIndex < 0
@@ -525,39 +393,36 @@ final class BasicResourceWriter<T, P> {
             + firstNonResourceIdentifier.getClass().getName());
   }
 
-  private IdentityValues requireIdentity(Object domain, WriteResourceDefinition<P> definition) {
-    String id = extractIdValue(domain, definition.identifier());
-    String localId = extractLocalIdValue(domain, definition.localId());
-    if (id == null && localId == null) {
-      throw missingIdentity(domain, definition);
+  private IdentityValues identityValues(
+      Object domain, ResourceMapping mapping, boolean allowAbsentIdentity) {
+    String id = extractIdValue(domain, mapping.identifierProperty());
+    String localId = extractLocalIdValue(domain, mapping.localIdProperty());
+    if (!allowAbsentIdentity && id == null && localId == null) {
+      throw missingIdentity(domain, mapping);
     }
     return new IdentityValues(id, localId);
   }
 
   private @Nullable String extractIdValue(
-      Object domain, @Nullable WriteProperty<P> identifierProperty) {
+      Object domain, @Nullable MappingProperty identifierProperty) {
     return identityValue(domain, identifierProperty, JsonApiMembers.ID, "Identifier");
   }
 
   private @Nullable String extractLocalIdValue(
-      Object domain, @Nullable WriteProperty<P> localIdProperty) {
+      Object domain, @Nullable MappingProperty localIdProperty) {
     return identityValue(domain, localIdProperty, JsonApiMembers.LID, "Local-id");
   }
 
-  /**
-   * Reads one identity role through the backend. A present value that converts to no wire string
-   * fails at its own role's wire location, exactly like the missing-identity diagnostic family.
-   */
   private @Nullable String identityValue(
-      Object domain, @Nullable WriteProperty<P> property, String wireName, String roleLabel) {
+      Object domain, @Nullable MappingProperty property, String wireName, String roleLabel) {
     if (property == null) {
       return null;
     }
-    Object value = unwrapOptional(backend.readValue(domain, property));
+    Object value = unwrapOptional(readValue(domain, property));
     if (value == null) {
       return null;
     }
-    String converted = backend.convertIdentifier(value);
+    String converted = writer.convertIdentifier(value);
     if (converted == null) {
       throw missingIdentifier(
           domain.getClass(),
@@ -567,16 +432,8 @@ final class BasicResourceWriter<T, P> {
     return converted;
   }
 
-  private static @Nullable Object unwrapOptional(@Nullable Object value) {
-    if (value instanceof Optional<?> optional) {
-      return optional.orElse(null);
-    }
-    return value;
-  }
-
-  private static JsonApiMappingException missingIdentity(
-      Object domain, WriteResourceDefinition<?> definition) {
-    WriteProperty<?> idProperty = definition.identifier();
+  private static JsonApiMappingException missingIdentity(Object domain, ResourceMapping mapping) {
+    MappingProperty idProperty = mapping.identifierProperty();
     if (idProperty != null) {
       return missingIdentifier(
           domain.getClass(),
@@ -584,7 +441,7 @@ final class BasicResourceWriter<T, P> {
           "Identifier property '" + idProperty.logicalName() + "' is null");
     }
     // The resolver guarantees at least one identity role, so a missing id role implies a lid role.
-    WriteProperty<?> localIdProperty = Objects.requireNonNull(definition.localId(), "localId");
+    MappingProperty localIdProperty = Objects.requireNonNull(mapping.localIdProperty(), "localId");
     return missingIdentifier(
         domain.getClass(),
         MappingLocation.of(JsonApiMembers.LID),
@@ -598,17 +455,14 @@ final class BasicResourceWriter<T, P> {
   }
 
   private Attributes buildAttributes(
-      Object resource,
-      T declaredType,
-      WriteResourceDefinition<P> definition,
-      @Nullable Set<String> allowedFields) {
-    if (definition.attributes().isEmpty()) {
+      Object resource, ResourceMapping mapping, @Nullable Set<String> allowedFields) {
+    if (mapping.attributes().isEmpty()) {
       return Attributes.empty();
     }
     Map<String, @Nullable Object> attributes = new LinkedHashMap<>();
-    for (WriteProperty<P> property : definition.attributes()) {
+    for (MappingProperty property : mapping.attributes()) {
       if (allowedFields == null || allowedFields.contains(property.jsonapiName())) {
-        MemberConversion converted = backend.convertAttribute(resource, declaredType, property);
+        MemberConversion converted = writer.convertAttribute(resource, mapping, property);
         if (converted.emitted()) {
           attributes.put(property.jsonapiName(), converted.value());
         }
@@ -621,14 +475,13 @@ final class BasicResourceWriter<T, P> {
    * Applies the single mapped resource-meta property independently of any fieldset, after
    * attributes and relationships are built.
    */
-  private @Nullable Meta buildResourceMeta(
-      Object resource, T declaredType, WriteResourceDefinition<P> definition) {
-    WriteProperty<P> property = definition.resourceMeta();
+  private @Nullable Meta buildResourceMeta(Object resource, ResourceMapping mapping) {
+    MappingProperty property = mapping.resourceMeta();
     if (property == null) {
       return null;
     }
     return buildWholeMeta(
-        resource, declaredType, property, MappingLocation.of(JsonApiMembers.META));
+        resource, mapping, property, RelationshipMetaSupport.resourceMetaLocation());
   }
 
   /**
@@ -637,46 +490,29 @@ final class BasicResourceWriter<T, P> {
    * relationship meta.
    */
   private Relationships buildRelationships(
-      Object resource,
-      T declaredType,
-      WriteResourceDefinition<P> definition,
-      @Nullable Set<String> allowedFields) {
-    if (definition.relationships().isEmpty()) {
-      return Relationships.empty();
-    }
-    List<WriteProperty<P>> selected =
-        definition.relationships().stream()
-            .filter(
-                property -> allowedFields == null || allowedFields.contains(property.jsonapiName()))
-            .collect(Collectors.toCollection(ArrayList::new));
-    if (selected.isEmpty()) {
+      Object resource, ResourceMapping mapping, @Nullable Set<String> allowedFields) {
+    if (mapping.relationships().isEmpty()) {
       return Relationships.empty();
     }
     Map<String, @Nullable Relationship> relationships = new LinkedHashMap<>();
-    for (WriteProperty<P> property : selected) {
-      relationships.put(
-          property.jsonapiName(), buildRelationship(resource, declaredType, definition, property));
+    for (MappingProperty property : mapping.relationships()) {
+      if (allowedFields == null || allowedFields.contains(property.jsonapiName())) {
+        relationships.put(property.jsonapiName(), buildRelationship(resource, mapping, property));
+      }
     }
     return Relationships.ofRelationships(relationships);
   }
 
   private Relationship buildRelationship(
-      Object resource,
-      T declaredType,
-      WriteResourceDefinition<P> definition,
-      WriteProperty<P> property) {
-    Object value = backend.readValue(resource, property);
-    RelationshipShape<T> shape = backend.relationshipShape(property);
-    RelationshipData linkage = relationshipData(resource, property, shape, value);
+      Object resource, ResourceMapping mapping, MappingProperty property) {
+    Object value = readValue(resource, property);
+    RelationshipData linkage = relationshipData(resource, property, value);
     Meta meta = null;
-    WriteProperty<P> metaProperty = definition.relationshipMetaFor(property.jsonapiName());
+    MappingProperty metaProperty = mapping.relationshipMetaFor(property.jsonapiName());
     if (metaProperty != null) {
       meta =
           buildWholeMeta(
-              resource,
-              declaredType,
-              metaProperty,
-              relationshipMetaLocation(property.jsonapiName()));
+              resource, mapping, metaProperty, relationshipMetaLocation(property.jsonapiName()));
     }
     return new Relationship(linkage, null, meta, Map.of());
   }
@@ -688,15 +524,18 @@ final class BasicResourceWriter<T, P> {
    * location-specific {@code metaLocation}.
    */
   private @Nullable Meta buildWholeMeta(
-      Object resource, T declaredType, WriteProperty<P> property, MappingLocation metaLocation) {
-    Object rawValue = backend.readValue(resource, property);
+      Object resource,
+      ResourceMapping mapping,
+      MappingProperty property,
+      MappingLocation metaLocation) {
+    Object rawValue = readValue(resource, property);
     Object value = unwrapOptional(rawValue);
     if (value == null) {
       return null;
     }
     MemberConversion converted;
     try {
-      converted = backend.convertWholeMeta(resource, declaredType, property, rawValue, value);
+      converted = writer.convertMember(resource, mapping, property, rawValue, value);
     } catch (RuntimeException e) {
       throw metaValueFailure(resource, metaLocation, "Failed to convert meta value", e);
     }

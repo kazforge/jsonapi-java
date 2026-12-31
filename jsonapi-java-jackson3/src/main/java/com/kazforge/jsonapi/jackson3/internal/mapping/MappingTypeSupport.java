@@ -16,26 +16,19 @@ final class MappingTypeSupport {
 
   private MappingTypeSupport() {}
 
-  /**
-   * Derives the neutral write shape of one mapped relationship property: declared cardinality, the
-   * ordinary declared target token, and — for opt-in {@code RelationshipLinkage} properties — the
-   * wrapper's identifier-meta token with the target's own recursively derived shape. The ordinary
-   * target token is returned unresolved; the shared writer consults it lazily through the backend's
-   * target-resolution callback.
-   */
-  static RelationshipShape<JavaType> relationshipShape(JavaType propertyType) {
+  static RelationshipShape relationshipShape(JavaType propertyType) {
     boolean toMany = isToManyType(propertyType);
     JavaType linkageType = linkageJavaType(propertyType);
     if (linkageType == null) {
       JavaType target =
           toMany ? resolveContentType(propertyType) : unwrapOptionalType(propertyType);
       if (target != null && ResourceReferenceType.isReference(target)) {
-        return new RelationshipShape.Reference<>(toMany, target);
+        return new RelationshipShape.Reference(toMany, target);
       }
-      return RelationshipShape.ordinary(toMany, target);
+      return new RelationshipShape.Ordinary(toMany, target);
     }
     JavaType target = linkageTargetType(linkageType);
-    return RelationshipShape.wrapper(
+    return new RelationshipShape.Wrapped(
         toMany, linkageMetaType(linkageType), relationshipShape(target));
   }
 
