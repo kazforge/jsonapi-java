@@ -10,7 +10,9 @@ import com.kazforge.jsonapi.representation.IncludePath
 import com.kazforge.jsonapi.representation.IncludePolicy
 import com.kazforge.jsonapi.representation.RepresentationPolicy
 import com.kazforge.jsonapi.representation.RepresentationSelection
+import com.kazforge.jsonapi.fixtures.domainpatch.ArticleWithMapMeta
 import com.kazforge.jsonapi.fixtures.domainwrite.Article
+import com.kazforge.jsonapi.fixtures.domainwrite.WriteDiagnosticsFixtures.FailingIdEntity
 import com.kazforge.jsonapi.fixtures.domainwrite.Comment
 import com.kazforge.jsonapi.fixtures.domainwrite.Person
 import com.kazforge.jsonapi.fixtures.sparsefieldset.AccessCountingFieldsetArticle
@@ -74,6 +76,55 @@ class SparseFieldsetSpec extends Specification {
     "title-only with author inclusion" | ["articles": ["title"]] | ["author"] | 1 | 0 | 1 | 0
     "author-only without inclusion" | ["articles": ["author"]] | [] | 0 | 0 | 1 | 0
     "empty without inclusion" | ["articles": []] | [] | 0 | 0 | 0 | 0
+  }
+
+  def "fieldset validation precedes the identifier getter"() {
+    when:
+    JsonApiJackson3.resourceMapper(JsonMapper.builder().build()).toMappedDocument(
+        new FailingIdEntity("1"), null, selectionFor(["failing-id": ["unknown"]]), RepresentationPolicy.defaults())
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == MappingDiagnostic.INVALID_FIELDSET_FIELD
+    failure.parameterName() == "fields[failing-id]"
+    failure.message == "Unknown fieldset field 'unknown' on failing-id"
+  }
+
+  def "the first invalid or denied field fails before selective reads"() {
+    given:
+    def counting = new AccessCountingFieldsetArticle("1", "Title", "Body", dan(), List.of(comment()))
+    def policy = RepresentationPolicy.defaults().withFieldPolicy(FieldPolicy.denyAll())
+
+    when:
+    JsonApiJackson3.resourceMapper(JsonMapper.builder().build()).toMappedDocument(
+        counting, null, selectionFor(["articles": fields]), policy)
+
+    then:
+    def failure = thrown(JsonApiMappingException)
+    failure.diagnostic() == diagnostic
+    failure.parameterName() == "fields[articles]"
+    failure.propertyPath() == null
+    counting.titleReads == 0
+    counting.authorReads == 0
+
+    where:
+    fields | diagnostic
+    ["unknown", "title"] | MappingDiagnostic.INVALID_FIELDSET_FIELD
+    ["title", "unknown"] | MappingDiagnostic.DENIED_FIELDSET_FIELD
+  }
+
+  def "an empty fieldset skips relationship meta and keeps resource meta"() {
+    given:
+    def article = new ArticleWithMapMeta("1", "T", null, [source: "cms"], ["": "invalid"])
+    def policy = RepresentationPolicy.defaults().withFieldPolicy(FieldPolicy.denyAll())
+
+    when:
+    def mapped = JsonApiJackson3.resourceMapper(JsonMapper.builder().build()).toMappedDocument(
+        article, null, selectionFor(["articles": []]), policy)
+
+    then:
+    mapped.document().data().resource().relationships() == null
+    mapped.document().data().resource().meta().members() == [source: "cms"]
   }
 
   def "field policy alone does not select fields"() {

@@ -1,12 +1,10 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping
 
-import static com.kazforge.jsonapi.jackson3.internal.mapping.MappingFakeWriteResourceBackend.property
-import static com.kazforge.jsonapi.jackson3.internal.mapping.PropertyRole.ATTRIBUTE
-import static com.kazforge.jsonapi.jackson3.internal.mapping.PropertyRole.ID
-import static com.kazforge.jsonapi.jackson3.internal.mapping.PropertyRole.RELATIONSHIP
-import static com.kazforge.jsonapi.jackson3.internal.mapping.PropertyRole.RELATIONSHIP_META
-import static com.kazforge.jsonapi.jackson3.internal.mapping.PropertyRole.RESOURCE_META
-
+import com.fasterxml.jackson.annotation.JsonProperty
+import com.kazforge.jsonapi.annotation.JsonApiAttribute
+import com.kazforge.jsonapi.annotation.JsonApiId
+import com.kazforge.jsonapi.annotation.JsonApiRelationship
+import com.kazforge.jsonapi.annotation.JsonApiResource
 import com.kazforge.jsonapi.core.model.Attributes
 import com.kazforge.jsonapi.core.model.Link
 import com.kazforge.jsonapi.core.model.Links
@@ -23,12 +21,8 @@ import com.kazforge.jsonapi.mapping.ResourceDecoration
 import com.kazforge.jsonapi.mapping.ResourceDecorator
 import com.kazforge.jsonapi.mapping.ResourceDecoratorRegistry
 import spock.lang.Specification
+import tools.jackson.databind.json.JsonMapper
 
-/**
- * Mapping-local proof that additive link decoration owns exact effective-class lookup, logical-name
- * to JSON:API-name resolution, whole-value link replacement, member preservation, fieldset
- * non-resurrection, and its stable diagnostics without modeling Jackson.
- */
 class MappingResourceDecorationWriterSpec extends Specification {
 
   private static final Links RESOURCE_LINKS =
@@ -39,7 +33,7 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "adds resource links while preserving identity, attributes, relationships, meta, and members"() {
     given:
-    def registry = registry(String, { s ->
+    def registry = registry(Article, { article ->
       ResourceDecoration.ofLinks(RESOURCE_LINKS)
     })
     def base = baseResource()
@@ -58,7 +52,7 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "adds relationship links while preserving linkage, meta, and additional members"() {
     given:
-    def registry = registry(String, { s ->
+    def registry = registry(Article, { article ->
       ResourceDecoration.builder().relationship('comments', RelationshipDecoration.of(COMMENTS_LINKS)).build()
     })
     def base = baseResource()
@@ -79,7 +73,7 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "resolves a decorated logical relationship identity through its JSON:API member name"() {
     given:
-    def registry = registry(String, { s ->
+    def registry = registry(Article, { article ->
       ResourceDecoration.builder().relationship('writtenBy', RelationshipDecoration.of(COMMENTS_LINKS)).build()
     })
 
@@ -94,7 +88,7 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "does not create a relationship that ordinary mapping did not emit"() {
     given:
-    def registry = registry(String, { s ->
+    def registry = registry(Article, { article ->
       ResourceDecoration.builder().relationship('writtenBy', RelationshipDecoration.of(COMMENTS_LINKS)).build()
     })
     def base = baseResourceWithoutAuthor()
@@ -110,7 +104,7 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "keeps present-empty resource and relationship links distinct from absence"() {
     given:
-    def registry = registry(String, { s ->
+    def registry = registry(Article, { article ->
       ResourceDecoration.builder()
           .links(Links.empty())
           .relationship('comments', RelationshipDecoration.of(Links.empty()))
@@ -138,7 +132,7 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "looks up the effective class exactly rather than by assignability"() {
     given:
-    def registry = registry(CharSequence, { c ->
+    def registry = registry(Object, { c ->
       ResourceDecoration.ofLinks(RESOURCE_LINKS)
     })
     def base = baseResource()
@@ -149,7 +143,7 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "returns the base resource when the decorator contributes no links"() {
     given:
-    def registry = registry(String, { s -> ResourceDecoration.empty() })
+    def registry = registry(Article, { article -> ResourceDecoration.empty() })
     def base = baseResource()
 
     expect:
@@ -158,7 +152,7 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "leaves an unselected relationship undecorated"() {
     given:
-    def registry = registry(String, { s ->
+    def registry = registry(Article, { article ->
       ResourceDecoration.builder().relationship('comments', RelationshipDecoration.of(COMMENTS_LINKS)).build()
     })
     def base = baseResource()
@@ -172,7 +166,7 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "decorates a relationship retained by the fieldset"() {
     given:
-    def registry = registry(String, { s ->
+    def registry = registry(Article, { article ->
       ResourceDecoration.builder().relationship('comments', RelationshipDecoration.of(COMMENTS_LINKS)).build()
     })
 
@@ -189,7 +183,7 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "fails a non-relationship decoration target"() {
     given:
-    def registry = registry(String, { s ->
+    def registry = registry(Article, { article ->
       ResourceDecoration.builder().relationship('title', RelationshipDecoration.of(COMMENTS_LINKS)).build()
     })
 
@@ -205,7 +199,7 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "fails an unknown decoration target"() {
     given:
-    def registry = registry(String, { s ->
+    def registry = registry(Article, { article ->
       ResourceDecoration.builder().relationship('bogus', RelationshipDecoration.of(COMMENTS_LINKS)).build()
     })
 
@@ -220,7 +214,7 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "fails a null decorator result"() {
     given:
-    def registry = registry(String, { s -> null })
+    def registry = registry(Article, { article -> null })
 
     when:
     decorate(baseResource(), registry)
@@ -234,7 +228,7 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   def "fails a decorator that throws and retains the cause"() {
     given:
-    def registry = registry(String, { s ->
+    def registry = registry(Article, { article ->
       throw new IllegalStateException('boom')
     })
 
@@ -250,30 +244,21 @@ class MappingResourceDecorationWriterSpec extends Specification {
 
   private static ResourceObject decorate(
       ResourceObject base, ResourceDecoratorRegistry registry, Set<String> allowedFields = null) {
-    ResourceDecorationWriter.decorate(
-        base, 'domain', String, articleDefinition(), allowedFields, registry)
+    def mapper = JsonMapper.builder().build()
+    def mapping = new MappingDefinitionCache(mapper).resolveValidated(mapper.constructType(Article)).mapping()
+    ResourceDecorationWriter.decorate(base, new Article(), Article, mapping, allowedFields, registry)
   }
 
   private static <T> ResourceDecoratorRegistry registry(Class<T> type, Closure<?> decoration) {
     ResourceDecoratorRegistry.builder().register(type, decoration as ResourceDecorator<T>).build()
   }
 
-  private static WriteResourceDefinition<String> articleDefinition() {
-    new WriteResourceDefinition<>(
-        'articles',
-        property(ID, 'id', 'id', 'id'),
-        null,
-        [
-          property(ATTRIBUTE, 'title', 'title', 'title')
-        ],
-        [
-          property(RELATIONSHIP, 'writtenBy', 'author', 'author'),
-          property(RELATIONSHIP, 'comments', 'comments', 'comments')
-        ],
-        property(RESOURCE_META, 'meta', 'meta', 'meta'),
-        [
-          property(RELATIONSHIP_META, 'authorMeta', 'authorMeta', 'author')
-        ])
+  @JsonApiResource(type = "articles")
+  static class Article {
+    @JsonApiId String id
+    @JsonApiAttribute String title
+    @JsonApiRelationship @JsonProperty("author") ResourceIdentifier writtenBy
+    @JsonApiRelationship List<ResourceIdentifier> comments
   }
 
   private static ResourceObject baseResource() {

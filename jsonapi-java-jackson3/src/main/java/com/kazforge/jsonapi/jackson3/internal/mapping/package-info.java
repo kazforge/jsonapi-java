@@ -10,7 +10,7 @@
  *       ReadResourceMapping} for reads and both PATCH paths. {@link SemanticProperty} owns roles
  *       and names; {@link MappingDefinitionInvariants} owns resource-level declaration rules;
  *   <li>resource writes: {@link DomainResourceWriter} supplies configured Jackson mechanics to
- *       {@link BasicResourceWriter} through {@link WriteResourceBackend}; {@link
+ *       {@link BasicResourceWriter} using the resolved {@link ResourceMapping}; {@link
  *       ResourceDecorationWriter} applies additive links;
  *   <li>compound inclusion: {@link CompoundInclusionEngine} uses {@link DomainResourceWriter} for
  *       mapped property access and selective rendering. {@link CompoundInclusionState} tracks

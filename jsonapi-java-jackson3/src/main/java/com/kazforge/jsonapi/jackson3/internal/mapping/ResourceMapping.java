@@ -12,4 +12,14 @@ record ResourceMapping(
     List<MappingProperty> relationships,
     @Nullable MappingProperty resourceMeta,
     List<MappingProperty> relationshipMetaProperties,
-    JavaType domainType) {}
+    JavaType domainType) {
+
+  @Nullable MappingProperty relationshipMetaFor(String relationshipName) {
+    for (MappingProperty property : relationshipMetaProperties) {
+      if (property.jsonapiName().equals(relationshipName)) {
+        return property;
+      }
+    }
+    return null;
+  }
+}

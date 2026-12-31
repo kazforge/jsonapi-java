@@ -60,8 +60,6 @@ final class PropertyScopedValueConverter {
   private final JsonMapper mapper;
   private final JsonMapper serializationMapper;
 
-  record SerializationResult(boolean emitted, @Nullable Object value) {}
-
   PropertyScopedValueConverter(JsonMapper mapper) {
     this.mapper = Objects.requireNonNull(mapper, "mapper");
     JsonMapper derivedSerializationMapper =
@@ -122,7 +120,7 @@ final class PropertyScopedValueConverter {
    * the writer's contextual serializer against the already-read value. The result records whether
    * the writer emitted the property.
    */
-  SerializationResult serialize(
+  MemberConversion serialize(
       JavaType beanType,
       String wireName,
       Object sourceBean,
@@ -130,10 +128,10 @@ final class PropertyScopedValueConverter {
       @Nullable Object fallbackValue) {
     SerializerPropertyResolution resolution = matchingSerializerProperty(beanType, wireName);
     if (!resolution.beanSerializerAvailable()) {
-      return new SerializationResult(true, mapper.convertValue(fallbackValue, Object.class));
+      return MemberConversion.emitted(mapper.convertValue(fallbackValue, Object.class));
     }
     if (resolution.property() == null) {
-      return new SerializationResult(false, null);
+      return MemberConversion.omitted();
     }
     BeanPropertyWriter property = Objects.requireNonNull(resolution.property());
     SerializationContextExt serializationContext = serializationMapper._serializationContext();
@@ -147,10 +145,9 @@ final class PropertyScopedValueConverter {
           token = parser.nextToken();
         }
         if (token == null) {
-          return new SerializationResult(false, null);
+          return MemberConversion.omitted();
         }
-        return new SerializationResult(
-            true, deserializationContext.readValue(parser, Object.class));
+        return MemberConversion.emitted(deserializationContext.readValue(parser, Object.class));
       }
     } catch (RuntimeException e) {
       throw e;
@@ -220,7 +217,7 @@ final class PropertyScopedValueConverter {
    * Serializes {@code value} using the configured serializer for {@code declaredType}, preserving
    * generic {@link JavaType} information that {@code convertValue(value, Object.class)} would lose.
    */
-  SerializationResult serializeDeclared(JavaType declaredType, Object value) {
+  MemberConversion serializeDeclared(JavaType declaredType, Object value) {
     SerializationContextExt serializationContext = serializationMapper._serializationContext();
     ValueSerializer<Object> serializer =
         serializationContext.findTypedValueSerializer(declaredType, true);
@@ -231,10 +228,9 @@ final class PropertyScopedValueConverter {
         deserializationContext.assignParser(parser);
         JsonToken token = parser.nextToken();
         if (token == null) {
-          return new SerializationResult(false, null);
+          return MemberConversion.omitted();
         }
-        return new SerializationResult(
-            true, deserializationContext.readValue(parser, Object.class));
+        return MemberConversion.emitted(deserializationContext.readValue(parser, Object.class));
       }
     } catch (RuntimeException e) {
       throw e;
