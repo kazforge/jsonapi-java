@@ -9,7 +9,6 @@ import com.kazforge.jsonapi.mapping.ResourceReference;
 import java.util.Objects;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.deser.SettableBeanProperty;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Resolves typed linkage and converts each ID through the target resource's configured property.
@@ -21,10 +20,12 @@ final class ResourceReferenceReader {
   private final PropertyScopedValueConverter properties;
 
   ResourceReferenceReader(
-      JsonMapper mapper, MappingDefinitionCache cache, IdentifierConverter identifiers) {
+      PropertyScopedValueConverter properties,
+      MappingDefinitionCache cache,
+      IdentifierConverter identifiers) {
     this.cache = cache;
     this.identifiers = identifiers;
-    this.properties = new PropertyScopedValueConverter(mapper);
+    this.properties = properties;
   }
 
   ReadRelationshipShape.Reference shape(

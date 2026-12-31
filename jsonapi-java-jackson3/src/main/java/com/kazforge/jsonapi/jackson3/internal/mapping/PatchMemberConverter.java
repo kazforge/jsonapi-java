@@ -33,6 +33,10 @@ final class PatchMemberConverter {
     this.identifierConverter = Objects.requireNonNull(identifierConverter, "identifierConverter");
   }
 
+  PropertyScopedValueConverter propertyScoped() {
+    return propertyScoped;
+  }
+
   /** Converts a wire identifier into the identifier property's converted value (never null). */
   Object convertIdentity(
       String wireIdentifier,

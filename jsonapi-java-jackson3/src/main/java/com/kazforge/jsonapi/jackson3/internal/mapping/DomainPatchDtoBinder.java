@@ -40,8 +40,9 @@ public final class DomainPatchDtoBinder {
     this.mapper = Objects.requireNonNull(mapper, "mapper");
     this.cache = Objects.requireNonNull(cache, "cache");
     this.linkageMappers = Map.copyOf(linkageMappers);
-    this.references = new ResourceReferenceReader(mapper, cache, identifierConverter);
     var converter = new PatchMemberConverter(mapper, identifierConverter);
+    this.references =
+        new ResourceReferenceReader(converter.propertyScoped(), cache, identifierConverter);
     this.shapes = new StructuredPatchShapes(mapper);
     this.verifier = new PatchPresenceVerifier(mapper, shapes);
     this.wholeMetaTarget = new WholeMetaTarget(mapper);

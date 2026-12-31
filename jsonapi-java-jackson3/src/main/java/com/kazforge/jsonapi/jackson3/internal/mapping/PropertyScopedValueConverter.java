@@ -58,15 +58,12 @@ final class PropertyScopedValueConverter {
 
   PropertyScopedValueConverter(JsonMapper mapper) {
     this.mapper = Objects.requireNonNull(mapper, "mapper");
-    JsonMapper derivedSerializationMapper =
-        mapper.rebuild().addModule(new RawValuePropertyModule()).build();
     this.serializationMapper =
-        derivedSerializationMapper.isEnabled(SerializationFeature.WRAP_ROOT_VALUE)
-            ? derivedSerializationMapper
-                .rebuild()
-                .disable(SerializationFeature.WRAP_ROOT_VALUE)
-                .build()
-            : derivedSerializationMapper;
+        mapper
+            .rebuild()
+            .addModule(new RawValuePropertyModule())
+            .disable(SerializationFeature.WRAP_ROOT_VALUE)
+            .build();
   }
 
   /**

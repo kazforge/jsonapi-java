@@ -67,7 +67,9 @@ public final class DomainResourceBinder {
     this.linkageMappers = Map.copyOf(Objects.requireNonNull(linkageMappers, "linkageMappers"));
     this.wholeMetaTarget = new WholeMetaTarget(mapper);
     this.constructionPaths = new FlatConstructionPaths(mapper);
-    this.references = new ResourceReferenceReader(mapper, cache, identifierConverter);
+    this.references =
+        new ResourceReferenceReader(
+            new PropertyScopedValueConverter(mapper), cache, identifierConverter);
     this.reader =
         new BasicResourceReader(
             new RelationshipLinkageBinder(mapper, this.linkageMappers, references),
