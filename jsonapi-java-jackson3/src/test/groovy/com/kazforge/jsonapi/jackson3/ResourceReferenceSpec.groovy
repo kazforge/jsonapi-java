@@ -32,10 +32,13 @@ import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import spock.lang.Specification
 import tools.jackson.core.type.TypeReference
+import tools.jackson.databind.SerializationFeature
 import tools.jackson.databind.exc.InvalidDefinitionException
 import tools.jackson.databind.json.JsonMapper
 
 import java.lang.reflect.Type
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 
 import static com.kazforge.jsonapi.mapping.BindingSource.Presence.*
 
@@ -192,19 +195,29 @@ class ResourceReferenceSpec extends Specification {
     thrown(InvalidDefinitionException)
   }
 
-  def "typed PATCH applies the referenced property's configured conversion once"() {
+  def "concurrent typed PATCH reads convert each referenced ID once without root wrapping"() {
     given:
     EmployeeIdDeserializer.calls.set(0)
-    def configured = JsonApiJackson3.builder(mapper).identifierConverter(prefixConverter()).build()
-    def json = '{"data":{"type":"articles","id":"wire:1","relationships":' +
-        '{"author":{"data":{"type":"employees","id":"wire:employee-42"}}}}}'
+    def wrapped = mapper.rebuild().enable(SerializationFeature.WRAP_ROOT_VALUE).build()
+    def configured = JsonApiJackson3.builder(wrapped).identifierConverter(prefixConverter()).build()
+    def pool = Executors.newFixedThreadPool(4)
+    def ids = 1L..16L
+    def reads = ids.collect { id ->
+      def json = JsonOutput.toJson([data: [type: "articles", id: "wire:1", relationships: [
+        author: [data: [type: "employees", id: "wire:employee-$id"]]
+      ]]])
+      return { -> configured.patches().readPatch(json, EmployeePatch).author() } as Callable
+    }
 
     when:
-    def patch = configured.patches().readPatch(json, EmployeePatch)
+    def authors = pool.invokeAll(reads)*.get()
 
     then:
-    patch.author() == PatchPresence.present(new ById(42L))
-    EmployeeIdDeserializer.calls.get() == 1
+    authors == ids.collect { PatchPresence.present(new ById(it)) }
+    EmployeeIdDeserializer.calls.get() == ids.size()
+
+    cleanup:
+    pool.close()
   }
 
   def "typed PATCH keeps omission, null, empty and both identity target declarations"() {
