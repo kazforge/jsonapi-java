@@ -6,6 +6,12 @@
     ":semanticCommits",
     ":semanticCommitTypeAll(chore)"
   ],
+  "npm": {
+    "lockFileMaintenance": {
+      "enabled": true,
+      "schedule": ["* * * * 1"]
+    }
+  },
   "packageRules": [
     {
       "description": "Java compatibility versions are explicit CI matrix intent, not Renovate-managed dependencies. Keep updating the setup-java action itself.",
