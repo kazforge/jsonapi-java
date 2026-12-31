@@ -381,28 +381,32 @@ public final class DomainResourceWriter {
 
   private @Nullable Linkage describeRelationship(MappingProperty relationship) {
     var shape = MappingTypeSupport.relationshipShape(relationship.type());
-    JavaType target;
-    String wireType;
-    if (shape instanceof RelationshipShape.Reference reference) {
-      var location = RelationshipMetaSupport.relationshipLocation(relationship);
-      var resolved = ResourceReferenceType.resolve(reference.declaredReference(), location);
-      target = resolved.resource();
-      wireType = referenceMapping(resolved, location).resourceType();
-    } else if (shape instanceof RelationshipShape.Ordinary ordinary) {
-      target = ordinary.declaredTarget();
-      if (target == null || !target.isConcrete() || cache.findResourceTypeName(target) == null) {
-        return null;
-      }
-      var mapping = mappingFor(target);
-      if (mapping.localIdProperty() != null) {
-        return null;
-      }
-      wireType = mapping.resourceType();
-    } else {
+    ResourceMapping target =
+        switch (shape) {
+          case RelationshipShape.Reference reference -> {
+            var location = RelationshipMetaSupport.relationshipLocation(relationship);
+            var resolved = ResourceReferenceType.resolve(reference.declaredReference(), location);
+            yield referenceMapping(resolved, location);
+          }
+          case RelationshipShape.Ordinary ordinary -> {
+            JavaType type = ordinary.declaredTarget();
+            if (type == null || !type.isConcrete() || cache.findResourceTypeName(type) == null) {
+              yield null;
+            }
+            var mapping = mappingFor(type);
+            yield mapping.localIdProperty() == null ? mapping : null;
+          }
+          case RelationshipShape.Wrapped ignored -> null;
+        };
+    if (target == null) {
       return null;
     }
-    var targetClass = target.getRawClass();
+    var targetClass = target.domainType().getRawClass();
     return new Linkage(
-        relationship.jsonapiName(), wireType, shape.toMany(), targetClass, targetClass);
+        relationship.jsonapiName(),
+        target.resourceType(),
+        shape.toMany(),
+        targetClass,
+        targetClass);
   }
 }
