@@ -36,8 +36,8 @@ class StructuredPatchBinderSpec extends Specification {
 
   private final JsonMapper mapper = patchMapper()
   private final binder = new StructuredPatchBinder(
-      new StructuredPatchShapes(mapper),
-      new PatchMemberConverter(mapper, IdentifierConverter.defaults()))
+  new StructuredPatchShapes(mapper),
+  new PatchMemberConverter(mapper, IdentifierConverter.defaults()))
 
   private static JsonMapper patchMapper() {
     def base = JsonMapper.builder().build()
