@@ -40,10 +40,14 @@ public final class DomainPatchDtoBinder {
     this.cache = Objects.requireNonNull(cache, "cache");
     this.linkageMappers = Map.copyOf(linkageMappers);
     this.references = new ResourceReferenceReader(mapper, cache, identifierConverter);
-    var converter = new PatchMemberConverter(mapper, identifierConverter, linkageMappers);
+    var converter = new PatchMemberConverter(mapper, identifierConverter);
     this.structuredBinder = new StructuredValueBinder(mapper);
     this.wholeMetaTarget = new WholeMetaTarget(mapper);
-    this.binder = new TypedPatchBinder(converter, structuredBinder, references);
+    this.binder =
+        new TypedPatchBinder(
+            converter,
+            structuredBinder,
+            new RelationshipLinkageBinder(mapper, this.linkageMappers, references));
   }
 
   /** Binds one resource object into a PATCH DTO instance of {@code targetType}. */
@@ -100,7 +104,7 @@ public final class DomainPatchDtoBinder {
               references);
       if (!(shape
           instanceof
-          ReadRelationshipShape.Reference<?>(
+          ReadRelationshipShape.Reference(
               boolean many,
               String targetType,
               Class<?> targetClass,

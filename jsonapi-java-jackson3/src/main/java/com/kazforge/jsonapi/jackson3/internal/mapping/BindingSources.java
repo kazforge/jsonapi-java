@@ -143,10 +143,10 @@ final class BindingSources {
     if (customized(effective)) {
       return present(location, false, Map.of());
     }
-    ReadRelationshipShape<JavaType> shape =
+    ReadRelationshipShape shape =
         RelationshipLinkageSupport.readRelationshipShape(
             type, property, linkageMappers, references);
-    if (shape instanceof ReadRelationshipShape.Mapped<JavaType>) {
+    if (shape instanceof ReadRelationshipShape.Mapped) {
       return present(location, false, Map.of());
     }
     ValueDeserializer<?> deserializer =
@@ -440,7 +440,7 @@ final class BindingSources {
   private Node linkage(
       RelationshipData data,
       JavaType type,
-      ReadRelationshipShape<JavaType> shape,
+      ReadRelationshipShape shape,
       ValueDeserializer<?> deserializer,
       MappingLocation location) {
     Map<String, Node> children = new LinkedHashMap<>();
@@ -468,16 +468,16 @@ final class BindingSources {
   private Node occurrence(
       ResourceIdentifier identifier,
       JavaType type,
-      ReadRelationshipShape<JavaType> shape,
+      ReadRelationshipShape shape,
       ValueDeserializer<?> deserializer,
       MappingLocation location) {
     Map<String, Node> children = new LinkedHashMap<>();
     if (shape
         instanceof
-        ReadRelationshipShape.Wrapped<JavaType>(
+        ReadRelationshipShape.Wrapped(
             boolean toMany,
             JavaType ignoredMeta,
-            ReadRelationshipShape<JavaType> targetShape)) {
+            ReadRelationshipShape targetShape)) {
       addWrapped(
           children,
           identifier,
@@ -486,7 +486,7 @@ final class BindingSources {
           targetShape,
           (BeanDeserializer) deserializer,
           location);
-    } else if (shape instanceof ReadRelationshipShape.Reference<JavaType>) {
+    } else if (shape instanceof ReadRelationshipShape.Reference) {
       children.put("id", present(location.append("id"), false, Map.of()));
     } else {
       addDirectIdentifier(children, identifier, location);
@@ -499,15 +499,15 @@ final class BindingSources {
       ResourceIdentifier identifier,
       JavaType type,
       boolean toMany,
-      ReadRelationshipShape<JavaType> targetShape,
+      ReadRelationshipShape targetShape,
       BeanDeserializer bean,
       MappingLocation location) {
     // A nullable to-one mapper may short-circuit the wrapper before its meta is bound.
-    if (!toMany && targetShape instanceof ReadRelationshipShape.Mapped<JavaType>) {
+    if (!toMany && targetShape instanceof ReadRelationshipShape.Mapped) {
       return;
     }
     Node targetNode = UNRESOLVED;
-    if (!(targetShape instanceof ReadRelationshipShape.Mapped<JavaType>)) {
+    if (!(targetShape instanceof ReadRelationshipShape.Mapped)) {
       JavaType targetType = MappingTypeSupport.linkageTargetType(type);
       SettableBeanProperty target =
           shapes.members(type, bean).stream()

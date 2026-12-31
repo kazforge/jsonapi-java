@@ -1,16 +1,11 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping;
 
-import com.kazforge.jsonapi.core.model.Meta;
-import com.kazforge.jsonapi.core.model.RelationshipData;
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
-import com.kazforge.jsonapi.jackson3.mapping.RelationshipLinkageMapper;
 import com.kazforge.jsonapi.mapping.IdentifierConverter;
-import com.kazforge.jsonapi.patch.PatchCommand;
 import com.kazforge.jsonapi.patch.PatchPresence;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -19,23 +14,10 @@ import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Shared conversion support for the low-level {@link PatchCommand} path and the direct typed PATCH
- * DTO's identity and relationship-linkage paths.
+ * Converts command PATCH values and parses the identity for typed PATCH.
  *
- * <p>Low-level attribute and whole-meta conversion runs against the property's explicit {@link
- * JavaType} target. Typed DTO atomic attributes and meta deliberately bypass this collaborator:
- * their JSON-compatible values remain in an internal {@link PresenceMarker}, and the contextual
- * {@link PatchPresence} deserializer performs the sole inner-type conversion during whole-DTO
- * construction.
- *
- * <p>Relationship linkage conversion uses the unwrapped {@link PatchPresence} type argument on the
- * DTO path. To-many detection, property-level {@code @JsonDeserialize} handling, primitive-null
- * rules, and linkage resolution use the applicable explicit target type. The low-level path also
- * performs final collection coercion here; the direct typed DTO path leaves final target coercion
- * to the contextual {@link PatchPresence} deserializer so the declared inner type is read once.
- *
- * <p>Diagnostic locations follow the {@link MappingLocation} contract: callers supply the failing
- * member's resource-relative location so failures never report Jackson logical property names.
+ * <p>Commands coerce relationship values to the declared container here. Typed PATCH leaves the
+ * final conversion to the contextual {@link PatchPresence} deserializer during DTO construction.
  */
 final class PatchMemberConverter {
 
@@ -44,18 +26,11 @@ final class PatchMemberConverter {
   private final JsonMapper mapper;
   private final PropertyScopedValueConverter propertyScoped;
   private final IdentifierConverter identifierConverter;
-  private final Map<Class<?>, RelationshipLinkageMapper> linkageMappers;
-  private final RelationshipLinkageBinder<JavaType, PatchDtoLinkageProperty> linkageBinder;
 
-  PatchMemberConverter(
-      JsonMapper mapper,
-      IdentifierConverter identifierConverter,
-      Map<Class<?>, RelationshipLinkageMapper> linkageMappers) {
+  PatchMemberConverter(JsonMapper mapper, IdentifierConverter identifierConverter) {
     this.mapper = Objects.requireNonNull(mapper, "mapper");
     this.propertyScoped = new PropertyScopedValueConverter(mapper);
     this.identifierConverter = Objects.requireNonNull(identifierConverter, "identifierConverter");
-    this.linkageMappers = Map.copyOf(Objects.requireNonNull(linkageMappers, "linkageMappers"));
-    this.linkageBinder = new RelationshipLinkageBinder<>(new PatchDtoLinkageBackend());
   }
 
   /** Converts a wire identifier into the identifier property's converted value (never null). */
@@ -189,20 +164,6 @@ final class PatchMemberConverter {
     }
   }
 
-  /**
-   * Converts linkage for a typed PATCH DTO without coercing the complete inner target type yet.
-   * Shares cardinality, null/empty short-circuiting, direct identifier copying, and wrapper
-   * occurrence orchestration with flat read and low-level PATCH through {@link
-   * RelationshipLinkageBinder}.
-   */
-  @Nullable Object convertRelationshipForPatchDto(
-      ReadMappingProperty property,
-      RelationshipData data,
-      JavaType innerType,
-      ResourceReferenceReader references) {
-    return linkageBinder.bind(new PatchDtoLinkageProperty(property, innerType, references), data);
-  }
-
   /** Applies final native coercion of one orchestrated relationship value to its declared type. */
   @Nullable Object coerceRelationship(ReadMappingProperty property, @Nullable Object intermediate) {
     JavaType targetType = property.type();
@@ -268,54 +229,5 @@ final class PatchMemberConverter {
     return type.getRawClass() == PatchPresence.class && type.containedTypeCount() == 1
         ? type.containedType(0)
         : type;
-  }
-
-  /**
-   * Minimal logical/wire view of one typed PATCH DTO relationship paired with the unwrapped {@code
-   * PatchPresence} inner type its shape and mapper selection are resolved against.
-   */
-  private record PatchDtoLinkageProperty(
-      ReadMappingProperty property, JavaType innerType, ResourceReferenceReader references)
-      implements RelationshipBindingProperty {
-
-    @Override
-    public String logicalName() {
-      return property.logicalName();
-    }
-
-    @Override
-    public String jsonapiName() {
-      return property.jsonapiName();
-    }
-  }
-
-  /** Native typed-PATCH edges for the shared relationship-linkage binder. */
-  private final class PatchDtoLinkageBackend
-      implements RelationshipLinkageBinder.Backend<JavaType, PatchDtoLinkageProperty> {
-
-    @Override
-    public Class<?> rawType(PatchDtoLinkageProperty property) {
-      return property.property().type().getRawClass();
-    }
-
-    @Override
-    public ReadRelationshipShape<JavaType> readRelationshipShape(PatchDtoLinkageProperty property) {
-      return RelationshipLinkageSupport.readRelationshipShape(
-          property.innerType(), property.property(), linkageMappers, property.references());
-    }
-
-    @Override
-    public @Nullable Object mapLinkage(
-        PatchDtoLinkageProperty property, RelationshipData data, JavaType target) {
-      return RelationshipLinkageSupport.mapLinkage(
-          data, target, property.innerType(), property.property(), linkageMappers);
-    }
-
-    @Override
-    public @Nullable Object convertIdentifierMeta(
-        PatchDtoLinkageProperty property, Meta meta, JavaType metaToken, int occurrenceIndex) {
-      return RelationshipLinkageSupport.convertIdentifierMeta(
-          meta, metaToken, mapper, property.property(), occurrenceIndex);
-    }
   }
 }

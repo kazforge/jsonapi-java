@@ -25,23 +25,18 @@ import org.jspecify.annotations.Nullable;
  * <p>The caller checks the resource type, declared meta targets and create policy first. Identity
  * roles bind independently before attributes, relationships, resource meta and relationship meta.
  * Relationship shape resolution only runs for supplied, bindable linkage.
- *
- * @param <T> relationship target type token
  */
-final class BasicResourceReader<T> {
+final class BasicResourceReader {
 
   static final MappingLocation ID_LOCATION = MappingLocation.of(JsonApiMembers.ID);
   static final MappingLocation LID_LOCATION = MappingLocation.of(JsonApiMembers.LID);
 
-  private final RelationshipLinkageBinder.Backend<T, ReadMappingProperty> backend;
-  private final RelationshipLinkageBinder<T, ReadMappingProperty> linkageBinder;
+  private final RelationshipLinkageBinder linkageBinder;
   private final Function<String, @Nullable Object> parseIdentifier;
 
   BasicResourceReader(
-      RelationshipLinkageBinder.Backend<T, ReadMappingProperty> backend,
-      Function<String, @Nullable Object> parseIdentifier) {
-    this.backend = backend;
-    this.linkageBinder = new RelationshipLinkageBinder<>(backend);
+      RelationshipLinkageBinder linkageBinder, Function<String, @Nullable Object> parseIdentifier) {
+    this.linkageBinder = linkageBinder;
     this.parseIdentifier = parseIdentifier;
   }
 
@@ -74,11 +69,12 @@ final class BasicResourceReader<T> {
     try {
       parsed = parseIdentifier.apply(wireIdentifier);
     } catch (RuntimeException e) {
-      throw identifierConversionFailure(backend.rawType(identifierProperty), identifierLocation, e);
+      throw identifierConversionFailure(
+          identifierProperty.type().getRawClass(), identifierLocation, e);
     }
     if (parsed == null) {
       throw identifierConversionFailure(
-          backend.rawType(identifierProperty), identifierLocation, null);
+          identifierProperty.type().getRawClass(), identifierLocation, null);
     }
     // Keep the parsed JSON:API intermediate in the synthetic property map. The adapter's final bean
     // construction applies the target property's fully contextualized deserializer exactly once.
@@ -126,7 +122,7 @@ final class BasicResourceReader<T> {
         continue;
       }
       property.requireDeserializable(rawType);
-      properties.put(property.externalName(), linkageBinder.bind(property, data));
+      properties.put(property.externalName(), linkageBinder.bind(property, property.type(), data));
     }
   }
 

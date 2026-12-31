@@ -2,8 +2,6 @@ package com.kazforge.jsonapi.jackson3.internal.mapping;
 
 import com.kazforge.jsonapi.api.CreateIdPolicy;
 import com.kazforge.jsonapi.core.model.JsonApiMembers;
-import com.kazforge.jsonapi.core.model.Meta;
-import com.kazforge.jsonapi.core.model.RelationshipData;
 import com.kazforge.jsonapi.core.model.ResourceObject;
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
@@ -46,8 +44,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Bean-construction failures translate their Jackson failure paths through this mapping; unmappable
  * paths carry an absent location instead of a logical property name.
  */
-public final class DomainResourceBinder
-    implements RelationshipLinkageBinder.Backend<JavaType, ReadMappingProperty> {
+public final class DomainResourceBinder {
 
   private static final String RESOURCE = "resource";
   private static final String TARGET_TYPE = "targetType";
@@ -57,7 +54,7 @@ public final class DomainResourceBinder
   private final Map<Class<?>, RelationshipLinkageMapper> linkageMappers;
   private final WholeMetaTarget wholeMetaTarget;
   private final FlatConstructionPaths constructionPaths;
-  private final BasicResourceReader<JavaType> reader;
+  private final BasicResourceReader reader;
   private final ResourceReferenceReader references;
 
   public DomainResourceBinder(
@@ -70,8 +67,11 @@ public final class DomainResourceBinder
     this.linkageMappers = Map.copyOf(Objects.requireNonNull(linkageMappers, "linkageMappers"));
     this.wholeMetaTarget = new WholeMetaTarget(mapper);
     this.constructionPaths = new FlatConstructionPaths(mapper);
-    this.reader = new BasicResourceReader<>(this, identifierConverter::parse);
     this.references = new ResourceReferenceReader(mapper, cache, identifierConverter);
+    this.reader =
+        new BasicResourceReader(
+            new RelationshipLinkageBinder(mapper, this.linkageMappers, references),
+            identifierConverter::parse);
   }
 
   /** Binds one resource object to the given target type. */
@@ -151,30 +151,6 @@ public final class DomainResourceBinder
     }
   }
 
-  @Override
-  public Class<?> rawType(ReadMappingProperty property) {
-    return RelationshipLinkageSupport.rawTypeOf(property);
-  }
-
-  @Override
-  public ReadRelationshipShape<JavaType> readRelationshipShape(ReadMappingProperty property) {
-    return RelationshipLinkageSupport.readRelationshipShape(
-        property.type(), property, linkageMappers, references);
-  }
-
-  @Override
-  public @Nullable Object mapLinkage(
-      ReadMappingProperty property, RelationshipData data, JavaType target) {
-    return RelationshipLinkageSupport.mapLinkage(data, target, property, linkageMappers);
-  }
-
-  @Override
-  public @Nullable Object convertIdentifierMeta(
-      ReadMappingProperty property, Meta meta, JavaType metaToken, int occurrenceIndex) {
-    return RelationshipLinkageSupport.convertIdentifierMeta(
-        meta, metaToken, mapper, property, occurrenceIndex);
-  }
-
   /** Describes the resolved create mapping without constructing a DTO. */
   public Optional<ResourceDescription> describeCreate(JavaType type) {
     var mapping = cache.resolveCreateRead(type);
@@ -201,9 +177,10 @@ public final class DomainResourceBinder
     var relationships = new ArrayList<ResourceDescription.Linkage>();
     for (var relationship : mapping.relationships()) {
       if (!relationship.deserializable()
-          || !(readRelationshipShape(relationship)
+          || !(RelationshipLinkageSupport.readRelationshipShape(
+                  relationship.type(), relationship, linkageMappers, references)
               instanceof
-              ReadRelationshipShape.Reference<?>(
+              ReadRelationshipShape.Reference(
                   boolean many,
                   String targetType,
                   Class<?> targetClass,

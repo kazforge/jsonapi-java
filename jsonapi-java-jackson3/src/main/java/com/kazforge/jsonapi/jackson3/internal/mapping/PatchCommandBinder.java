@@ -30,12 +30,12 @@ final class PatchCommandBinder {
 
   private final PatchMemberConverter converter;
   private final StructuredValueBinder structured;
-  private final RelationshipLinkageBinder<JavaType, ReadMappingProperty> linkageBinder;
+  private final RelationshipLinkageBinder linkageBinder;
 
   PatchCommandBinder(
       PatchMemberConverter converter,
       StructuredValueBinder structured,
-      RelationshipLinkageBinder<JavaType, ReadMappingProperty> linkageBinder) {
+      RelationshipLinkageBinder linkageBinder) {
     this.converter = converter;
     this.structured = structured;
     this.linkageBinder = linkageBinder;
@@ -121,10 +121,12 @@ final class PatchCommandBinder {
         continue;
       }
       property.requireDeserializable(beanType.getRawClass());
-      Object value = converter.coerceRelationship(property, linkageBinder.bind(property, data));
+      Object value = linkageBinder.bind(property, property.type(), data);
       changes.add(
           new PatchChange.RelationshipChange(
-              property.jsonapiName(), property.logicalName(), value));
+              property.jsonapiName(),
+              property.logicalName(),
+              converter.coerceRelationship(property, value)));
 
       ReadMappingProperty metaProperty = metaByTarget.get(entry.getKey());
       Meta meta = relationship.meta();

@@ -14,7 +14,7 @@ import org.jspecify.annotations.NullMarked;
  * must not appear in supported backend public signatures.
  */
 @NullMarked
-interface SemanticPropertyCarrier extends RelationshipBindingProperty {
+interface SemanticPropertyCarrier {
 
   SemanticProperty metadata();
 

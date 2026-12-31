@@ -29,15 +29,15 @@ final class TypedPatchBinder {
 
   private final PatchMemberConverter converter;
   private final StructuredValueBinder structured;
-  private final ResourceReferenceReader references;
+  private final RelationshipLinkageBinder linkageBinder;
 
   TypedPatchBinder(
       PatchMemberConverter converter,
       StructuredValueBinder structured,
-      ResourceReferenceReader references) {
+      RelationshipLinkageBinder linkageBinder) {
     this.converter = converter;
     this.structured = structured;
-    this.references = references;
+    this.linkageBinder = linkageBinder;
   }
 
   Map<String, @Nullable Object> bind(
@@ -132,8 +132,7 @@ final class TypedPatchBinder {
       Object value =
           data == null
               ? null
-              : converter.convertRelationshipForPatchDto(
-                  property, data, structured.patchPresenceInner(property.type()), references);
+              : linkageBinder.bind(property, structured.patchPresenceInner(property.type()), data);
       properties.put(
           property.externalName(), structured.marker(property.type(), data != null, value));
     }
