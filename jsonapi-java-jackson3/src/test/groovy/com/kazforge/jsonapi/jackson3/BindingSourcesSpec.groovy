@@ -290,6 +290,37 @@ class BindingSourcesSpec extends Specification {
     matches(ignoredRoot, ['value'], UNRESOLVED, null)
   }
 
+  def "root type handling keeps otherwise bindable properties unresolved"() {
+    given:
+    def runtime = api()
+    def json = '{"data":{"type":"root-typed","id":"1","attributes":{"title":"wire"}}}'
+
+    expect:
+    [
+      runtime.resources().readCreateWithSources(json, DirectionalityReadFixtures.RootTyped),
+      runtime.patches().readPatchWithSources(json, DirectionalityReadFixtures.RootTyped)
+    ].every { bound ->
+      assert bound.resource().title == 'wire'
+      assert matches(bound, ['id'], UNRESOLVED, null)
+      matches(bound, ['title'], UNRESOLVED, null)
+    }
+  }
+
+  def "the active view distinguishes excluded root properties from omissions"() {
+    given:
+    def runtime = JsonApiJackson3.jsonApi(JsonMapper.builder()
+        .defaultDeserializationView(DirectionalityReadFixtures.IncludedInReadView).build())
+    def json = '{"data":{"type":"view-restricted","id":"1"}}'
+
+    when:
+    def bound = runtime.resources().readCreateWithSources(json, DirectionalityReadFixtures.ViewRestricted)
+
+    then:
+    matches(bound, ['id'], PRESENT_VALUE, '/data/id')
+    matches(bound, ['visible'], OMITTED, null)
+    matches(bound, ['hidden'], UNRESOLVED, null)
+  }
+
   def "polymorphic list elements keep their source but not a guessed declared member shape"() {
     given:
     def type = new TypeReference<GenericValue<List<PolymorphicValue>>>() {}.getType()

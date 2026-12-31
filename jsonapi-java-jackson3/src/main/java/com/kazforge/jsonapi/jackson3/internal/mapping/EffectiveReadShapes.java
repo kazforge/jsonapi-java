@@ -8,10 +8,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.deser.SettableBeanProperty;
 import tools.jackson.databind.deser.bean.BeanDeserializerBase;
+import tools.jackson.databind.introspect.BeanPropertyDefinition;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -27,17 +30,26 @@ final class EffectiveReadShapes {
     this.mapper = mapper;
   }
 
+  static Stream<BeanPropertyDefinition> sourceDefinitions(BeanDescription description) {
+    return description.findProperties().stream()
+        .filter(
+            definition -> !description.getIgnoredPropertyNames().contains(definition.getName()));
+  }
+
+  static boolean visible(SettableBeanProperty property, @Nullable Class<?> activeView) {
+    return !property.isInjectionOnly()
+        && (activeView == null || property.visibleInView(activeView));
+  }
+
   List<Member> members(JavaType type, BeanDeserializerBase bean) {
     var introspector = mapper.deserializationConfig().classIntrospectorInstance();
     var description =
         introspector.introspectForDeserialization(
             type, introspector.introspectClassAnnotations(type));
     Map<String, String> logicalNames = new HashMap<>();
-    for (var definition : description.findProperties()) {
-      if (!description.getIgnoredPropertyNames().contains(definition.getName())) {
-        logicalNames.put(definition.getName(), definition.getInternalName());
-      }
-    }
+    sourceDefinitions(description)
+        .forEach(
+            definition -> logicalNames.put(definition.getName(), definition.getInternalName()));
     List<Member> members = new ArrayList<>();
     Set<String> seen = new HashSet<>();
     Class<?> activeView = mapper.deserializationConfig().getActiveView();
@@ -55,9 +67,7 @@ final class EffectiveReadShapes {
       Map<String, String> logicalNames) {
     while (properties.hasNext()) {
       SettableBeanProperty property = properties.next();
-      if (!property.isInjectionOnly()
-          && (activeView == null || property.visibleInView(activeView))
-          && seen.add(property.getName())) {
+      if (visible(property, activeView) && seen.add(property.getName())) {
         members.add(
             new Member(
                 property.isIgnorable() ? null : logicalNames.get(property.getName()), property));
