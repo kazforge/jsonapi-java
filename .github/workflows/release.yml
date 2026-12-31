@@ -151,7 +151,7 @@ jobs:
     needs: publish
     permissions:
       contents: read
-    uses: kazforge/github-workflows/.github/workflows/publish-docs.yml@6df6d0235d24ec66b24d05ac59ed1b7f53c91b4f # v0.1.1
+    uses: kazforge/github-workflows/.github/workflows/publish-docs.yml@17f0e4c690efbf2cbaec6faff7167f85f3ffa875 # v0.2.0
     with:
       release-tag: ${{ github.event.release.tag_name }}
       app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
