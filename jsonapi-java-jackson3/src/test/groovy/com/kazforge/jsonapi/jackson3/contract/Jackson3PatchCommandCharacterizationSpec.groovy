@@ -144,7 +144,12 @@ class Jackson3PatchCommandCharacterizationSpec extends Specification {
           "author":{"data":null,"meta":{"displayName":"Alice"}}}}}''', FlatRelationshipLinkageArticle)
 
     then:
-    command.changes()*.logicalName() == ["comments", "commentsMeta", "author", "authorMeta"]
+    command.changes()*.logicalName() == [
+      "comments",
+      "commentsMeta",
+      "author",
+      "authorMeta"
+    ]
   }
 
   def "leaves omitted linkage unresolved and skips custom conversion for null or empty linkage"() {
@@ -490,7 +495,7 @@ class Jackson3PatchCommandCharacterizationSpec extends Specification {
     assert failure.resourceClass() == target
     assert failure.propertyPath() == path
     assert failure.message == "Supplied JSON:API member at '$path' targets property '$property'" +
-        " without an effective deserialization target on ${target.name}"
+    " without an effective deserialization target on ${target.name}"
   }
 
   private static JsonApiDocument singleResource(
