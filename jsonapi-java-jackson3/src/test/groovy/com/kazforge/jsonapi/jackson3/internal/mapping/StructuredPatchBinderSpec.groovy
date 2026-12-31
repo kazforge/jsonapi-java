@@ -3,8 +3,8 @@ package com.kazforge.jsonapi.jackson3.internal.mapping
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic
 import com.kazforge.jsonapi.diagnostic.MappingLocation
-import com.kazforge.jsonapi.jackson3.internal.mapping.PresenceMarker
-import com.kazforge.jsonapi.jackson3.internal.mapping.StructuredPatchBinder
+import com.kazforge.jsonapi.mapping.IdentifierConverter
+import com.kazforge.jsonapi.jackson3.internal.mapping.StructuredPatchBinder.Scope
 import com.kazforge.jsonapi.patch.PatchPresence
 import com.kazforge.jsonapi.patch.StructuredMember
 import com.kazforge.jsonapi.patch.StructuredMemberState
@@ -25,27 +25,31 @@ import spock.lang.Specification
 import tools.jackson.databind.json.JsonMapper
 
 /**
- * Drives the {@link StructuredValueBinder} engine directly from non-attribute starting pointers
+ * Drives the {@link StructuredPatchBinder} engine directly from non-attribute starting pointers
  * (e.g. a structured {@code meta} location) with no {@code ResourceMapping} / {@code MappingProperty}
  * / {@code @JsonApiAttribute} / {@code AttributeChange} in scope, proving that the engine is
  * location-neutral and outer-state-policy-free.
  */
-class StructuredValueBinderSpec extends Specification {
+class StructuredPatchBinderSpec extends Specification {
 
   private static final MappingLocation META = MappingLocation.parse("/meta")
 
-  private static JsonMapper mapper() {
+  private final JsonMapper mapper = patchMapper()
+  private final binder = new StructuredPatchBinder(
+      new StructuredPatchShapes(mapper),
+      new PatchMemberConverter(mapper, IdentifierConverter.defaults()))
+
+  private static JsonMapper patchMapper() {
     def base = JsonMapper.builder().build()
     base.rebuild().addModule(new PatchPresenceModule(base.serializationConfig())).build()
   }
 
   def "typed engine binds a presence-aware shape from a non-attribute pointer"() {
     given:
-    def binder = new StructuredValueBinder(mapper())
-    def target = mapper().typeFactory.constructParametricType(PatchPresence, AddressPatch)
+    def target = mapper.typeFactory.constructParametricType(PatchPresence, AddressPatch)
 
     when:
-    def value = binder.typedMemberValue([street: "S"], target, META, AddressPatch)
+    def value = binder.typedMemberValue([street: "S"], target, META, AddressPatch, Scope.META)
 
     then:
     value instanceof Map
@@ -60,23 +64,34 @@ class StructuredValueBinderSpec extends Specification {
 
   def "typed engine produces an explicit-null value the caller policy may reject"() {
     given:
-    def binder = new StructuredValueBinder(mapper())
-    def target = mapper().typeFactory.constructParametricType(PatchPresence, AddressPatch)
+    def target = mapper.typeFactory.constructParametricType(PatchPresence, AddressPatch)
 
     when:
-    def value = binder.typedMemberValue(null, target, META, AddressPatch)
+    def value = binder.typedMemberValue(null, target, META, AddressPatch, Scope.META)
 
     then: // the engine is outer-state-policy-free; rejecting Present(null) is the caller's policy
     value == null
   }
 
-  def "typed engine accumulates the supplied pointer for nested failures"() {
+  def "typed engine rejects explicit null for a primitive payload"() {
     given:
-    def binder = new StructuredValueBinder(mapper())
-    def target = mapper().typeFactory.constructParametricType(PatchPresence, AddressPatch)
+    def target = mapper.typeFactory.constructParametricType(PatchPresence, Integer.TYPE)
 
     when:
-    binder.typedMemberValue([bogus: "x"], target, META, AddressPatch)
+    binder.typedMemberValue(null, target, META, Object, Scope.META)
+
+    then:
+    def ex = thrown(JsonApiMappingException)
+    ex.diagnostic() == MappingDiagnostic.UNSUPPORTED_ATTRIBUTE_VALUE
+    ex.location() == META
+  }
+
+  def "typed engine accumulates the supplied pointer for nested failures"() {
+    given:
+    def target = mapper.typeFactory.constructParametricType(PatchPresence, AddressPatch)
+
+    when:
+    binder.typedMemberValue([bogus: "x"], target, META, AddressPatch, Scope.META)
 
     then:
     def ex = thrown(JsonApiMappingException)
@@ -86,12 +101,11 @@ class StructuredValueBinderSpec extends Specification {
 
   def "typed engine rejects a mixed shape at a non-attribute pointer"() {
     given:
-    def binder = new StructuredValueBinder(mapper())
-    def target = mapper().typeFactory.constructParametricType(
+    def target = mapper.typeFactory.constructParametricType(
         PatchPresence, MixedAddressPatch)
 
     when:
-    binder.typedMemberValue([street: "S", city: "C"], target, META, AddressPatch)
+    binder.typedMemberValue([street: "S", city: "C"], target, META, AddressPatch, Scope.META)
 
     then:
     def ex = thrown(JsonApiMappingException)
@@ -101,24 +115,18 @@ class StructuredValueBinderSpec extends Specification {
 
   def "typed engine defers atomic conversion against a presence-aware shape"() {
     given:
-    def binder = new StructuredValueBinder(mapper())
-    def target = mapper().typeFactory.constructParametricType(PatchPresence, AddressPatch)
+    def target = mapper.typeFactory.constructParametricType(PatchPresence, AddressPatch)
 
     expect:
-    binder.typedMemberValue("not-an-object", target, META, AddressPatch) == "not-an-object"
+    binder.typedMemberValue("not-an-object", target, META, AddressPatch, Scope.META) == "not-an-object"
   }
 
   def "low-level engine binds an ordinary domain bean from a non-attribute pointer"() {
     given:
-    def binder = new StructuredValueBinder(JsonMapper.builder().build())
-    def declared = JsonMapper.builder().build().constructType(Address)
-
-    expect:
-    binder.lowLevelKind(declared, [street: "S"], null, null, META, Address) ==
-    StructuredPatchBinder.LowLevelKind.RECURSE
+    def declared = mapper.constructType(Address)
 
     when:
-    def patch = binder.bindLowLevelStructured([street: "S"], declared, META, Address)
+    def patch = binder.bindCommandValue([street: "S"], declared, false, META, Address)
 
     then:
     patch == new StructuredPatch(
@@ -129,16 +137,10 @@ class StructuredValueBinderSpec extends Specification {
 
   def "low-level engine reports nested failures at the supplied pointer"() {
     given:
-    def binder = new StructuredValueBinder(JsonMapper.builder().build())
-    def dimensions = JsonMapper.builder().build()
-        .constructType(Dimensions)
-
-    expect:
-    binder.lowLevelKind(dimensions, [width: null], null, null, META, Dimensions) ==
-    StructuredPatchBinder.LowLevelKind.RECURSE
+    def dimensions = mapper.constructType(Dimensions)
 
     when:
-    binder.bindLowLevelStructured([width: null], dimensions, META, Dimensions)
+    binder.bindCommandValue([width: null], dimensions, false, META, Dimensions)
 
     then:
     def ex = thrown(JsonApiMappingException)
@@ -148,13 +150,11 @@ class StructuredValueBinderSpec extends Specification {
 
   def "low-level engine applies property-scoped @JsonDeserialize from a non-attribute pointer"() {
     given:
-    def binder = new StructuredValueBinder(JsonMapper.builder().build())
-    def declared = JsonMapper.builder().build()
-        .constructType(AddressWithLoudNote)
+    def declared = mapper.constructType(AddressWithLoudNote)
 
     when: // the same location-neutral machinery a structured meta mapping would reuse
-    def patch = binder.bindLowLevelStructured(
-        [note: "n"], declared, META, AddressWithLoudNote)
+    def patch = binder.bindCommandValue(
+        [note: "n"], declared, false, META, AddressWithLoudNote)
 
     then: // the property-scoped UpperCaseStringDeserializer runs, producing "N" not "n"
     patch == new StructuredPatch(
@@ -165,14 +165,13 @@ class StructuredValueBinderSpec extends Specification {
 
   def "low-level engine keeps a setter-customized bean-valued member atomic from a non-attribute pointer"() {
     given:
-    def binder = new StructuredValueBinder(JsonMapper.builder().build())
-    def declared = JsonMapper.builder().build()
-        .constructType(OuterWithSetterCustomDetails)
+    def declared = mapper.constructType(OuterWithSetterCustomDetails)
 
     when: // the details setter's @JsonDeserialize must make it atomic, not a recursed StructuredPatch
-    def patch = binder.bindLowLevelStructured(
+    def patch = binder.bindCommandValue(
         [details: [name: "x"]],
         declared,
+        false,
         META,
         OuterWithSetterCustomDetails)
 
@@ -189,16 +188,15 @@ class StructuredValueBinderSpec extends Specification {
 
   def "low-level engine detects setter-level @JsonDeserialize(as=...) via the real property type"() {
     given:
-    def binder = new StructuredValueBinder(JsonMapper.builder().build())
-    def declared = JsonMapper.builder().build()
-        .constructType(OuterWithSetterAsProfile)
+    def declared = mapper.constructType(OuterWithSetterAsProfile)
 
     when: // the profile setter's @JsonDeserialize(as=...) refinement is detected through the
     // resolved property type (a setter AnnotatedMethod.getType() is void, which would make the
     // refinement check throw); the member stays Atomic with the refined deserializer applied
-    def patch = binder.bindLowLevelStructured(
+    def patch = binder.bindCommandValue(
         [profile: [name: "N", email: "E"]],
         declared,
+        false,
         META,
         OuterWithSetterAsProfile)
 
@@ -215,13 +213,11 @@ class StructuredValueBinderSpec extends Specification {
 
   def "low-level engine routes nested explicit null through the property null provider"() {
     given:
-    def binder = new StructuredValueBinder(JsonMapper.builder().build())
-    def declared = JsonMapper.builder().build()
-        .constructType(OuterWithNullEmptyCity)
+    def declared = mapper.constructType(OuterWithNullEmptyCity)
 
     when: // the city setter's @JsonSetter(nulls = Nulls.AS_EMPTY) null provider yields "" for null
-    def patch = binder.bindLowLevelStructured(
-        [city: null], declared, META, OuterWithNullEmptyCity)
+    def patch = binder.bindCommandValue(
+        [city: null], declared, false, META, OuterWithNullEmptyCity)
 
     then: // not the root String deserializer's null value (null)
     patch == new StructuredPatch(
@@ -233,14 +229,13 @@ class StructuredValueBinderSpec extends Specification {
 
   def "low-level engine preserves a property-level TypeDeserializer for a polymorphic nested member"() {
     given:
-    def binder = new StructuredValueBinder(JsonMapper.builder().build())
-    def declared = JsonMapper.builder().build()
-        .constructType(OuterWithTypedContact)
+    def declared = mapper.constructType(OuterWithTypedContact)
 
     when: // the polymorphic contact converts through the property's TypeDeserializer path
-    def patch = binder.bindLowLevelStructured(
+    def patch = binder.bindCommandValue(
         [contact: [kind: "email", email: "a@b.c"]],
         declared,
+        false,
         META,
         OuterWithTypedContact)
 

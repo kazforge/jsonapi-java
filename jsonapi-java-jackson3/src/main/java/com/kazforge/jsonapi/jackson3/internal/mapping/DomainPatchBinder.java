@@ -23,10 +23,11 @@ public final class DomainPatchBinder {
       Map<Class<?>, RelationshipLinkageMapper> linkageMappers) {
     this.cache = Objects.requireNonNull(cache, "cache");
     this.wholeMetaTarget = new WholeMetaTarget(mapper);
+    var converter = new PatchMemberConverter(mapper, identifierConverter);
     this.binder =
         new PatchCommandBinder(
-            new PatchMemberConverter(mapper, identifierConverter),
-            new StructuredValueBinder(mapper),
+            converter,
+            new StructuredPatchBinder(new StructuredPatchShapes(mapper), converter),
             new RelationshipLinkageBinder(mapper, Map.copyOf(linkageMappers), null));
   }
 

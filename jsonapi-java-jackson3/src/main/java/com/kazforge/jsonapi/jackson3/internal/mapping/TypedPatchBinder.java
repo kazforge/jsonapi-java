@@ -10,7 +10,7 @@ import com.kazforge.jsonapi.core.model.ResourceObject;
 import com.kazforge.jsonapi.diagnostic.JsonApiMappingException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.diagnostic.MappingLocation;
-import com.kazforge.jsonapi.jackson3.internal.mapping.TypedMemberValueBinder.Scope;
+import com.kazforge.jsonapi.jackson3.internal.mapping.StructuredPatchBinder.Scope;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,12 +28,12 @@ final class TypedPatchBinder {
       MappingLocation.of(JsonApiMembers.RELATIONSHIPS);
 
   private final PatchMemberConverter converter;
-  private final StructuredValueBinder structured;
+  private final StructuredPatchBinder structured;
   private final RelationshipLinkageBinder linkageBinder;
 
   TypedPatchBinder(
       PatchMemberConverter converter,
-      StructuredValueBinder structured,
+      StructuredPatchBinder structured,
       RelationshipLinkageBinder linkageBinder) {
     this.converter = converter;
     this.structured = structured;
@@ -83,7 +83,7 @@ final class TypedPatchBinder {
     Scope scope =
         mapping.attributes().stream()
                 .filter(mapping::patchBindable)
-                .allMatch(property -> structured.isPatchPresence(property.type()))
+                .allMatch(property -> WrapperCustomization.isPatchPresence(property.type()))
             ? Scope.WRAPPED_ATTRIBUTES
             : Scope.CHECK_REPLACEMENTS;
     for (ReadMappingProperty property : mapping.attributes()) {
@@ -102,8 +102,8 @@ final class TypedPatchBinder {
               : null;
       properties.put(
           property.externalName(),
-          structured.isPatchPresence(property.type())
-              ? structured.marker(property.type(), present, value)
+          WrapperCustomization.isPatchPresence(property.type())
+              ? new PresenceMarker(property.type(), present, value)
               : value);
     }
   }
@@ -132,9 +132,9 @@ final class TypedPatchBinder {
       Object value =
           data == null
               ? null
-              : linkageBinder.bind(property, structured.patchPresenceInner(property.type()), data);
+              : linkageBinder.bind(property, property.type().containedType(0), data);
       properties.put(
-          property.externalName(), structured.marker(property.type(), data != null, value));
+          property.externalName(), new PresenceMarker(property.type(), data != null, value));
     }
   }
 
@@ -207,9 +207,13 @@ final class TypedPatchBinder {
         meta == null
             ? null
             : structured.typedMemberValue(
-                meta.members(), property.type(), ResolvedTypeSupport.location(property), rawType);
+                meta.members(),
+                property.type(),
+                ResolvedTypeSupport.location(property),
+                rawType,
+                Scope.META);
     properties.put(
-        property.externalName(), structured.marker(property.type(), meta != null, value));
+        property.externalName(), new PresenceMarker(property.type(), meta != null, value));
   }
 
   private static void requireKnownMembers(

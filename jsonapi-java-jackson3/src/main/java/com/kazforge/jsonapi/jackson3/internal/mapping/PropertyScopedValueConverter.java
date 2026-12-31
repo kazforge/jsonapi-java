@@ -28,14 +28,10 @@ import tools.jackson.databind.util.TokenBuffer;
 /**
  * Location-neutral property-scoped Jackson conversion authority for one member value.
  *
- * <p>Shared by {@link DomainResourceWriter} (ordinary mapped writes), {@link PatchMemberConverter}
- * (top-level attributes and identifiers), and {@link StructuredValueBinder} (low-level nested
- * atomic members) so the locations cannot silently drift on which configured Jackson authority
- * applies to a supplied member. It has no {@link ResourceMapping} / {@link MappingProperty} /
- * {@code @JsonApiAttribute} / {@link com.kazforge.jsonapi.patch.PatchChange} / location dependency:
- * callers supply the containing bean's {@link JavaType}, the member's Jackson-resolved wire name,
- * the conversion-target {@link JavaType}, and the raw wire value, so structured JSON:API {@code
- * meta} mapping can reuse the same machinery at its own location.
+ * <p>{@link DomainResourceWriter} and {@link PatchMemberConverter} use the same configured property
+ * metadata for mapped writes, identifiers, attributes, and nested atomic changes. Callers supply
+ * the containing bean type, Jackson wire name, declared and target types, and raw value. They own
+ * the diagnostic location.
  *
  * <p>The member's fully-contextualized property is resolved from the containing bean's {@link
  * BeanDeserializerBase} (the same {@link SettableBeanProperty} Jackson would use during normal

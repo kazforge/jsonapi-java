@@ -1,17 +1,23 @@
 package com.kazforge.jsonapi.jackson3.internal.mapping;
 
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.JavaType;
 
-/**
- * Presence state placed into a synthetic property map by an adapter's typed PATCH binder.
- *
- * <p>The {@code present} boolean is primitive, so caller inclusion settings cannot drop it. The
- * JSON-compatible inner value rides in {@code value}; each adapter's contextual {@code
- * PatchPresence} deserializer performs the major-specific conversion.
- */
+/** Prepared input for the contextual PATCH deserializer during DTO construction. */
 record PresenceMarker(boolean present, @Nullable Object value, @Nullable Conversion conversion) {
   PresenceMarker(boolean present, @Nullable Object value) {
     this(present, value, null);
+  }
+
+  PresenceMarker(JavaType type, boolean present, @Nullable Object value) {
+    this(present, value, PresenceWrapper.marked(type) ? new Conversion() : null);
+  }
+
+  /** A read-only omission has no conversion. Prepared application wrappers must prove theirs. */
+  boolean matchesBoundState(PresenceMarker state) {
+    return conversion == null
+        ? !present && equals(state)
+        : state.present() == present && conversion.matches(state.value());
   }
 
   // Operation-local proof of the payload state after Jackson conversion, before application
@@ -25,12 +31,6 @@ record PresenceMarker(boolean present, @Nullable Object value, @Nullable Convers
 
     boolean matches(@Nullable Object payload) {
       return Boolean.valueOf(payload != null).equals(nonNull);
-    }
-  }
-
-  interface Factory<T> {
-    default PresenceMarker marker(T type, boolean present, @Nullable Object value) {
-      return new PresenceMarker(present, value);
     }
   }
 }

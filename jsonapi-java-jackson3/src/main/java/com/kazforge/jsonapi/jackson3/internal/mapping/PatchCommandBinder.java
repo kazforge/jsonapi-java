@@ -29,12 +29,12 @@ final class PatchCommandBinder {
   private static final MappingLocation ID_LOCATION = MappingLocation.of(JsonApiMembers.ID);
 
   private final PatchMemberConverter converter;
-  private final StructuredValueBinder structured;
+  private final StructuredPatchBinder structured;
   private final RelationshipLinkageBinder linkageBinder;
 
   PatchCommandBinder(
       PatchMemberConverter converter,
-      StructuredValueBinder structured,
+      StructuredPatchBinder structured,
       RelationshipLinkageBinder linkageBinder) {
     this.converter = converter;
     this.structured = structured;
@@ -161,16 +161,9 @@ final class PatchCommandBinder {
     if (attribute && rawValue == null) {
       return converter.convertAttribute(property, null, declaredType, rawType, beanType, location);
     }
-    StructuredPatchBinder.LowLevelKind kind =
-        structured.lowLevelKind(
-            declaredType,
-            rawValue,
-            property.serializationMember(),
-            property.definition().getMutator(),
-            location,
-            rawType);
-    if (kind == StructuredPatchBinder.LowLevelKind.RECURSE) {
-      return structured.bindLowLevelStructured(rawValue, declaredType, location, rawType);
+    var nested = structured.bindCommandValue(rawValue, property, location, rawType);
+    if (nested != null) {
+      return nested;
     }
     JavaType targetType = PatchMemberConverter.unwrapPatchPresence(declaredType);
     return attribute

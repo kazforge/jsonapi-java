@@ -24,6 +24,7 @@ import com.kazforge.jsonapi.jackson3.StructuredRecursionFixtures.ExtendedProfile
 import com.kazforge.jsonapi.jackson3.StructuredRecursionFixtures.OuterWithCreatorCustomDetails
 import com.kazforge.jsonapi.jackson3.StructuredRecursionFixtures.OuterWithSetterAsProfile
 import com.kazforge.jsonapi.jackson3.StructuredRecursionFixtures.OuterWithSetterCustomDetails
+import com.kazforge.jsonapi.fixtures.domainpatch.AddressPatch
 import com.kazforge.jsonapi.fixtures.domainpatch.AddressWithContainersPatch
 import com.kazforge.jsonapi.fixtures.domainpatch.ArticleWithAddressPatch
 import com.kazforge.jsonapi.fixtures.domainpatch.ArticleWithBox
@@ -123,11 +124,33 @@ class PatchStructuredBindingSpec extends Specification {
     ]
   }
 
+  def "structured PATCH unwraps nested optionals and keeps escaped diagnostics"() {
+    given:
+    def reader = JsonApiJackson3.patchDtoReader(JsonMapper.builder().build())
+    def json = '{"data":{"type":"articles","id":"1","attributes":{"address":{"street":"S"}}}}'
+
+    expect:
+    reader.readValue(json, OptionalAddressPatchDto).address == PatchPresence.present(
+        Optional.of(Optional.of(new AddressPatch(PatchPresence.present("S"), PatchPresence.omitted()))))
+
+    when:
+    reader.readValue(json.replace("street", "bad~/name"), OptionalAddressPatchDto)
+
+    then:
+    def ex = thrown(JsonApiMappingException)
+    ex.diagnostic() == MappingDiagnostic.UNKNOWN_PATCH_MEMBER
+    ex.propertyPath() == "/attributes/address/bad~0~1name"
+  }
+
   def "wrapper-level @JsonDeserialize on a nested presence-aware member is rejected lazily"() {
     given:
     def reader = JsonApiJackson3.patchDtoReader(JsonMapper.builder().build())
     def json =
         '{"data":{"type":"articles","id":"1","attributes":{"address":{"street":"S","city":"C"}}}}'
+
+    expect:
+    reader.readValue('{"data":{"type":"articles","id":"1"}}', WrapperCustomizedAddressPatchDto).address ==
+        PatchPresence.omitted()
 
     when:
     reader.readValue(json, WrapperCustomizedAddressPatchDto)
@@ -439,6 +462,12 @@ class PatchStructuredBindingSpec extends Specification {
     def ex = thrown(JsonApiMappingException)
     ex.diagnostic() == MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE
     ex.propertyPath() == "/attributes/address/city"
+  }
+
+  @JsonApiResource(type = "articles")
+  static class OptionalAddressPatchDto {
+    @JsonApiId String id
+    @JsonApiAttribute PatchPresence<Optional<Optional<AddressPatch>>> address
   }
 
   @JsonApiResource(type = "articles")

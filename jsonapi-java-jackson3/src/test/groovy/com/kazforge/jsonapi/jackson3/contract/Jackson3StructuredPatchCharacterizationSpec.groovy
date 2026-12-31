@@ -67,13 +67,13 @@ class Jackson3StructuredPatchCharacterizationSpec extends Specification {
     wholeNull.address() == PatchPresence.present(null)
   }
 
-  def "projects low-level structured attribute omission, explicit null, and supplied empty object"() {
+  def "projects supplied low-level members in declaration order and distinguishes null from empty"() {
     when:
     def omitted = api().patches().readCommand('{"data":{"type":"articles","id":"1"}}', ArticleWithOptionalAddress)
     def partial = api().patches().readCommand(
         '{"data":{"type":"articles","id":"1","attributes":{"address":{"street":"S"}}}}', ArticleWithOptionalAddress)
     def explicitNull = api().patches().readCommand(
-        '{"data":{"type":"articles","id":"1","attributes":{"address":{"street":"S","city":null}}}}',
+        '{"data":{"type":"articles","id":"1","attributes":{"address":{"city":null,"street":"S"}}}}',
         ArticleWithOptionalAddress)
     def empty = api().patches().readCommand(
         '{"data":{"type":"articles","id":"1","attributes":{"address":{}}}}', ArticleWithOptionalAddress)

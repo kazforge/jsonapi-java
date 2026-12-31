@@ -25,7 +25,8 @@ public final class DomainPatchDtoBinder {
 
   private final JsonMapper mapper;
   private final MappingDefinitionCache cache;
-  private final StructuredValueBinder structuredBinder;
+  private final StructuredPatchShapes shapes;
+  private final PatchPresenceVerifier verifier;
   private final WholeMetaTarget wholeMetaTarget;
   private final TypedPatchBinder binder;
   private final Map<Class<?>, RelationshipLinkageMapper> linkageMappers;
@@ -41,12 +42,13 @@ public final class DomainPatchDtoBinder {
     this.linkageMappers = Map.copyOf(linkageMappers);
     this.references = new ResourceReferenceReader(mapper, cache, identifierConverter);
     var converter = new PatchMemberConverter(mapper, identifierConverter);
-    this.structuredBinder = new StructuredValueBinder(mapper);
+    this.shapes = new StructuredPatchShapes(mapper);
+    this.verifier = new PatchPresenceVerifier(mapper, shapes);
     this.wholeMetaTarget = new WholeMetaTarget(mapper);
     this.binder =
         new TypedPatchBinder(
             converter,
-            structuredBinder,
+            new StructuredPatchBinder(shapes, converter),
             new RelationshipLinkageBinder(mapper, this.linkageMappers, references));
   }
 
@@ -64,7 +66,7 @@ public final class DomainPatchDtoBinder {
     Objects.requireNonNull(resultType, "resultType");
     ReadResourceMapping mapping = resolve(targetType, resource);
     T dto = resultType.cast(bind(resource, targetType, mapping));
-    return new BindingSources(mapper, linkageMappers, references, structuredBinder)
+    return new BindingSources(mapper, linkageMappers, references, shapes)
         .read(dto, resource, mapping, targetType);
   }
 
@@ -98,10 +100,7 @@ public final class DomainPatchDtoBinder {
       }
       var shape =
           RelationshipLinkageSupport.readRelationshipShape(
-              structuredBinder.patchPresenceInner(relationship.type()),
-              relationship,
-              linkageMappers,
-              references);
+              relationship.type().containedType(0), relationship, linkageMappers, references);
       if (!(shape
           instanceof
           ReadRelationshipShape.Reference(
@@ -125,15 +124,15 @@ public final class DomainPatchDtoBinder {
                 identifier.logicalName(), identifier.type().getRawClass())));
   }
 
-  private List<ResourceDescription.Attribute> describeAttributes(ReadResourceMapping mapping) {
+  private static List<ResourceDescription.Attribute> describeAttributes(
+      ReadResourceMapping mapping) {
     var attributes = new ArrayList<ResourceDescription.Attribute>();
     for (var attribute : mapping.attributes()) {
       if (!mapping.patchBindable(attribute)) {
         continue;
       }
       boolean wrapped = WrapperCustomization.isPatchPresence(attribute.type());
-      var payload =
-          wrapped ? structuredBinder.patchPresenceInner(attribute.type()) : attribute.type();
+      var payload = wrapped ? attribute.type().containedType(0) : attribute.type();
       attributes.add(
           new ResourceDescription.Attribute(
               attribute.jsonapiName(),
@@ -142,7 +141,7 @@ public final class DomainPatchDtoBinder {
               wrapped
                   ? ResourceDescription.Omission.TRACKED
                   : ResourceDescription.Omission.JAVA_NULL,
-              structuredBinder.acceptsNull(attribute.type())
+              StructuredPatchBinder.acceptsNull(attribute.type())
                   ? ResourceDescription.ExplicitNull.ACCEPTED
                   : ResourceDescription.ExplicitNull.REJECTED));
     }
@@ -245,7 +244,8 @@ public final class DomainPatchDtoBinder {
     for (ReadMappingProperty property : mapping.attributes()) {
       if (WrapperCustomization.isPatchPresence(property.type())) {
         validatePatchableProperty(property, rawType);
-      } else if (customized(property) || !structuredBinder.ordinaryReference(property.type())) {
+      } else if (customized(property)
+          || !StructuredPatchBinder.ordinaryReference(property.type())) {
         throw new JsonApiMappingException(
             MappingDiagnostic.INVALID_PATCH_PROPERTY_TYPE,
             rawType,
@@ -316,7 +316,7 @@ public final class DomainPatchDtoBinder {
               targetType,
               rawType,
               (failure, ignored) ->
-                  structuredBinder.translateConstructionPath(
+                  shapes.translateConstructionPath(
                       BeanConstruction.pathNames(failure), constructionStarts(mapping)),
               mapping.creatorPropertyNames());
       mapping.forEachPatchProperty(property -> {
@@ -329,7 +329,7 @@ public final class DomainPatchDtoBinder {
         Object input =
             bindable ? properties.get(property.externalName()) : new PresenceMarker(false, null);
         if (input instanceof PresenceMarker || attribute) {
-          structuredBinder.verifyMember(dto, property, input, rawType);
+          verifier.verifyMember(dto, property, input, rawType);
         }
       });
       return dto;
