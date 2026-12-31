@@ -13,7 +13,6 @@ import com.kazforge.jsonapi.mapping.ResourceTypeRegistry;
 import java.io.InputStream;
 import java.util.Map;
 import tools.jackson.core.JsonParser;
-import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -46,8 +45,8 @@ import tools.jackson.databind.json.JsonMapper;
 public final class JsonApiDomainDocumentReader {
 
   private final JsonApiDocumentReader documentReader;
-  private final TypedEnvelopeBinder<JavaType> envelopeBinder;
-  private final JsonApiDomainDocument.MetaConverter metaConverter;
+  private final TypedEnvelopeBinder envelopeBinder;
+  private final JsonMapper binderMapper;
 
   JsonApiDomainDocumentReader(
       JsonMapper base,
@@ -56,20 +55,13 @@ public final class JsonApiDomainDocumentReader {
       IdentifierConverter identifierConverter,
       Map<Class<?>, RelationshipLinkageMapper> linkageMappers) {
     this.documentReader = new JsonApiDocumentReader(base, context);
-    JsonMapper binderMapper = JsonApiJackson3Assembly.resourceBindingMapper(base);
+    this.binderMapper = JsonApiJackson3Assembly.resourceBindingMapper(base);
     MappingDefinitionCache metadataAuthority = new MappingDefinitionCache(binderMapper);
     DomainResourceBinder binder =
         new DomainResourceBinder(
             binderMapper, identifierConverter, metadataAuthority, linkageMappers);
     this.envelopeBinder =
-        new TypedEnvelopeBinder<>(
-            registry,
-            TypedEnvelopeBinder.backend(
-                binderMapper::constructType,
-                JavaType::getRawClass,
-                metadataAuthority::requireResourceTypeName,
-                binder::fromResource));
-    this.metaConverter = new BinderMetaConverter(binderMapper);
+        new TypedEnvelopeBinder(registry, binderMapper, metadataAuthority, binder);
   }
 
   /** Decodes, validates, and binds the JSON:API document in the given string. */
@@ -102,6 +94,6 @@ public final class JsonApiDomainDocumentReader {
    * Binds an already-validated document into a domain envelope; never re-parses or re-validates.
    */
   public JsonApiDomainDocument fromDocument(JsonApiDocument document) {
-    return new JsonApiDomainDocument(envelopeBinder.bind(document), metaConverter);
+    return new JsonApiDomainDocument(envelopeBinder.bind(document), binderMapper);
   }
 }
