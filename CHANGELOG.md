@@ -5,6 +5,18 @@ Consumer-visible changes for the unified release train shared by the
 [ADR-014](docs/adr/014-unified-release-train.md); release-please maintains future
 entries. Tags are named `v<version>`.
 
+## [1.3.1](https://github.com/kazforge/jsonapi-java/compare/v1.3.0...v1.3.1) (2027-01-01)
+
+### Bug Fixes
+
+* Reject supplied read-only PATCH relationships and metadata instead of silently ignoring them ([150107d](https://github.com/kazforge/jsonapi-java/commit/150107d299be4f2f1ab70190fb612d96168c45a9)).
+* Distinguish invalid PATCH DTO declarations (`NON_DESERIALIZABLE_PATCH_DECLARATION`) from rejected client input (`NON_DESERIALIZABLE_PROPERTY`), enabling more precise error handling.
+
+### Performance Improvements
+
+* Validate include paths in linear time ([9c3d109](https://github.com/kazforge/jsonapi-java/commit/9c3d1092eea9ccc83f4d7ccbd4b78f8909ca4dcc)).
+* Reduce allocation overhead across resource mapping and redundant work in PATCH binding. In a JMH benchmark with 1,000 resources, read allocations decreased by approximately 22%, write allocations by 26%, and write time by 25% compared to 1.3.0.
+
 ## [1.3.0](https://github.com/kazforge/jsonapi-java/compare/v1.2.0...v1.3.0) (2026-12-28)
 
 
