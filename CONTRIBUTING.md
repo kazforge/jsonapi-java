@@ -24,22 +24,15 @@ Use `fix` for Renovate vulnerability-alert updates so they trigger a patch relea
 
 ## Dependency verification
 
-Keep checksum verification enabled. For dependency updates, include any required changes to
-[`gradle/verification-metadata.xml`](gradle/verification-metadata.xml). When new checksums are needed,
-run both commands to cover the default build and the current Jackson version:
+For dependency or wrapper updates, run the same refresh as Renovate:
 
 ```bash
-./gradlew --refresh-dependencies --write-verification-metadata sha256 clean spotlessCheck build cyclonedxBom
-./gradlew --write-verification-metadata sha256 :jsonapi-java-jackson3:test -PjacksonTestVersion=current
+sh gradle/refresh-verification-metadata.sh
 ```
 
-Gradle updates the existing file in place. If you regenerate it from scratch to remove stale entries,
-save and restore the entries these commands do not generate:
-
-- The `*-sources.jar` and `*-javadoc.jar` trust rules and the manual checksums used by IntelliJ
-  for the Gradle source ZIP and bundled Groovy DSL metadata.
-- The `github-dependency-graph-gradle-plugin` checksums. The [dependency graph job](.github/workflows/dependency-graph.yml)
-  supplies this plugin at runtime.
-
-Review the metadata diff, update manual checksums if their versions changed, and verify removals
-with a fresh Gradle cache.
+The refresh updates [`gradle/verification-metadata.xml`](gradle/verification-metadata.xml)
+in place for the default and current Jackson graphs, including IDE sources and Javadoc.
+It pins the Gradle source ZIP using Gradle's published checksum. Review new checksums
+against publisher evidence when available and investigate any alternate checksum.
+Preserve the IntelliJ Groovy DSL metadata and the
+[dependency graph job](.github/workflows/dependency-graph.yml) plugin checksums.

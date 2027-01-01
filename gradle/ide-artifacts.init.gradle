@@ -1,0 +1,36 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.tasks.SourceSetContainer
+import org.gradle.internal.resolve.ArtifactNotFoundException
+
+// Applied only when refreshing or checking IDE attachment checksums.
+gradle.projectsEvaluated {
+    gradle.rootProject.allprojects { project ->
+        def classpaths = [project.buildscript.configurations.getByName('classpath')]
+        project.extensions.findByType(SourceSetContainer)?.each { sourceSet ->
+            classpaths.add(project.configurations.getByName(sourceSet.compileClasspathConfigurationName))
+            classpaths.add(project.configurations.getByName(sourceSet.runtimeClasspathConfigurationName))
+        }
+        classpaths.each { classpath ->
+            [DocsType.SOURCES, DocsType.JAVADOC].each { docsType ->
+                def attachments = classpath.incoming.artifactView {
+                    withVariantReselection()
+                    lenient = true
+                    componentFilter { it instanceof ModuleComponentIdentifier }
+                    attributes {
+                        attribute(Usage.USAGE_ATTRIBUTE, project.objects.named(Usage, Usage.JAVA_RUNTIME))
+                        attribute(Category.CATEGORY_ATTRIBUTE, project.objects.named(Category, Category.DOCUMENTATION))
+                        attribute(Bundling.BUNDLING_ATTRIBUTE, project.objects.named(Bundling, Bundling.EXTERNAL))
+                        attribute(DocsType.DOCS_TYPE_ATTRIBUTE, project.objects.named(DocsType, docsType))
+                    }
+                }.artifacts
+                // Some Maven modules publish no attachment. A failed download or verification is an error.
+                attachments.failures.each { failure ->
+                    if (!(failure instanceof ArtifactNotFoundException) &&
+                        !(failure.cause instanceof ArtifactNotFoundException)) {
+                        throw failure
+                    }
+                }
+            }
+        }
+    }
+}

@@ -39,13 +39,11 @@
       "allowedVersions": "/^3\\./"
     },
     {
-      "description": "Regenerate Gradle verification metadata for both the default dependency graph and the Jackson current compatibility test graph.",
-      "matchManagers": ["gradle"],
+      "description": "Refresh build and IDE verification metadata for dependency and wrapper updates.",
+      "matchManagers": ["gradle", "gradle-wrapper"],
       "postUpgradeTasks": {
-        "commands": [
-          "./gradlew --refresh-dependencies --write-verification-metadata sha256 clean spotlessCheck build cyclonedxBom",
-          "./gradlew --refresh-dependencies --write-verification-metadata sha256 :jsonapi-java-jackson3:dependencies --configuration testRuntimeClasspath -PjacksonTestVersion=current"
-        ],
+        "commands": ["sh gradle/refresh-verification-metadata.sh"],
+        "installTools": {"java": "21"},
         "fileFilters": ["gradle/verification-metadata.xml"],
         "executionMode": "branch"
       }
