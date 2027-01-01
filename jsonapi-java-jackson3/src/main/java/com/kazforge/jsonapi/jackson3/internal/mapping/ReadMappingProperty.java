@@ -11,9 +11,9 @@ import tools.jackson.databind.introspect.AnnotatedMember;
 import tools.jackson.databind.introspect.BeanPropertyDefinition;
 
 /**
- * The effective Jackson deserialization property supplies the bindable type. A serialization-only
- * declaration stays in the read mapping so a supplied value can fail with {@link
- * MappingDiagnostic#NON_DESERIALIZABLE_PROPERTY} at its wire location.
+ * The type used for binding comes from Jackson's deserializer. The read mapping also keeps
+ * serialization-only declarations so it can report {@link
+ * MappingDiagnostic#NON_DESERIALIZABLE_PROPERTY} at the wire location if the input supplies one.
  */
 record ReadMappingProperty(
     BeanPropertyDefinition definition,

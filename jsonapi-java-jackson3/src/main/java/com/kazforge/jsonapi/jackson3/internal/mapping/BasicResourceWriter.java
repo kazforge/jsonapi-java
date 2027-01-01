@@ -31,8 +31,9 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
 
 /**
- * Builds a resource before decoration. Each selected relationship's linkage and meta complete
- * before the next relationship is read. Resource meta runs last, regardless of the fieldset.
+ * Maps the resource before link decoration. For each selected relationship, the writer maps the
+ * linkage and then the relationship meta before reading the next relationship. It maps resource
+ * meta last, regardless of the fieldset.
  */
 final class BasicResourceWriter {
 
@@ -42,7 +43,7 @@ final class BasicResourceWriter {
     this.writer = writer;
   }
 
-  /** Validate in request order before reading even the identifier. */
+  /** Check fields in request order before reading any resource properties. */
   static @Nullable List<String> validatedFields(
       ResourceMapping mapping, Class<?> ownerClass, EffectiveRepresentation representation) {
     List<String> fields = representation.fieldsFor(mapping.resourceType());
@@ -266,8 +267,8 @@ final class BasicResourceWriter {
   }
 
   /**
-   * A wrapper requires one identifier even without meta. Null or collection linkage fails at the
-   * occurrence's identifier-meta location.
+   * Each {@code RelationshipLinkage} must map to a single identifier, even when it has no meta.
+   * Null or collection linkage is reported at the wrapper's identifier-meta location.
    */
   private ResourceIdentifier requireWrapperSingleIdentifier(
       Object resource,
@@ -294,8 +295,9 @@ final class BasicResourceWriter {
   }
 
   /**
-   * Suppressed meta leaves the identifier's meta intact. Emitted null clears it; an emitted object
-   * replaces it. Invalid output and conversion failures report the occurrence's meta location.
+   * If Jackson omits the wrapper's meta, the identifier keeps its existing meta. If Jackson emits
+   * null, it clears the meta. An emitted object replaces it. Conversion failures and invalid output
+   * are reported at the identifier's meta location.
    */
   private ResourceIdentifier overlayIdentifierMeta(
       Object resource,
@@ -350,7 +352,7 @@ final class BasicResourceWriter {
     };
   }
 
-  /** Inclusion has no wire location here; resource writes supply the linkage pointer. */
+  /** Resource writes supply a linkage pointer. Include traversal has no wire location here. */
   private static JsonApiMappingException unsupportedToManyValue(
       Object value, @Nullable MappingLocation relationshipLocation) {
     String message =
@@ -500,8 +502,9 @@ final class BasicResourceWriter {
   }
 
   /**
-   * Omit absent or suppressed whole meta. Emitted null is invalid here, like any other non-object
-   * output. Conversion and validation failures use the supplied meta location.
+   * Resource and relationship meta are omitted when absent or suppressed by Jackson. If Jackson
+   * emits a value, it must be a JSON object; emitted null is invalid. Conversion and validation
+   * failures are reported at the meta location.
    */
   private @Nullable Meta buildWholeMeta(
       Object resource,
@@ -564,7 +567,7 @@ final class BasicResourceWriter {
     return converted == null ? "null" : converted.getClass().getName();
   }
 
-  /** Report unexpected non-string keys at the meta location before Core validates the object. */
+  /** Non-string keys are mapping errors at the meta location. */
   private static Map<String, Object> castMembers(
       Map<?, ?> map, Object resource, MappingLocation metaLocation) {
     Map<String, Object> members = new LinkedHashMap<>();

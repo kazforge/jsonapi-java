@@ -18,9 +18,12 @@ import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Builds Jackson input in diagnostic order: id and lid independently, then attributes,
- * relationships, resource meta, and relationship meta. Absent members stay absent and explicit
- * nulls stay present. Only supplied, bindable linkage reaches {@link RelationshipLinkageBinder}.
+ * Prepares the property map Jackson uses to construct the DTO. It leaves out absent members and
+ * keeps explicit nulls.
+ *
+ * <p>The order determines which failure is reported first: {@code id}, {@code lid}, attributes,
+ * relationships, resource meta, then relationship meta. It converts linkage only when the input
+ * supplies {@code data} and the DTO has a property Jackson can bind.
  */
 final class BasicResourceReader {
 
@@ -160,8 +163,9 @@ final class BasicResourceReader {
   }
 
   /**
-   * Keep the same diagnostic for parse and construction failures. Parsing reports the identity
-   * property's raw type; reclassified construction failures report the containing DTO type.
+   * Identifier parsing and DTO construction use the same diagnostic code. A parse failure reports
+   * the identifier property's raw type. If a construction failure is traced to the identifier
+   * property, it reports the DTO type.
    */
   public static JsonApiMappingException identifierConversionFailure(
       Class<?> diagnosticClass, MappingLocation identifierLocation, @Nullable Throwable cause) {

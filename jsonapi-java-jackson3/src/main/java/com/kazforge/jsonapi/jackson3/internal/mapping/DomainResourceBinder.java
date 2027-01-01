@@ -19,9 +19,12 @@ import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Binds validated resources to flat DTOs using linkage alone. It checks type and declared meta
- * targets before {@link BasicResourceReader} reads members. Parsed identifiers still pass through
- * their configured property deserializers during {@link BeanConstruction}.
+ * Binds validated resources to flat DTOs. Relationship properties use linkage from the resource;
+ * the binder never looks up resources in {@code included}.
+ *
+ * <p>The resource type and declared meta targets are checked before any members are bound. Parsed
+ * identifiers still go through their configured Jackson property deserializers when the DTO is
+ * constructed.
  */
 public final class DomainResourceBinder {
 
@@ -70,7 +73,7 @@ public final class DomainResourceBinder {
     return bind(resource, targetType, mapping, CreateIdPolicy.ALLOW);
   }
 
-  /** Captures primary-resource sources from the same binding. */
+  /** Captures source pointers for the primary resource without binding it again. */
   public <T> BoundResource<T> fromCreateResourceWithSources(
       ResourceObject resource, JavaType targetType, Class<T> resultType, CreateIdPolicy idPolicy) {
     Objects.requireNonNull(resource, RESOURCE);

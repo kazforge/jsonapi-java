@@ -52,8 +52,9 @@ public final class CompoundInclusionEngine {
   }
 
   /**
-   * Create requests may traverse primary roots with neither id nor lid without a wire-identity
-   * visit key. Related and included resources still need identity for linkage.
+   * When allowed for a create request, a primary resource with neither {@code id} nor {@code lid}
+   * can be traversed without recording a visit by identity. This exception does not apply to
+   * related or included resources.
    */
   public IncludedResourcesResult collectIncluded(
       List<?> primarySnapshot,

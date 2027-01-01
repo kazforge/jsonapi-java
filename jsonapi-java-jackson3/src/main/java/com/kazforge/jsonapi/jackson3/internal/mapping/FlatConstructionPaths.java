@@ -15,9 +15,10 @@ import tools.jackson.databind.deser.bean.BeanDeserializerBase;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Translates Jackson failure paths for flat reads. The first name must match a bindable resource
- * property by external name. Deeper segments use {@link EffectiveReadShapes} and stop at the last
- * known wire member, so opaque conversions cannot leak Jackson-internal path segments.
+ * Turns Jackson failure paths into JSON:API pointers for flat reads. The first path segment must
+ * match the external name of a property that Jackson can bind. {@link EffectiveReadShapes} supplies
+ * the nested names. The pointer stops at the last known wire member rather than guessing names
+ * inside a custom conversion.
  */
 final class FlatConstructionPaths {
 
@@ -73,8 +74,8 @@ final class FlatConstructionPaths {
   }
 
   /**
-   * Stop at a property-scoped custom deserializer instead of guessing from the declared type.
-   * Parameterized {@code Optional} stays walkable because the path walker unwraps it.
+   * A property-specific deserializer can change the shape, so the declared bean type is not a
+   * fallback. Parameterized {@code Optional} is unwrapped when resolving nested names.
    */
   private static boolean isWalkable(SettableBeanProperty property) {
     return isOptional(property.getType())

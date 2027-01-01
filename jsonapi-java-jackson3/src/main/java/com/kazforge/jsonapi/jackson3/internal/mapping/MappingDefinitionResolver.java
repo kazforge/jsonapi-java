@@ -65,8 +65,9 @@ final class MappingDefinitionResolver {
   }
 
   /**
-   * Builds the read and PATCH mapping. Keep serialization declarations for role annotations and
-   * supplied-member diagnostics; only effective deserialization targets can bind.
+   * Read and PATCH mappings keep serialization declarations to find role annotations and report
+   * errors for supplied members. A value can bind only if Jackson's deserializer exposes the
+   * property.
    */
   static ReadResourceMapping resolveRead(
       BeanDescription deserializationDescription,
@@ -188,8 +189,8 @@ final class MappingDefinitionResolver {
   }
 
   /**
-   * Resolve the role and wire name before checking the accessor so a missing accessor can still
-   * report its wire location.
+   * Resolve the role and wire name first so an error for a missing accessor can point to the
+   * JSON:API member.
    */
   private static @Nullable ClassifiedProperty classifyProperty(
       BeanPropertyDefinition propertyDefinition, Class<?> rawType) {

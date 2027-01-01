@@ -15,11 +15,12 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.type.LogicalType;
 
 /**
- * Whole-meta validation happens at the entry point, where the wrapper rules are known. Read/write
- * and command PATCH allow up to one {@link Optional} wrapper. Typed PATCH requires a presence
- * wrapper with up to one {@code Optional} inside it. The payload must be a Jackson POJO, a map-like
- * type, or {@code Object}. Identifier meta in {@code RelationshipLinkage<T, M>} uses the same
- * object-shape rule for {@code M}.
+ * Checks declared types for properties that represent a whole {@code meta} object. Each operation
+ * applies its own wrapper rules: reads, writes, and command PATCH allow up to one {@link Optional};
+ * typed PATCH requires a presence wrapper and allows one {@code Optional} inside it.
+ *
+ * <p>The unwrapped type must be a Jackson POJO, a map-like type, or {@code Object}. The same
+ * allowed types apply to {@code M} in {@code RelationshipLinkage<T, M>}.
  */
 final class WholeMetaTarget {
 
@@ -201,8 +202,8 @@ final class WholeMetaTarget {
   }
 
   /**
-   * Use Jackson's logical type so root-polymorphic and abstract POJOs qualify, while custom scalar
-   * deserializers do not.
+   * Jackson's deserializer can report a POJO logical type for abstract and polymorphic targets. A
+   * custom scalar deserializer does not qualify.
    */
   private boolean isObjectShaped(JavaType type) {
     return beanShapeCache.computeIfAbsent(

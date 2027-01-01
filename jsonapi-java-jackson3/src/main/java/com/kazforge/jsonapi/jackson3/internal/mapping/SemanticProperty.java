@@ -5,11 +5,13 @@ import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 
 /**
- * The logical name identifies the Java property and matches relationship-meta declarations to their
- * targets. The external name is Jackson's configured property key for conversion and construction.
- * The JSON:API name is the wire name: {@code id}, {@code lid}, {@code meta}, or the external name
- * for attributes and relationships. Resolved relationship meta uses the target relationship's wire
- * name while keeping its own external name for construction.
+ * Names for one mapped Java property. The logical name identifies the Java property and is how a
+ * relationship-meta annotation names its target. The external name is the key Jackson uses to
+ * convert values and construct DTOs.
+ *
+ * <p>On the wire, attributes and relationships use the external name. Identity and resource meta
+ * use {@code id}, {@code lid}, or {@code meta}. A relationship meta property takes the wire name of
+ * its target relationship but keeps its own external name for DTO construction.
  */
 @NullMarked
 record SemanticProperty(

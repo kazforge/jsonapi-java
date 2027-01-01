@@ -1,7 +1,8 @@
 # Architecture Decision Records
 
-ADRs explain why decisions were made. See [architecture](../architecture.md) for how the library
-works today and the [documentation index](../README.md) for other guides.
+These records explain the reasons behind the library's design. See the
+[architecture overview](../architecture.md) for how it works today or the
+[documentation index](../README.md) for other guides.
 
 - [ADR-001: Document Codec as the Product Boundary](001-product-boundary.md)
 - [ADR-002: Preserve JSON:API Wire States](002-document-representation.md)

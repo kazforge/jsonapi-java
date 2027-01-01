@@ -31,9 +31,10 @@ final class RelationshipLinkageBinder {
   }
 
   /**
-   * Resolve the target before checking cardinality. Valid to-one null and empty to-many linkage
-   * return immediately without calling a linkage mapper or converting identifier meta. Typed PATCH
-   * supplies the inner type but keeps the declared property for diagnostics.
+   * Target resolution comes before the cardinality check, even for empty linkage. For valid null
+   * to-one linkage or an empty to-many array, no linkage mapper runs and no identifier meta is
+   * converted. Typed PATCH resolves the type inside the presence wrapper and reports errors against
+   * the declared property.
    */
   @Nullable Object bind(ReadMappingProperty property, JavaType linkageType, RelationshipData data) {
     ReadRelationshipShape shape =

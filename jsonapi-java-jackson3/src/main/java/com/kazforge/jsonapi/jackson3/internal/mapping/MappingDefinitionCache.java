@@ -20,8 +20,8 @@ import tools.jackson.databind.introspect.ClassIntrospector;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Caches Jackson mapping definitions by complete type and configuration. Resource metadata uses
- * direct class annotations; property introspection uses the ordinary class view.
+ * Caches mappings by Jackson type, including type arguments, and mapper configuration. Jackson
+ * reads resource type metadata from direct class annotations and resolves properties separately.
  */
 public final class MappingDefinitionCache {
 
@@ -57,8 +57,8 @@ public final class MappingDefinitionCache {
   }
 
   /**
-   * Create reads use a separate key so their relaxed identity requirement cannot affect strict
-   * reads.
+   * Keep create mappings separate so a DTO without an identity role cannot pass a later strict
+   * read.
    */
   ReadResourceMapping resolveRead(JavaType javaType) {
     return resolveRead(javaType, true, null);
@@ -162,9 +162,10 @@ public final class MappingDefinitionCache {
   }
 
   /**
-   * Use the configured bean deserializer so targets retain property-level refinements and
-   * deserializers. Exclude injection-only and view-hidden properties. Keep eligible creator names
-   * even without JSON:API roles so {@link BeanConstruction} can recognize missing creator input.
+   * Use properties from the configured bean deserializer so property-specific types and
+   * deserializers apply. Injection-only properties and properties hidden by the active view cannot
+   * bind from the document. Eligible creator properties count even without a JSON:API role: {@link
+   * BeanConstruction} needs their names to recognize missing creator input.
    */
   private EffectiveReadProperties effectiveReadProperties(
       JavaType javaType, BeanDescription description) {

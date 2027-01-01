@@ -10,8 +10,9 @@ import org.jspecify.annotations.Nullable;
  * Deserialization mapping for flat reads and both PATCH paths, resolved by {@link
  * MappingDefinitionCache}.
  *
- * <p>{@code sourceExternalNames} contains non-ignored deserialization names. Source attribution
- * still requires an ordinary property on the contextual root deserializer.
+ * <p>{@code sourceExternalNames} lists the property names Jackson does not ignore on input. A name
+ * on that list is only a candidate for a source pointer: the root deserializer must also expose an
+ * ordinary bean property for it.
  */
 record ReadResourceMapping(
     String resourceType,

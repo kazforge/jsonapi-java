@@ -26,8 +26,8 @@ import tools.jackson.databind.ser.bean.BeanSerializerBase;
 import tools.jackson.databind.util.TokenBuffer;
 
 /**
- * Uses Jackson's contextual bean properties to preserve member-specific conversion and null
- * handling. Callers supply diagnostic locations.
+ * Converts values using the containing bean's configured property serializers and deserializers,
+ * including their null handling. Callers attach any diagnostic locations.
  */
 final class PropertyScopedValueConverter {
 
@@ -45,8 +45,8 @@ final class PropertyScopedValueConverter {
   }
 
   /**
-   * Fall back to type-only conversion when no contextual property is available or the target type
-   * differs from the declared one, as when a caller unwraps {@code PatchPresence}.
+   * Converts by type alone when Jackson has no matching property, or when the caller provides a
+   * different target type, for example after unwrapping {@code PatchPresence}.
    */
   @Nullable Object convert(
       JavaType beanType,
@@ -79,9 +79,9 @@ final class PropertyScopedValueConverter {
   }
 
   /**
-   * Pass the unwrapped value for non-bean serializer fallback. For a bean, use the contextual
-   * writer on the already-read value, preserving inclusion and distinguishing omission from emitted
-   * null.
+   * For bean serializers, writes the supplied value without reading the property again. Jackson's
+   * property writer still decides whether to omit it or emit a value, including null. For other
+   * serializers, {@code fallbackValue} is the value with any {@code Optional} unwrapped.
    */
   MemberConversion serialize(
       JavaType beanType,

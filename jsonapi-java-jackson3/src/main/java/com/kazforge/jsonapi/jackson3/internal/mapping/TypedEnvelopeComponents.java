@@ -15,9 +15,9 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Bound typed-envelope document members with the same absence/null rules as {@link
- * com.kazforge.jsonapi.core.model.JsonApiDocument}. Collections are defensively copied at
- * construction and exposed as unmodifiable views.
+ * Members of a bound document, with the same rules for absent and null values as {@link
+ * com.kazforge.jsonapi.core.model.JsonApiDocument}. The errors list and additional members map are
+ * copied and cannot be modified through the record.
  */
 @NullMarked
 public record TypedEnvelopeComponents(

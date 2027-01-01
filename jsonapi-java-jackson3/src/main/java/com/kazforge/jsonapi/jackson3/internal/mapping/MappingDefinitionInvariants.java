@@ -16,8 +16,8 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Checks resolved roles and names for both read and write mappings so they report consistent
- * declaration diagnostics. {@link MappingDefinitionResolver} supplies Jackson property metadata.
+ * Applies the same JSON:API declaration rules and diagnostics to read and write mappings. {@link
+ * MappingDefinitionResolver} supplies the roles and property names.
  */
 @NullMarked
 final class MappingDefinitionInvariants {
@@ -96,10 +96,9 @@ final class MappingDefinitionInvariants {
   }
 
   /**
-   * Validates the resource-level role rules over already-classified property carriers, in the
-   * backend-neutral order: identity role, duplicate attribute names, duplicate relationship names,
-   * attribute/relationship collisions, then single resource meta. Create reads may skip identity
-   * presence, but still enforce at most one property per identity role.
+   * Checks identity roles first, then duplicate attribute names, duplicate relationship names,
+   * collisions between attributes and relationships, and duplicate resource meta. A create DTO may
+   * omit both identity roles, but it still cannot declare either role twice.
    *
    * @throws JsonApiMappingException {@link MappingDiagnostic#DUPLICATE_ROLE}, {@link
    *     MappingDiagnostic#MISSING_IDENTIFIER}, or {@link MappingDiagnostic#NAME_COLLISION}
@@ -130,10 +129,9 @@ final class MappingDefinitionInvariants {
   }
 
   /**
-   * Binds one unresolved relationship-meta declaration to its target relationship by logical
-   * identity and returns the resolved {@link PropertyRole#RELATIONSHIP_META} metadata carrying the
-   * target's JSON:API member name. {@code seenTargets} accumulates the logical identities already
-   * targeted across the same binding pass so a second meta property for one relationship fails.
+   * Matches relationship meta to a relationship by its logical name and uses that relationship's
+   * JSON:API member name in the mapping. {@code seenTargets} prevents two meta properties from
+   * targeting the same relationship.
    *
    * @throws JsonApiMappingException {@link MappingDiagnostic#UNRESOLVED_RELATIONSHIP_META} for an
    *     unknown target, or {@link MappingDiagnostic#DUPLICATE_ROLE} for a duplicate target

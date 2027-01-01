@@ -8,9 +8,9 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The included list is {@code null} when inclusion was not requested and empty for an explicit
- * empty request. Exemptions identify included resources reached through relationships whose linkage
- * was removed by a fieldset.
+ * The included list is {@code null} if there was no include request and empty if the request
+ * explicitly asked for no includes. A sparse-fieldset exemption marks an included resource that was
+ * reached through a relationship whose linkage the fieldset omitted.
  */
 public record IncludedResourcesResult(
     @Nullable List<ResourceObject> included,

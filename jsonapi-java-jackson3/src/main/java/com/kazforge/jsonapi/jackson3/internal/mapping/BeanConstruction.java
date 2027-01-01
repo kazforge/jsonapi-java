@@ -15,8 +15,8 @@ import tools.jackson.databind.exc.ValueInstantiationException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Constructs flat and typed PATCH DTOs in one Jackson conversion, preserving configured creators
- * and property conversion.
+ * Constructs flat and typed PATCH DTOs in a single conversion using the configured Jackson creators
+ * and property deserializers.
  */
 final class BeanConstruction {
 
@@ -59,9 +59,10 @@ final class BeanConstruction {
   }
 
   /**
-   * Jackson uses {@link MismatchedInputException} for both missing and invalid input. Check whether
-   * its first path member names an effective creator input missing from the property map. Treat
-   * {@link ValueInstantiationException}, including a throwing creator, as a creator failure.
+   * Jackson uses {@link MismatchedInputException} for both missing and invalid input. A creator
+   * input is missing when the first path segment names a creator property absent from the input
+   * map. {@link ValueInstantiationException} also counts as a creator failure, including when a
+   * creator throws.
    */
   private static boolean isCreatorInputFailure(
       Throwable failure, Map<String, @Nullable Object> supplied, Set<String> creatorPropertyNames) {
