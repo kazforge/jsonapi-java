@@ -31,8 +31,8 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
 
 /**
- * Applies field selection and identity rules and assembles the resource before decoration. Each
- * relationship's linkage and meta complete before the next relationship is read.
+ * Builds a resource before decoration. Each selected relationship's linkage and meta complete
+ * before the next relationship is read. Resource meta runs last, regardless of the fieldset.
  */
 final class BasicResourceWriter {
 
@@ -266,10 +266,8 @@ final class BasicResourceWriter {
   }
 
   /**
-   * Requires to-one linkage for one wrapper occurrence before wrapper meta is considered, then
-   * applies identifier-meta enrichment only when the occurrence carries a meta value. Explicit-null
-   * and collection targets fail consistently at the occurrence's identifier-meta location,
-   * including when the wrapper meta is absent.
+   * A wrapper requires one identifier even without meta. Null or collection linkage fails at the
+   * occurrence's identifier-meta location.
    */
   private ResourceIdentifier requireWrapperSingleIdentifier(
       Object resource,
@@ -296,11 +294,8 @@ final class BasicResourceWriter {
   }
 
   /**
-   * Applies one wrapper occurrence's identifier meta onto the mapped to-one identifier.
-   * Non-emission leaves the identifier's own meta in place, an emitted JSON null is an
-   * authoritative overlay that clears it, an emitted object replaces it wholesale, any other
-   * emitted shape fails, and conversion failures keep the stable identifier-meta diagnostics at the
-   * occurrence's location.
+   * Suppressed meta leaves the identifier's meta intact. Emitted null clears it; an emitted object
+   * replaces it. Invalid output and conversion failures report the occurrence's meta location.
    */
   private ResourceIdentifier overlayIdentifierMeta(
       Object resource,
@@ -355,11 +350,7 @@ final class BasicResourceWriter {
     };
   }
 
-  /**
-   * Inclusion traversal has no JSON:API member coordinate for this value, so a null location uses
-   * the location-less diagnostic; write-side materialization supplies the relationship data
-   * pointer.
-   */
+  /** Inclusion has no wire location here; resource writes supply the linkage pointer. */
   private static JsonApiMappingException unsupportedToManyValue(
       Object value, @Nullable MappingLocation relationshipLocation) {
     String message =
@@ -471,10 +462,6 @@ final class BasicResourceWriter {
     return Attributes.ofAttributes(attributes);
   }
 
-  /**
-   * Applies the single mapped resource-meta property independently of any fieldset, after
-   * attributes and relationships are built.
-   */
   private @Nullable Meta buildResourceMeta(Object resource, ResourceMapping mapping) {
     MappingProperty property = mapping.resourceMeta();
     if (property == null) {
@@ -484,11 +471,6 @@ final class BasicResourceWriter {
         resource, mapping, property, RelationshipMetaSupport.resourceMetaLocation());
   }
 
-  /**
-   * Filters the mapped relationships by the selected fields, then builds each selected relationship
-   * in declaration order: read and normalize linkage, then convert and attach the matched
-   * relationship meta.
-   */
   private Relationships buildRelationships(
       Object resource, ResourceMapping mapping, @Nullable Set<String> allowedFields) {
     if (mapping.relationships().isEmpty()) {
@@ -518,10 +500,8 @@ final class BasicResourceWriter {
   }
 
   /**
-   * Converts one present whole-meta property value into a core {@link Meta}. The converted result
-   * must be a {@link Map}; scalar/array/non-object runtime values fail with a stable meta
-   * diagnostic (never a leaked cast or core-validation failure). Failures report the
-   * location-specific {@code metaLocation}.
+   * Omit absent or suppressed whole meta. Emitted null is invalid here, like any other non-object
+   * output. Conversion and validation failures use the supplied meta location.
    */
   private @Nullable Meta buildWholeMeta(
       Object resource,
@@ -559,11 +539,6 @@ final class BasicResourceWriter {
     }
   }
 
-  /**
-   * Builds identifier meta from a converted wrapper value. A converted Java null is the
-   * authoritative emitted-JSON-null overlay that clears existing identifier meta; any other
-   * non-{@link Map} value fails at the occurrence's identifier-meta location.
-   */
   private @Nullable Meta metaFromConverted(
       @Nullable Object converted, Object resource, MappingLocation metaLocation) {
     if (converted == null) {
@@ -589,13 +564,7 @@ final class BasicResourceWriter {
     return converted == null ? "null" : converted.getClass().getName();
   }
 
-  /**
-   * Rebuilds the converted meta value into a string-keyed member map. Configured whole-meta
-   * conversion targets {@code Object.class}, which normally yields string keys, so the non-string
-   * branch keeps the stable {@link MappingDiagnostic#INVALID_META_TARGET} diagnostic at the known
-   * {@code metaLocation} instead of leaking a class cast or a core-validation failure when
-   * conversion produces non-string keys.
-   */
+  /** Report unexpected non-string keys at the meta location before Core validates the object. */
   private static Map<String, Object> castMembers(
       Map<?, ?> map, Object resource, MappingLocation metaLocation) {
     Map<String, Object> members = new LinkedHashMap<>();
@@ -626,6 +595,5 @@ final class BasicResourceWriter {
             cause);
   }
 
-  /** Extracted identity-role values; either may be null when its member is absent. */
   private record IdentityValues(@Nullable String id, @Nullable String localId) {}
 }

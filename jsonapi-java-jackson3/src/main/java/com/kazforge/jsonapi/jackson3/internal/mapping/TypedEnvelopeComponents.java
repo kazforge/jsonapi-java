@@ -18,9 +18,6 @@ import org.jspecify.annotations.Nullable;
  * Bound typed-envelope document members with the same absence/null rules as {@link
  * com.kazforge.jsonapi.core.model.JsonApiDocument}. Collections are defensively copied at
  * construction and exposed as unmodifiable views.
- *
- * <p>This type is unsupported implementation detail for backend cooperation, not consumer SPI, and
- * must not appear in supported backend public signatures.
  */
 @NullMarked
 public record TypedEnvelopeComponents(

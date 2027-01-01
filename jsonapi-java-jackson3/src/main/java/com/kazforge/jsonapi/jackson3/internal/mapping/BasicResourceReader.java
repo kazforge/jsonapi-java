@@ -18,13 +18,9 @@ import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Binds a resource to Jackson input properties using the resolved read mapping. Absent members stay
- * absent and explicit nulls stay present. {@link RelationshipLinkageBinder} owns linkage conversion
- * shared with PATCH.
- *
- * <p>The caller checks the resource type, declared meta targets and create policy first. Identity
- * roles bind independently before attributes, relationships, resource meta and relationship meta.
- * Relationship shape resolution only runs for supplied, bindable linkage.
+ * Builds Jackson input in diagnostic order: id and lid independently, then attributes,
+ * relationships, resource meta, and relationship meta. Absent members stay absent and explicit
+ * nulls stay present. Only supplied, bindable linkage reaches {@link RelationshipLinkageBinder}.
  */
 final class BasicResourceReader {
 
@@ -164,14 +160,8 @@ final class BasicResourceReader {
   }
 
   /**
-   * Builds the stable identifier-conversion diagnostic for a supplied identity member.
-   *
-   * <p>{@code diagnosticClass} is the class reported on the mapping failure, which is deliberately
-   * not always the mapped identity property's type. A direct wire-identifier parse failure reports
-   * the identity property's raw type, while a backend's construction-failure reclassification
-   * reports the containing resource type; both callers share this diagnostic without changing what
-   * each reports. Exposed to backend cooperation so the reclassification reports the same
-   * identifier-conversion failure without re-deriving its message.
+   * Keep the same diagnostic for parse and construction failures. Parsing reports the identity
+   * property's raw type; reclassified construction failures report the containing DTO type.
    */
   public static JsonApiMappingException identifierConversionFailure(
       Class<?> diagnosticClass, MappingLocation identifierLocation, @Nullable Throwable cause) {

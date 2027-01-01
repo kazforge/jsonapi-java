@@ -11,14 +11,9 @@ import tools.jackson.databind.introspect.AnnotatedMember;
 import tools.jackson.databind.introspect.BeanPropertyDefinition;
 
 /**
- * One JSON:API-mapped property from Jackson's effective deserialization view.
- *
- * <p>{@code effectiveProperty} is present only when the configured mapper's bean deserializer has a
- * bindable property for the logical name; it is the single authority for the effective
- * deserialization type, creator participation, injection-only exclusion, and active-view
- * visibility. A serialization-only declaration may therefore remain in the read mapping for
- * supplied-member diagnostics without becoming bindable, and its serialization-side primary type is
- * never used as a construction-path fallback.
+ * The effective Jackson deserialization property supplies the bindable type. A serialization-only
+ * declaration stays in the read mapping so a supplied value can fail with {@link
+ * MappingDiagnostic#NON_DESERIALIZABLE_PROPERTY} at its wire location.
  */
 record ReadMappingProperty(
     BeanPropertyDefinition definition,

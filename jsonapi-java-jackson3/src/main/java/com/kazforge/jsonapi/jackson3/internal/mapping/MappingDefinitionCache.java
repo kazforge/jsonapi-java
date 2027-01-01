@@ -20,12 +20,8 @@ import tools.jackson.databind.introspect.ClassIntrospector;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Canonical configured-Jackson authority for class-level JSON:API resource metadata and full {@link
- * ResourceMapping} definitions. All class-level {@code @JsonApiResource} interpretation flows
- * through {@link MappingDefinitionResolver} against mapper-introspected direct class annotations,
- * so configured target-specific mix-ins are authoritative without importing resource metadata from
- * supertypes or interfaces. Full Jackson property introspection remains separate and continues to
- * use the ordinary class view.
+ * Caches Jackson mapping definitions by complete type and configuration. Resource metadata uses
+ * direct class annotations; property introspection uses the ordinary class view.
  */
 public final class MappingDefinitionCache {
 
@@ -46,10 +42,7 @@ public final class MappingDefinitionCache {
     return mapper.getTypeFactory().constructSpecializedType(declaredType, runtimeType);
   }
 
-  /**
-   * Caches the write mapping and generic-member validation result together for each complete type
-   * and serialization configuration.
-   */
+  /** Cache generic-member validation with the write mapping. */
   ValidatedMapping resolveValidated(JavaType javaType) {
     SerializationConfig config = mapper.serializationConfig();
     CacheKey key = new CacheKey(javaType, configHash(config));
@@ -64,10 +57,8 @@ public final class MappingDefinitionCache {
   }
 
   /**
-   * Resolves the deserialization-oriented property view used by ordinary flat reads and both PATCH
-   * paths. This cache is deliberately separate from {@link #writeCache}: write mapping remains
-   * serialization-oriented and continues to own resource writing. Create reads use a distinct read
-   * key so their relaxed identity requirement cannot affect strict reads.
+   * Create reads use a separate key so their relaxed identity requirement cannot affect strict
+   * reads.
    */
   ReadResourceMapping resolveRead(JavaType javaType) {
     return resolveRead(javaType, true, null);
@@ -106,7 +97,6 @@ public final class MappingDefinitionCache {
         });
   }
 
-  /** Resolves the configured class-level resource type name for a complete Java type. */
   public @Nullable String findResourceTypeName(JavaType javaType) {
     CacheKey key = new CacheKey(javaType, configHash(mapper.serializationConfig()));
     Optional<String> existing =
@@ -172,18 +162,9 @@ public final class MappingDefinitionCache {
   }
 
   /**
-   * Resolves the effective read properties from the actual configured bean deserializer. In
-   * particular, this keeps creator parameters, setter-only properties, write-only properties,
-   * generic bindings, and property-level type refinement on the deserialization side instead of
-   * guessing from a getter. Injection-only and view-excluded properties are absent, so a supplied
-   * member for which the configured mapper has no effective deserialization target is not bindable.
-   *
-   * <p>The configured bean deserializer's effective properties retain their property-scoped value
-   * deserializers, which nested construction-path walking needs to stop at custom-deserializer
-   * boundaries. The creator-name set covers every non-injection, view-eligible effective creator
-   * property, including unannotated ones that are absent from the JSON:API read mapping but still
-   * required by the configured creator; those names drive message-independent missing-creator-input
-   * classification.
+   * Use the configured bean deserializer so targets retain property-level refinements and
+   * deserializers. Exclude injection-only and view-hidden properties. Keep eligible creator names
+   * even without JSON:API roles so {@link BeanConstruction} can recognize missing creator input.
    */
   private EffectiveReadProperties effectiveReadProperties(
       JavaType javaType, BeanDescription description) {
@@ -219,7 +200,6 @@ public final class MappingDefinitionCache {
     return Set.copyOf(names);
   }
 
-  /** Effective read properties plus the external names of every eligible effective creator. */
   record EffectiveReadProperties(
       Map<String, SettableBeanProperty> byExternalName,
       Set<String> creatorExternalNames,

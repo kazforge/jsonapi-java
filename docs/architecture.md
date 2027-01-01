@@ -64,9 +64,8 @@ Within the adapter, `internal.mapping` resolves mapping definitions and runs the
 PATCH steps. The [package map](../jsonapi-java-jackson3/src/main/java/com/kazforge/jsonapi/jackson3/internal/mapping/package-info.java)
 identifies the implementation for each operation. Its sibling `internal.codec` reads and emits
 tokens. Neither package depends on the other. [ADR-015](adr/015-responsibility-based-mapping-and-native-wire-codecs.md)
-introduced this split. [ADR-016](adr/016-jackson-3-only-product-scope.md) superseded its
-multi-backend scope. The 0.3.0 release retired the Jackson 2 adapter and the separate mapping
-artifact. Historical 0.2.0 artifacts keep their original scope.
+explains the split, and [ADR-016](adr/016-jackson-3-only-product-scope.md) records the move to
+Jackson 3 only.
 
 Mapped relationships carry `data`. Use the core document model for links-only or meta-only
 relationships. Resource, relationship, and identifier metadata belong to distinct wire locations.
@@ -111,7 +110,4 @@ for verification commands.
 
 ## Documentation ownership
 
-Module READMEs list entry points, package documentation explains package responsibilities, and
-Javadoc specifies public contracts. The [user guide](site/index.md) covers usage, the
-[conformance checklist](conformance.md) tracks feature support, and the [ADRs](adr/README.md)
-record decisions and their rationale. See the [documentation index](README.md) for other guides.
+See the [documentation index](README.md) for where to document a change.

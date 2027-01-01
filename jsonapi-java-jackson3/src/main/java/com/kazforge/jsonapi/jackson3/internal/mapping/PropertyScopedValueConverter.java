@@ -26,30 +26,8 @@ import tools.jackson.databind.ser.bean.BeanSerializerBase;
 import tools.jackson.databind.util.TokenBuffer;
 
 /**
- * Location-neutral property-scoped Jackson conversion authority for one member value.
- *
- * <p>{@link DomainResourceWriter} and {@link PatchMemberConverter} use the same configured property
- * metadata for mapped writes, identifiers, attributes, and nested atomic changes. Callers supply
- * the containing bean type, Jackson wire name, declared and target types, and raw value. They own
- * the diagnostic location.
- *
- * <p>The member's fully-contextualized property is resolved from the containing bean's {@link
- * BeanDeserializerBase} (the same {@link SettableBeanProperty} Jackson would use during normal
- * binding) and the value converts through {@link SettableBeanProperty#deserialize}, so all
- * property-scoped deserialization semantics are honored exactly as Jackson applies them —
- * {@code @JsonDeserialize using / contentUsing / keyUsing}, deserialization converters, type
- * refinement (including a property-level {@code TypeDeserializer} for polymorphic values), and the
- * property's null provider — regardless of whether the annotation sits on a field, accessor, or
- * creator parameter. When no bean-based property can be resolved, the value falls back to ordinary
- * {@code convertValue}, which still applies type-level and module authority. A null {@code
- * rawValue} converts through the property's null value (for example {@code Optional.empty()} for an
- * {@link java.util.Optional} target).
- *
- * <p>On write, the member's fully-contextualized {@link BeanPropertyWriter} is resolved from the
- * containing bean's {@link BeanSerializerBase}. Its inclusion and null handling remain
- * writer-owned; unsuppressed values use that writer's contextual serializer against the
- * already-read value. The resulting tokens are read back as an untyped JSON-compatible value, with
- * property omission kept distinct from an emitted JSON {@code null}.
+ * Uses Jackson's contextual bean properties to preserve member-specific conversion and null
+ * handling. Callers supply diagnostic locations.
  */
 final class PropertyScopedValueConverter {
 
@@ -67,12 +45,8 @@ final class PropertyScopedValueConverter {
   }
 
   /**
-   * Converts {@code rawValue} for a single member of the containing bean {@code beanType},
-   * identified by its Jackson-resolved {@code wireName}. {@code declaredType} is the member's
-   * declared type and {@code targetType} the effective conversion target. When the caller unwraps a
-   * {@code PatchPresence} wrapper ({@code declaredType != targetType}), the bean property
-   * deserializer (which targets the declared {@code PatchPresence} type) is not applicable and the
-   * value converts against {@code targetType} directly.
+   * Fall back to type-only conversion when no contextual property is available or the target type
+   * differs from the declared one, as when a caller unwraps {@code PatchPresence}.
    */
   @Nullable Object convert(
       JavaType beanType,
@@ -105,13 +79,9 @@ final class PropertyScopedValueConverter {
   }
 
   /**
-   * Serializes one mapped property through its configured Jackson property writer.
-   *
-   * <p>{@code fallbackValue} is used only when no property writer can be resolved; callers pass the
-   * JSON:API-unwrapped value there to preserve the adapter's Optional semantics. When a writer is
-   * available, its inclusion and assigned null serializer are preserved. Unsuppressed values use
-   * the writer's contextual serializer against the already-read value. The result records whether
-   * the writer emitted the property.
+   * Pass the unwrapped value for non-bean serializer fallback. For a bean, use the contextual
+   * writer on the already-read value, preserving inclusion and distinguishing omission from emitted
+   * null.
    */
   MemberConversion serialize(
       JavaType beanType,

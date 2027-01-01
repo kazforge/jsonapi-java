@@ -16,24 +16,8 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Backend-neutral resource-level mapping-definition invariants shared by backend {@code
- * MappingDefinitionResolver}s.
- *
- * <p>The configured backend remains the authority for property discovery, role-annotation
- * harvesting, effective-property resolution, and adapter-local declaration checks. This type owns
- * only the invariants that are independent of the backend once a role and its JSON:API member name
- * are known: resource-type name validity, per-property JSON:API member-name validity, relationship
- * meta target matching by logical identity, and the resource-level role rules (single identity
- * role, duplicate member names, attribute/relationship collisions, and single resource meta).
- * Adapters keep their own unresolved relationship-meta records and rebuild their native property
- * records from the returned {@link SemanticProperty} metadata.
- *
- * <p>Diagnostics and their message text are part of this shared contract, so both backends report
- * identical codes, resource classes, resource-relative locations, and messages. The methods never
- * touch annotation types; adapters pass already-harvested names.
- *
- * <p>This type is unsupported implementation detail for backend cooperation, not consumer SPI, and
- * must not appear in supported backend public signatures.
+ * Checks resolved roles and names for both read and write mappings so they report consistent
+ * declaration diagnostics. {@link MappingDefinitionResolver} supplies Jackson property metadata.
  */
 @NullMarked
 final class MappingDefinitionInvariants {

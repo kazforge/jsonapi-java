@@ -53,7 +53,6 @@ public final class DomainPatchDtoBinder {
             new RelationshipLinkageBinder(mapper, this.linkageMappers, references));
   }
 
-  /** Binds one resource object into a PATCH DTO instance of {@code targetType}. */
   public Object fromResource(ResourceObject resource, JavaType targetType) {
     Objects.requireNonNull(resource, "resource");
     Objects.requireNonNull(targetType, "targetType");

@@ -15,22 +15,9 @@ import tools.jackson.databind.deser.bean.BeanDeserializerBase;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Nested construction-path translation for ordinary flat reads (only the machinery the flat DTO
- * binder needs; recursive PATCH binding lives in the structured-value engine).
- *
- * <p>A failed whole-bean construction reports a Jackson failure path whose names are Jackson
- * logical property names. This class translates that path into a resource-relative {@link
- * MappingLocation}: the first name selects a bindable property by external name, and deeper names
- * are walked through the actual configured bean deserializer's effective {@link
- * SettableBeanProperty} values, each matching member contributing its configured external name as
- * the wire segment. The effective property is the sole authority: a serialization-side primary type
- * is never used as a fallback, so a setter-only, creator-only, or type-refined member walks with
- * its effective deserialization type. Walking stops at the first name that is not a shape member,
- * so Jackson-internal names below an atomic or custom-deserializer member are never leaked into the
- * location.
- *
- * <p>Shape resolution is cached per complete {@link JavaType} on the isolated mapper instance;
- * deserialization configuration cannot change after the mapper is built.
+ * Translates Jackson failure paths for flat reads. The first name must match a bindable resource
+ * property by external name. Deeper segments use {@link EffectiveReadShapes} and stop at the last
+ * known wire member, so opaque conversions cannot leak Jackson-internal path segments.
  */
 final class FlatConstructionPaths {
 
@@ -45,11 +32,6 @@ final class FlatConstructionPaths {
     this.shapes = new EffectiveReadShapes(mapper);
   }
 
-  /**
-   * Translates a failed bean-construction Jackson path into a resource-relative mapping location.
-   * Returns {@code null} when the path is empty or its first name matches no bindable mapped member
-   * — an absent location per the mapping-location contract, never a Jackson logical property name.
-   */
   @Nullable MappingLocation translateConstructionPath(
       List<String> names, ReadResourceMapping mapping, ResourceObject resource) {
     if (names.isEmpty()) {
@@ -91,10 +73,8 @@ final class FlatConstructionPaths {
   }
 
   /**
-   * Whether the effective property exposes a walkable bean shape below it. An effective
-   * property-scoped custom deserializer is a hard boundary: the walker must stop after the
-   * property's own wire segment instead of resolving the root bean shape of its declared type.
-   * {@code Optional} wrappers stay walkable because the walker unwraps them.
+   * Stop at a property-scoped custom deserializer instead of guessing from the declared type.
+   * Parameterized {@code Optional} stays walkable because the path walker unwraps it.
    */
   private static boolean isWalkable(SettableBeanProperty property) {
     return isOptional(property.getType())
@@ -116,12 +96,6 @@ final class FlatConstructionPaths {
     return result == NO_SHAPE ? null : result;
   }
 
-  /**
-   * Resolves the walkable bean shape of {@code type}, or {@code null} for atomic types (scalars,
-   * containers, custom/scalar deserializers). Members are resolved from the actual configured bean
-   * deserializer's effective properties, honoring injection-only exclusion and active-view
-   * visibility, and keyed by each property's configured Jackson external name.
-   */
   private @Nullable Shape computeShape(JavaType type) {
     ValueDeserializer<?> deserializer =
         mapper._deserializationContext().findRootValueDeserializer(type);
@@ -142,7 +116,6 @@ final class FlatConstructionPaths {
     return type;
   }
 
-  /** Resolved walkable bean shape: effective deserialization members keyed by external name. */
   private record Shape(List<EffectiveReadShapes.Member> members) {
 
     @Nullable Member memberByName(String name) {

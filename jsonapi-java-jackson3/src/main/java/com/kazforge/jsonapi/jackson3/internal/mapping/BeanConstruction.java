@@ -15,21 +15,14 @@ import tools.jackson.databind.exc.ValueInstantiationException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Shared bean construction from a synthetic property map with a single {@link
- * JsonMapper#convertValue(Object, JavaType)}, plus stable creator/coercion failure classification
- * used by the flat DTO binder and the typed PATCH DTO binder.
- *
- * <p>Both binders supply a {@link FailurePathTranslator} so deep Jackson construction-failure paths
- * are translated into resource-relative {@link MappingLocation} pointers through the resource
- * mapping and, for nested structured members, through the resolved shape metadata. Translators
- * never emit Jackson logical property names as locations: unmappable paths translate to an absent
- * location.
+ * Constructs flat and typed PATCH DTOs in one Jackson conversion, preserving configured creators
+ * and property conversion.
  */
 final class BeanConstruction {
 
   /**
-   * Translates a failed bean-construction's Jackson path into a resource-relative mapping location,
-   * or {@code null} when no member of the mapping matches the path.
+   * Maps a Jackson failure path to a resource-relative wire pointer, or {@code null} when the path
+   * cannot be mapped.
    */
   @FunctionalInterface
   interface FailurePathTranslator {
@@ -38,15 +31,6 @@ final class BeanConstruction {
 
   private BeanConstruction() {}
 
-  /**
-   * Constructs the bean with a single {@code convertValue}, classifying creator failures against
-   * the effective creator property names. A missing creator property surfaces as a {@link
-   * MismatchedInputException} whose first path names an effective creator property absent from the
-   * synthetic input; a supplied value whose shape does not match can surface through the same
-   * exception class, but such a value is present, so absence distinguishes missing creator input
-   * from a supplied-value failure. Creator/instantiation failures (including throwing creators)
-   * remain {@link ValueInstantiationException} and are always creator input problems.
-   */
   static Object convertBean(
       JsonMapper mapper,
       Map<String, @Nullable Object> properties,
@@ -75,13 +59,9 @@ final class BeanConstruction {
   }
 
   /**
-   * Message-independent creator classification against the effective creator property names. A
-   * missing creator property surfaces as a {@link MismatchedInputException} whose first path names
-   * an effective creator property absent from the synthetic input; a supplied value whose shape
-   * does not match can surface through the same exception class, but such a value is present, so
-   * absence distinguishes missing creator input from a supplied-value failure.
-   * Creator/instantiation failures (including throwing creators) remain {@link
-   * ValueInstantiationException} and are always creator input problems.
+   * Jackson uses {@link MismatchedInputException} for both missing and invalid input. Check whether
+   * its first path member names an effective creator input missing from the property map. Treat
+   * {@link ValueInstantiationException}, including a throwing creator, as a creator failure.
    */
   private static boolean isCreatorInputFailure(
       Throwable failure, Map<String, @Nullable Object> supplied, Set<String> creatorPropertyNames) {
