@@ -1,52 +1,37 @@
 # Repository guide
 
-## Start with the affected area
+## Scope and ownership
 
-The [module map](README.md#modules) links each module's README;
-[`settings.gradle.kts`](settings.gradle.kts) owns actual build membership. Start in the narrowest
-affected module or root subsystem. Expand only for relevant callers, dependencies, public API
-effects, or repository-wide configuration; leave unrelated cleanup out.
+This repository owns the JSON:API Java library. Start with the affected module in the
+[module map](README.md#modules). [Gradle settings](settings.gradle.kts) define build membership.
+Keep unrelated cleanup out of scope.
 
-Read the affected module README, package documentation (`package-info.java`), focused public
-Javadoc, and corresponding tests before changing a contract. Sources are under `<module>/src/main/`;
-Spock specs are under `src/test/groovy/`, with Java test code under `src/test/java/`.
-Shared fixture and corpus maintenance starts with the
-[Jackson 3 fixture documentation](jsonapi-java-jackson3/README.md#test-fixtures) and the
-affected resource README.
+## Where to find contracts
 
-[`build-logic/`](build-logic/) owns shared Java/test/nullness/coverage and formatting configuration;
-dependency versions live in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
+Module READMEs list entry points and `package-info.java` explains package invariants.
+For adapter fixtures and the corpus, see the [Jackson 3 fixture guide](jsonapi-java-jackson3/README.md#test-fixtures).
 
-## Find the canonical contract
+Use [architecture](docs/architecture.md) for cross-module contracts, [conformance](docs/conformance.md)
+for current JSON:API support, and [ADRs](docs/adr/README.md) for decision rationale.
 
-Module READMEs own current capabilities and entry points; package documentation owns package
-responsibilities and invariants; Javadoc owns API semantics; tests provide behavioral proof.
-Update the affected owner and necessary navigation rather than copying the same rule across docs.
+## Engineering principles
 
-Use [architecture](docs/architecture.md) for cross-module composition and documentation ownership,
-[conformance](docs/conformance.md) for current JSON:API support, and
-[ADRs](docs/adr/README.md) for consequential rationale. Read only the relevant sections.
-[Vision](docs/vision.md) describes direction, not current implemented capability.
-The [documentation index](docs/README.md) distinguishes the user guide from repository material.
+- Prefer the smallest readable solution using standard APIs or framework features. Before adding
+  custom machinery or infrastructure, show which requirement the standard solution cannot meet.
+- Look for code to delete first when refactoring. Reuse logic where it stays clear and preserves
+  behavior. Add abstractions only for a demonstrated need.
+- Use braces for every control structure. Preserve supported public behavior unless the task calls
+  for a contract change. Cover changed behavior with focused tests where appropriate.
 
-## Important boundaries
+## Verification
 
-- Persistence, endpoints, authorization, query execution, and applying updates remain application
-  policy, not library defaults.
-- Core has no functional third-party runtime dependencies; the neutral API has no Jackson-major
-  imports. Adapters own their native Jackson mechanics. See the
-  [module dependency direction](docs/architecture.md#modules-and-dependency-direction).
-- Absent members, explicit JSON `null`, and present-empty values are distinct wire states. Sealed
-  model variants represent explicit null data/linkage; Java null represents absence there. See
-  [ADR-002](docs/adr/002-document-representation.md) and
-  [JSpecify nullness](docs/adr/008-jspecify-nullness.md).
-- `internal` packages are unsupported consumer API, even when Java
-  visibility is public. See [public API ownership](docs/architecture.md#public-api-ownership).
+Use JDK 21 and the committed Gradle wrapper. To run one spec:
 
-## Verify a change
+```bash
+./gradlew :<module>:test --tests '<spec FQCN>'
+```
 
-Install JDK 21 locally and use the committed Gradle wrapper; no toolchain download resolver is
-configured. [CONTRIBUTING](CONTRIBUTING.md) owns contributor commands. For Java, Groovy, Kotlin, or Gradle Kotlin DSL changes, format before building:
+The [contributor guide](CONTRIBUTING.md#check-your-change) gives the full local check for source or build changes:
 
 ```bash
 ./gradlew spotlessApply
@@ -54,18 +39,30 @@ configured. [CONTRIBUTING](CONTRIBUTING.md) owns contributor commands. For Java,
 ./gradlew clean build
 ```
 
-Run one spec while iterating:
+For documentation-only changes, check headings, links, and affected examples. Skip Gradle.
+CI owns the full set of required checks. Keep those checks and dependency verification enabled.
+For dependency updates, follow the [checksum procedure](CONTRIBUTING.md#dependency-verification)
+and preserve entries used only by IntelliJ or the dependency graph job.
 
-```bash
-./gradlew :<module>:test --tests '<spec FQCN>'
-```
+## Documentation
 
-The normal build is token-free and enforces the
-[repository checks](docs/architecture.md#enforcement). Markdown-only changes need link,
-consistency, and section-order review, not a Gradle build. Applicable CI checks must pass;
-[Java CI](.github/workflows/build.yml) owns Sonar analysis.
+Use plain English. Lead with the reader's task or result and use concrete examples where helpful.
+Public Javadoc covers constraints, surprising behavior, and relevant error, ownership, and null
+semantics. Use parameter tags that add information. Internal comments explain why.
 
-## Dependency updates
+Give each fact one home and link to it. The README gives orientation and setup, the
+[user guide](docs/site/index.md) teaches usage, Javadoc defines API contracts, and tests prove behavior.
+Remove stale duplication. Preserve useful rationale, runnable examples, and release automation
+markers. Internal fixes usually need no documentation change.
 
-Follow the [dependency verification procedure](CONTRIBUTING.md#dependency-verification) to generate
-checksums and preserve entries used only by IntelliJ or the dependency graph job.
+## Boundaries
+
+- Applications own endpoints, authorization, persistence, query execution, and applying updates.
+- Core has no functional third-party runtime dependencies. The neutral API has no Jackson imports.
+  The adapter owns Jackson integration. See [module dependencies](docs/architecture.md#modules-and-dependency-direction).
+- Preserve absent members, explicit JSON `null`, and present-empty values as distinct wire states.
+  For data and linkage, sealed model variants represent explicit null and Java null means absence.
+  See [document representation](docs/adr/002-document-representation.md) and [nullness](docs/adr/008-jspecify-nullness.md).
+- Packages named `internal` fall outside the [supported public API](docs/architecture.md#public-api-ownership),
+  even when their types are public.
+- Get maintainer authorization before merging or releasing.
