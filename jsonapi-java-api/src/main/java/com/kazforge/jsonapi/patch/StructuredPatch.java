@@ -4,8 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Backend-independent low-level requested-change payload for a supplied structured value. The
- * current Jackson adapters populate it through caller-configured Jackson.
+ * The nested changes supplied for a structured PATCH value.
  *
  * <p>A present structured value's requested changes: exactly the supplied nested members, in the
  * application type's declaration order as the configured Jackson runtime resolves it. Omission is

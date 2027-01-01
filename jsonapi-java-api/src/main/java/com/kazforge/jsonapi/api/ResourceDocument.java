@@ -9,7 +9,7 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Level-1 typed read result for one resource plus selected document-level state.
+ * One resource DTO with top-level document members.
  *
  * <p>Carries the bound primary DTO together with top-level {@code meta}, {@code links}, {@code
  * jsonapi}, and compound {@code included} state. Java {@code null} components mean the member was

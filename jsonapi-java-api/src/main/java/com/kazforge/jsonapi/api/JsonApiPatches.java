@@ -7,157 +7,97 @@ import java.io.InputStream;
 import java.lang.reflect.Type;
 
 /**
- * Level-1 presence-aware PATCH operations.
+ * Binds resource update requests to PATCH DTOs or {@link PatchCommand} values.
  *
- * <p>Typed DTO binding ({@code readPatch} / {@code bindPatch}) reserves Java null for omitted
- * ordinary reference attributes and rejects explicit JSON null on them. Attributes may also use
- * {@code PatchPresence<T>} or an adapter-supported presence wrapper to distinguish omission,
- * explicit null and supplied values. Relationships and meta retain their wrapper requirements.
- * {@link PatchCommand} ({@code readCommand} / {@code bindCommand}) remains the explicit
- * lower-level, generic, and infrastructure projection of the same validated update document.
- * Neither path depends on global resource-type registration and neither reads {@code included}.
+ * <p>{@code read} methods decode and validate the input as an update request before binding. Supply
+ * an already validated update document to the {@code bind} methods, which skip parsing and
+ * validation. Both paths use the supplied type without a registry and bind without resolving {@code
+ * included}.
  *
- * <p>Both paths describe requested changes only. They do not authorize a request, load domain
- * state, resolve conflicts, or apply mutations; applications own those decisions.
+ * <p>Use {@code readPatch} or {@code bindPatch} for typed DTOs. Java null denotes omission for
+ * ordinary reference attributes, which reject explicit JSON null. Use {@link
+ * com.kazforge.jsonapi.patch.PatchPresence} or a supported presence wrapper to accept explicit null
+ * and distinguish it from omission. Relationships and meta require presence wrappers. Use {@code
+ * readCommand} or {@code bindCommand} to get an explicit list of supplied changes. The application
+ * decides whether and how to apply the requested changes.
+ *
+ * <p>The optional {@code WithSources} methods return the same DTO with request-local {@linkplain
+ * BoundResource source lookup}. Atomic replacement and recursive presence rules are the same as for
+ * DTO-only binding. The defaults throw {@link UnsupportedOperationException}.
  */
 public interface JsonApiPatches {
 
-  /**
-   * Decodes, validates as an update request, and binds the document directly into the caller's
-   * PATCH DTO.
-   */
+  /** Reads an update request into the given PATCH DTO type. */
   <T> T readPatch(String json, Class<T> dtoType);
 
-  /** Stream variant of {@link #readPatch(String, Class)}. The stream is not closed. */
+  /** Reads an update request into a PATCH DTO from a caller-owned stream. */
   <T> T readPatch(InputStream json, Class<T> dtoType);
 
-  /**
-   * Decodes, validates as an update request, and binds the document into a PATCH DTO described by a
-   * full generic type. The caller ensures {@code dtoType} denotes the returned value.
-   */
+  /** Reads an update request into a PATCH DTO using its full generic type. */
   Object readPatch(String json, Type dtoType);
 
-  /**
-   * Stream variant of {@link #readPatch(String, Type)}. The stream is not closed. The caller
-   * ensures {@code dtoType} denotes the returned value.
-   */
+  /** Reads an update request into a generic PATCH DTO from a caller-owned stream. */
   Object readPatch(InputStream json, Type dtoType);
 
-  /**
-   * Opt-in variant of {@link #readPatch(String, Class)} returning the same binding's DTO and exact
-   * request-local source attribution. Attribution does not change atomic replacement or recursive
-   * presence-aware PATCH semantics.
-   *
-   * @throws UnsupportedOperationException when this implementation does not support attribution
-   */
+  /** Reads a PATCH DTO with source lookup. */
   default <T> BoundResource<T> readPatchWithSources(String json, Class<T> dtoType) {
     throw new UnsupportedOperationException("PATCH binding source attribution is not supported");
   }
 
-  /**
-   * Stream variant of {@link #readPatchWithSources(String, Class)}. The stream is not closed.
-   *
-   * @throws UnsupportedOperationException when this implementation does not support attribution
-   */
+  /** Reads a PATCH DTO with source lookup from a caller-owned stream. */
   default <T> BoundResource<T> readPatchWithSources(InputStream json, Class<T> dtoType) {
     throw new UnsupportedOperationException("PATCH binding source attribution is not supported");
   }
 
-  /**
-   * Generic-target variant of {@link #readPatchWithSources(String, Class)}. Callers narrow the DTO
-   * themselves because a plain {@code Type} cannot recover its type argument.
-   *
-   * @throws UnsupportedOperationException when this implementation does not support attribution
-   */
+  /** Reads a PATCH DTO with source lookup using its full generic type. */
   @SuppressWarnings("java:S1452")
   default BoundResource<?> readPatchWithSources(String json, Type dtoType) {
     throw new UnsupportedOperationException("PATCH binding source attribution is not supported");
   }
 
-  /**
-   * Stream variant of {@link #readPatchWithSources(String, Type)}. The stream is not closed.
-   *
-   * @throws UnsupportedOperationException when this implementation does not support attribution
-   */
+  /** Reads a generic PATCH DTO with source lookup from a caller-owned stream. */
   @SuppressWarnings("java:S1452")
   default BoundResource<?> readPatchWithSources(InputStream json, Type dtoType) {
     throw new UnsupportedOperationException("PATCH binding source attribution is not supported");
   }
 
-  /**
-   * Decodes, validates as an update request, and binds only the supplied changes into a {@link
-   * PatchCommand}.
-   */
+  /** Reads an update request as a command containing only supplied changes. */
   <T> PatchCommand<T> readCommand(String json, Class<T> resourceType);
 
-  /** Stream variant of {@link #readCommand(String, Class)}. The stream is not closed. */
+  /** Reads a PATCH command from a caller-owned stream. */
   <T> PatchCommand<T> readCommand(InputStream json, Class<T> resourceType);
 
-  /**
-   * Decodes, validates as an update request, and binds only the supplied changes into a {@link
-   * PatchCommand} described by a full generic type.
-   *
-   * <p>The wildcard is the honest declaration: a plain {@code Type} cannot recover the type
-   * argument, so callers assign or narrow the command themselves.
-   */
+  /** Reads a PATCH command using the full generic resource type. */
   @SuppressWarnings("java:S1452")
   PatchCommand<?> readCommand(String json, Type resourceType);
 
-  /**
-   * Stream variant of {@link #readCommand(String, Type)}. The stream is not closed.
-   *
-   * <p>The wildcard is the honest declaration: a plain {@code Type} cannot recover the type
-   * argument, so callers assign or narrow the command themselves.
-   */
+  /** Reads a generic PATCH command from a caller-owned stream. */
   @SuppressWarnings("java:S1452")
   PatchCommand<?> readCommand(InputStream json, Type resourceType);
 
-  /**
-   * Binds an already-validated update document into the caller's PATCH DTO without re-parsing or
-   * re-validating.
-   */
+  /** Binds an already validated update document to a PATCH DTO. */
   <T> T bindPatch(JsonApiDocument document, Class<T> dtoType);
 
-  /**
-   * Binds an already-validated update document into a PATCH DTO described by a full generic type
-   * without re-parsing or re-validating. The caller ensures {@code dtoType} denotes the returned
-   * value.
-   */
+  /** Binds an already validated update document to a PATCH DTO using its full generic type. */
   Object bindPatch(JsonApiDocument document, Type dtoType);
 
-  /**
-   * Opt-in variant of {@link #bindPatch(JsonApiDocument, Class)} returning the same binding's DTO
-   * and source attribution, without re-parsing or re-validating the document.
-   *
-   * @throws UnsupportedOperationException when this implementation does not support attribution
-   */
+  /** Binds an already validated update document to a PATCH DTO with source lookup. */
   default <T> BoundResource<T> bindPatchWithSources(JsonApiDocument document, Class<T> dtoType) {
     throw new UnsupportedOperationException("PATCH binding source attribution is not supported");
   }
 
-  /**
-   * Generic-target variant of {@link #bindPatchWithSources(JsonApiDocument, Class)}. Callers narrow
-   * the DTO themselves because a plain {@code Type} cannot recover its type argument.
-   *
-   * @throws UnsupportedOperationException when this implementation does not support attribution
-   */
+  /** Binds an already validated update document to a generic PATCH DTO with source lookup. */
   @SuppressWarnings("java:S1452")
   default BoundResource<?> bindPatchWithSources(JsonApiDocument document, Type dtoType) {
     throw new UnsupportedOperationException("PATCH binding source attribution is not supported");
   }
 
-  /**
-   * Binds an already-validated update document into a {@link PatchCommand} without re-parsing or
-   * re-validating.
-   */
+  /** Binds an already validated update document to a PATCH command. */
   <T> PatchCommand<T> bindCommand(JsonApiDocument document, Class<T> resourceType);
 
   /**
-   * Binds an already-validated update document into a {@link PatchCommand} described by a full
-   * generic type without re-parsing or re-validating.
-   *
-   * <p>The wildcard is the honest declaration: a plain {@code Type} cannot recover the type
-   * argument, so callers assign or narrow the command themselves.
+   * Binds an already validated update document to a PATCH command using the full generic resource
+   * type.
    */
   @SuppressWarnings("java:S1452")
   PatchCommand<?> bindCommand(JsonApiDocument document, Type resourceType);

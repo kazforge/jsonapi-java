@@ -5,22 +5,14 @@ import com.kazforge.jsonapi.representation.RepresentationSelection;
 import java.util.Objects;
 
 /**
- * Backend-independent ordinary resource-write options composing existing neutral semantics. The
- * current Jackson adapters interpret these values through caller-configured Jackson.
+ * Top-level document members and representation selection for one resource write.
  *
- * <p>Carries the per-write document envelope (top-level links, meta, and JSON:API object) together
- * with the per-operation representation selection (include paths and sparse fieldsets). An absent
- * per-write {@code jsonapi} member (a null component on the envelope) is distinct from an explicit
- * per-write {@link com.kazforge.jsonapi.core.model.JsonApiObject}: explicit values override the
- * configured application-lifetime document default, while absence leaves that default in effect.
+ * <p>A supplied {@code jsonapi} object in the {@link DocumentEnvelope} overrides the runtime's
+ * document default. A null {@code jsonapi} component leaves that default in effect.
  *
- * <p>Representation policy is application/runtime configuration owned by the major-specific
- * runtime, not a per-write value: these options deliberately carry no policy, so a default write
- * always inherits the runtime's effective policy instead of overriding it with a concrete default.
- * Per-call policy overrides remain advanced.
- *
- * <p>Use {@link #defaults()} for the documented ordinary behavior: no document-level members and no
- * inclusion or fieldsets.
+ * <p>All writes inherit the runtime's representation policy. Pass a {@link RepresentationSelection}
+ * to request inclusion or sparse fieldsets. Per-call policy overrides are available through the
+ * advanced adapter API.
  */
 public record ResourceWriteOptions(DocumentEnvelope envelope, RepresentationSelection selection) {
 

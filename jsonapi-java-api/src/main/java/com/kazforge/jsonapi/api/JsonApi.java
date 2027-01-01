@@ -1,19 +1,10 @@
 package com.kazforge.jsonapi.api;
 
 /**
- * Backend-independent Level-1 JSON:API application entry point, currently implemented by the
- * configured Jackson 3 runtime.
+ * Entry point for JSON:API operations in client and server applications.
  *
- * <p>Level 1 coordinates ordinary client and server operations: strict resource reads,
- * single/collection writes, create/update authoring, linkage documents, raw documents with explicit
- * context, and presence-aware PATCH. Major-specific advanced APIs remain available for Jackson type
- * models, heterogeneous envelopes, runtime construction, and direct codec, mapper, or binder
- * control.
- *
- * <p>The contract is bidirectional and does not encode HTTP transport, persistence, authorization,
- * or controller policy. Application-lifetime Jackson and representation configuration belongs to
- * the major-specific runtime; this interface exposes cohesive per-operation facets only. Property
- * semantics are currently derived through caller-configured Jackson.
+ * <p>Configure the Jackson 3 runtime once, then use these operations to work with documents and
+ * DTOs. The application handles transport, persistence, authorization, and controller policy.
  */
 public interface JsonApi {
 

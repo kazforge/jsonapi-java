@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Backend-independent domain mapping, binding, registry, decoration, or representation failure. The
- * current Jackson adapters produce it through caller-configured Jackson.
+ * Jackson 3 adapter reports it during mapping.
  *
  * <p>Every exception carries a stable {@link MappingDiagnostic} code, an optional {@link
  * #resourceClass()}, and an optional {@link #location()} over JSON:API wire names. Adapter-produced

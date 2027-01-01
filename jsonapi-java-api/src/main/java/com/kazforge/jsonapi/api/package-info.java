@@ -1,30 +1,19 @@
 /**
- * Backend-independent Level-1 JSON:API application operations.
+ * JSON:API operations for reading and writing documents and binding resource updates.
  *
- * <p>Level 1 coordinates the ordinary client/server-neutral operations that applications commonly
- * need. Major-specific advanced APIs remain the explicit control surface for mapper configuration,
- * Jackson-native type models, heterogeneous registry-backed envelopes, and direct codec, mapping,
- * or binding composition. The Level-1 facade never guesses an ambiguous document shape or resource
- * target.
+ * <p>{@link com.kazforge.jsonapi.api.JsonApi} is the entry point. Use the Jackson 3 adapter's
+ * advanced APIs for Jackson-native types, heterogeneous registry-backed envelopes, or direct
+ * control of decoding, mapping, and binding.
  *
- * <p>The root {@link com.kazforge.jsonapi.api.JsonApi} exposes four facets: {@link
- * com.kazforge.jsonapi.api.JsonApiResources} (resources, create/update authoring), {@link
- * com.kazforge.jsonapi.api.JsonApiRelationships} (relationship-linkage documents), {@link
- * com.kazforge.jsonapi.api.JsonApiDocuments} (raw/general documents), and {@link
- * com.kazforge.jsonapi.api.JsonApiPatches} (presence-aware PATCH). Values {@link
- * com.kazforge.jsonapi.api.ResourceWriteOptions}, {@link
- * com.kazforge.jsonapi.api.ResourceDocument}, and {@link
- * com.kazforge.jsonapi.api.ResourceCollectionDocument} carry neutral per-operation state and add no
- * Jackson mechanics.
+ * <p>Callers own every input and output stream. Operations leave them open, including on failure.
+ * For resource and PATCH binding, a {@code Class<T>} gives a statically typed result. Supply a
+ * fully resolved {@link java.lang.reflect.Type} when the target has generic arguments to preserve.
+ * The {@code Type} overloads retain those arguments for binding and return {@code Object} or a
+ * broader result type, such as {@code BoundResource<?>}. Callers narrow the result as needed.
  *
- * <p>Resource create and typed PATCH operations offer opt-in {@link
- * com.kazforge.jsonapi.mapping.BoundResource} results with exact successful-binding source
- * attribution. Existing DTO-only operations remain independent of source collection; new source
- * methods default to explicit unsupported behavior for external facet implementations.
- *
- * <p>No type in this package imports or models backend implementation types. The facade adds no
- * unified failure family: document-read, core validation, and mapping failures retain their focused
- * contracts, and each adapter documents how its transport I/O failures cross the Level-1 boundary.
+ * <p>Document-read faults, core validation failures during writes, and mapping failures retain
+ * their own contracts. See {@link com.kazforge.jsonapi.diagnostic} for diagnostics and the adapter
+ * documentation for how it reports I/O failures.
  */
 @NullMarked
 package com.kazforge.jsonapi.api;
