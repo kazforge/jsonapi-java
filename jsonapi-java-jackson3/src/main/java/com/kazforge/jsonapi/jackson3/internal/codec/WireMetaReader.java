@@ -5,12 +5,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JsonParser;
 
-/**
- * Shared meta-object decoding for document, resource, error, and link wire readers.
- *
- * <p>Owned by the codec so nested readers decode meta without calling back into the top-level
- * document orchestrator.
- */
+/** Decodes meta objects consistently at document level and inside resources, links, and errors. */
 final class WireMetaReader {
 
   private WireMetaReader() {}

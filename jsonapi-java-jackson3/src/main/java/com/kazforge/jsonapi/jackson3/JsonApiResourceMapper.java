@@ -11,7 +11,6 @@ import com.kazforge.jsonapi.jackson3.internal.mapping.DomainResourceWriter;
 import com.kazforge.jsonapi.jackson3.internal.mapping.EffectiveRepresentation;
 import com.kazforge.jsonapi.jackson3.internal.mapping.IncludedResourcesResult;
 import com.kazforge.jsonapi.jackson3.mapping.ResourceDescription;
-import com.kazforge.jsonapi.mapping.IdentifierConverter;
 import com.kazforge.jsonapi.mapping.MappedDocument;
 import com.kazforge.jsonapi.representation.RepresentationPolicy;
 import com.kazforge.jsonapi.representation.RepresentationSelection;
@@ -24,47 +23,33 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
 
 /**
- * Maps annotated domain objects to JSON:API {@link ResourceObject} instances and documents.
+ * Maps annotated domain objects to JSON:API resource objects and documents. Pass a mapped document
+ * to {@link JsonApiDocumentWriter} to validate and serialize it. Use {@link JsonApiResourceBinder}
+ * to bind resource objects to DTOs.
  *
- * <p>Construct instances via {@link
- * JsonApiJackson3#resourceMapper(tools.jackson.databind.json.JsonMapper)} or its overloads, never
- * directly. The mapper is safe for concurrent use once created. Decorators supplied through a
- * {@link com.kazforge.jsonapi.mapping.ResourceDecoratorRegistry} are invoked during mapping and may
- * be called concurrently; they must themselves be safe for concurrent invocation when the mapper is
- * shared. Mapping uses Jackson's logical property model and caches resolved definitions by type and
- * configuration identity. JSON:API annotations assign semantic roles; configured Jackson owns
- * property discovery, visibility, external naming, mix-ins, creators, and value conversion.
- * Unannotated Jackson-visible properties do not participate, except the conventional identifier
- * whose Jackson external name is {@code id}. {@code @JsonApiId} maps only {@link
- * ResourceObject#id()} and {@code @JsonApiLocalId} maps only {@link ResourceObject#lid()}; the two
- * identity roles never fall back to each other.
+ * <p>Create and reuse a mapper with {@link
+ * JsonApiJackson3#resourceMapper(tools.jackson.databind.json.JsonMapper)} or its overloads. The
+ * mapper is safe to share across threads. Shared mappers require thread-safe identifier converters
+ * and {@linkplain com.kazforge.jsonapi.mapping.ResourceDecorator decorators}. See the {@linkplain
+ * com.kazforge.jsonapi.jackson3 package documentation} for how configured Jackson properties and
+ * JSON:API roles work together. {@code @JsonApiId} maps to {@link ResourceObject#id()} and
+ * {@code @JsonApiLocalId} maps to {@link ResourceObject#lid()}.
  *
- * <p>Mapping is write-only: this mapper produces core model objects. Feed them to a {@link
- * JsonApiDocumentWriter} for serialization. Read-side flat DTO binding is provided by {@link
- * JsonApiResourceBinder}.
+ * <p>Overloads without a declared type use the concrete runtime class. Pass a {@link JavaType} for
+ * a parameterized root such as {@code Container<Thing>} to preserve its type arguments in resource
+ * mapping, relationship linkage, and compound inclusion. The inferred form also works for concrete
+ * subclasses whose generic superclass bindings Jackson can resolve. If a member requires a type
+ * argument missing from a raw root type, mapping fails at that member.
  *
- * <p>The convenience methods infer a root {@link JavaType} from the concrete runtime class. Use the
- * overloads that accept a {@link JavaType} for a directly parameterized root such as {@code
- * Container<Thing>}; the declared type is retained through mapping, relationship linkage, and
- * compound inclusion. Concrete subclasses that bind a generic superclass can use the convenience
- * methods when Jackson resolves those bindings. An unparameterized generic root fails at the mapped
- * member that requires the missing declaration rather than inferring a type from runtime contents.
+ * <p>Use {@link RepresentationSelection} and {@link RepresentationPolicy} to request and govern
+ * inclusion. Mapping relationship linkage alone never adds included resources. Pass {@code null}
+ * for the envelope to omit its members. Collection methods consume the supplied iterable once.
  *
- * <p>Compound inclusion is opt-in via {@link RepresentationSelection} and {@link
- * RepresentationPolicy} on the mapper overloads that accept representation inputs. Relationship
- * mapping alone never requests inclusion. Callers without an envelope pass {@code null} for the
- * envelope argument.
- *
- * <p>Sparse fieldsets are applied only by {@link #toMappedDocument(Object, DocumentEnvelope,
- * RepresentationSelection, RepresentationPolicy)} and {@link #toMappedCollectionDocument(Iterable,
- * DocumentEnvelope, RepresentationSelection, RepresentationPolicy)}. Those overloads return a
- * {@link MappedDocument} carrying the identities of included resources whose inbound linkage was
- * removed by an applied fieldset; a document writer composes that provenance into validation. The
- * non-mapped representation overloads (with or without a declared {@link JavaType}) reject a
- * non-empty fieldset map with {@link MappingDiagnostic#FIELDSETS_REQUIRE_MAPPED_DOCUMENT}.
- *
- * <p>For custom identifier conversion, supply an {@link IdentifierConverter} at construction time.
- * The default converter delegates to {@link Object#toString()}.
+ * <p>For sparse fieldsets, use the methods that return {@link MappedDocument}. The result records
+ * included resource identities whose linking relationship was removed by a fieldset while inclusion
+ * still followed it. The writer uses those exemptions during validation. Overloads that return a
+ * plain document reject non-empty fieldset maps with {@link
+ * MappingDiagnostic#FIELDSETS_REQUIRE_MAPPED_DOCUMENT}.
  */
 public final class JsonApiResourceMapper {
 
@@ -119,11 +104,7 @@ public final class JsonApiResourceMapper {
     return buildDocument(new DocumentData.SingleResource(resourceObject), envelope, null);
   }
 
-  /**
-   * Maps a domain object to a document with optional envelope members and explicit compound
-   * inclusion from {@code selection} governed by {@code policy}. Rejects a non-empty fieldset map;
-   * use {@link #toMappedDocument} when applying sparse fieldsets.
-   */
+  /** Maps one resource with an optional envelope and requested compound inclusion. */
   public JsonApiDocument toDocument(
       Object resource,
       @Nullable DocumentEnvelope envelope,
@@ -133,8 +114,8 @@ public final class JsonApiResourceMapper {
   }
 
   /**
-   * Maps a domain object to a document with explicit inclusion using the complete declared Jackson
-   * type supplied by the caller.
+   * Uses the declared type for {@link #toDocument(Object, DocumentEnvelope,
+   * RepresentationSelection, RepresentationPolicy)}.
    */
   public JsonApiDocument toDocument(
       Object resource,
@@ -156,12 +137,7 @@ public final class JsonApiResourceMapper {
     return buildDocument(new DocumentData.SingleResource(resourceObject), envelope, included);
   }
 
-  /**
-   * Maps a domain object with optional envelope members, compound inclusion, and sparse fieldsets
-   * from {@code selection} governed by {@code policy}. Returns a {@link MappedDocument} whose
-   * linkage exemptions name included resources whose linking relationship was omitted by an applied
-   * fieldset while inclusion still traversed it.
-   */
+  /** Maps one resource with requested inclusion and sparse fieldsets. */
   public MappedDocument toMappedDocument(
       Object resource,
       @Nullable DocumentEnvelope envelope,
@@ -170,7 +146,10 @@ public final class JsonApiResourceMapper {
     return toMappedDocument(resource, writer.inferredType(resource), envelope, selection, policy);
   }
 
-  /** Maps a domain object with inclusion and sparse fieldsets using a complete declared type. */
+  /**
+   * Uses the declared type for {@link #toMappedDocument(Object, DocumentEnvelope,
+   * RepresentationSelection, RepresentationPolicy)}.
+   */
   public MappedDocument toMappedDocument(
       Object resource,
       JavaType resourceType,
@@ -227,14 +206,11 @@ public final class JsonApiResourceMapper {
   }
 
   /**
-   * Maps a domain object for create-request authoring with optional envelope members, compound
-   * inclusion, and sparse fieldsets from {@code selection} governed by {@code policy}. Unlike
-   * {@link #toMappedDocument}, a primary resource with neither {@code id} nor {@code lid} value
-   * maps with both members absent instead of failing; core {@code CREATE_REQUEST} validation owns
-   * that leniency when the document is written. Compound inclusion likewise traverses an
-   * identity-less primary while included resources still require identity, and related linkage uses
-   * normal extraction. Returns a {@link MappedDocument} carrying sparse-fieldset linkage provenance
-   * like {@link #toMappedDocument}.
+   * Maps a create request with requested inclusion and sparse fieldsets. The primary resource may
+   * omit both {@code id} and {@code lid}, even when inclusion follows a relationship from it.
+   * Included resources still require identity, and relationship linkage uses the usual identifier
+   * mapping. Write the result with a context for {@link
+   * com.kazforge.jsonapi.core.validation.DocumentUsage#CREATE_REQUEST} to apply create validation.
    */
   public MappedDocument toMappedCreateDocument(
       Object resource,
@@ -245,7 +221,10 @@ public final class JsonApiResourceMapper {
         resource, writer.inferredType(resource), envelope, selection, policy);
   }
 
-  /** Maps a domain object for create-request authoring using a complete declared type. */
+  /**
+   * Uses the declared type for {@link #toMappedCreateDocument(Object, DocumentEnvelope,
+   * RepresentationSelection, RepresentationPolicy)}.
+   */
   public MappedDocument toMappedCreateDocument(
       Object resource,
       JavaType resourceType,
@@ -301,12 +280,7 @@ public final class JsonApiResourceMapper {
         new DocumentData.ResourceCollection(List.copyOf(resourceObjects)), envelope, null);
   }
 
-  /**
-   * Maps a primary collection to a document with optional envelope members and explicit compound
-   * inclusion from {@code selection} governed by {@code policy}. The iterable is materialized once
-   * and reused for type validation, primary mapping, and inclusion traversal. Rejects a non-empty
-   * fieldset map; use {@link #toMappedCollectionDocument} when applying sparse fieldsets.
-   */
+  /** Maps a collection with an optional envelope and requested compound inclusion. */
   public JsonApiDocument toCollectionDocument(
       Iterable<?> resources,
       @Nullable DocumentEnvelope envelope,
@@ -323,8 +297,8 @@ public final class JsonApiResourceMapper {
   }
 
   /**
-   * Maps a homogeneous collection with explicit compound inclusion using the complete declared
-   * element type supplied by the caller.
+   * Uses the declared element type for {@link #toCollectionDocument(Iterable, DocumentEnvelope,
+   * RepresentationSelection, RepresentationPolicy)}.
    */
   public JsonApiDocument toCollectionDocument(
       Iterable<?> resources,
@@ -362,12 +336,7 @@ public final class JsonApiResourceMapper {
     return buildDocument(new DocumentData.ResourceCollection(primary), envelope, included);
   }
 
-  /**
-   * Maps a primary collection with optional envelope members, compound inclusion, and sparse
-   * fieldsets from {@code selection} governed by {@code policy}. The iterable is materialized once.
-   * Returns a {@link MappedDocument} whose linkage exemptions fold fieldset-removed linking
-   * relationships across primary and included selective writes.
-   */
+  /** Maps a collection with requested inclusion and sparse fieldsets. */
   public MappedDocument toMappedCollectionDocument(
       Iterable<?> resources,
       @Nullable DocumentEnvelope envelope,
@@ -384,8 +353,8 @@ public final class JsonApiResourceMapper {
   }
 
   /**
-   * Maps a homogeneous collection with inclusion and sparse fieldsets using a complete declared
-   * type.
+   * Uses the declared element type for {@link #toMappedCollectionDocument(Iterable,
+   * DocumentEnvelope, RepresentationSelection, RepresentationPolicy)}.
    */
   public MappedDocument toMappedCollectionDocument(
       Iterable<?> resources,

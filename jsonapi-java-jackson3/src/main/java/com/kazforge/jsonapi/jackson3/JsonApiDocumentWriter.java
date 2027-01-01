@@ -19,22 +19,18 @@ import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Validates a {@link JsonApiDocument} against a bound {@link ValidationContext}, then writes it
- * with deterministic JSON:API v1.1 wire semantics.
+ * Writes JSON:API v1.1 documents with deterministic member order. Create a writer with {@link
+ * JsonApiJackson3#writer(JsonMapper, ValidationContext)} to select validation rules.
  *
- * <p>Aggregate validation always runs before generator output starts, so validation failure cannot
- * leave a partially written document.
+ * <p>The writer validates the whole document before writing any output. For a {@link
+ * MappedDocument}, it adds the mapping's sparse-fieldset linkage exemptions to any already in the
+ * validation context and preserves every other setting. An empty set of mapped exemptions uses the
+ * bound context as supplied.
  *
- * <p>Writing a {@link MappedDocument} is provenance-aware: this writer composes its bound context
- * with the mapping's sparse-fieldset linkage exemptions before validation, so callers never
- * translate mapping provenance into validation policy themselves. Every other bound setting is
- * preserved; an empty exemption set validates exactly like plain document writing. All output forms
- * share one composition path.
- *
- * <p>Caller-provided {@link OutputStream} and {@link Writer} sinks remain caller-owned and are
- * never closed. The caller owns the buffering and flushing lifecycle of layers it supplies. An
- * {@link IOException} from either sink is the cause of an {@link UncheckedIOException}. Other
- * Jackson serialization failures propagate unchanged.
+ * <p>Stream and writer overloads close the generator they create and leave the sink open. The
+ * caller manages the sink's buffering and flushing lifecycle. An {@link IOException} from the sink
+ * becomes an {@link UncheckedIOException} with the original exception as its cause. Other Jackson
+ * serialization failures propagate unchanged.
  */
 public final class JsonApiDocumentWriter {
 
@@ -75,11 +71,7 @@ public final class JsonApiDocumentWriter {
     return mapper.writeValueAsBytes(document);
   }
 
-  /**
-   * Validates {@code document} against the bound context, then writes it to {@code out}. The stream
-   * remains caller-owned and is not closed; the caller owns its buffering and flushing lifecycle.
-   * Only the generator created for this call is closed.
-   */
+  /** Writes UTF-8 JSON to the given stream. */
   public void writeValue(OutputStream out, JsonApiDocument document) {
     Objects.requireNonNull(out, "out");
     Objects.requireNonNull(document, DOCUMENT_PARAM);
@@ -87,11 +79,7 @@ public final class JsonApiDocumentWriter {
     mapper.writeValue(nonClosing(out), document);
   }
 
-  /**
-   * Validates {@code document} against the bound context, then writes it to {@code out}. The writer
-   * remains caller-owned and is not closed; the caller owns its buffering and flushing lifecycle.
-   * Only the generator created for this call is closed.
-   */
+  /** Writes JSON to the given writer. */
   public void writeValue(Writer out, JsonApiDocument document) {
     Objects.requireNonNull(out, "out");
     Objects.requireNonNull(document, DOCUMENT_PARAM);
@@ -99,10 +87,7 @@ public final class JsonApiDocumentWriter {
     mapper.writeValue(nonClosing(out), document);
   }
 
-  /**
-   * Validates {@code document} against the bound context, then writes it through {@code generator}.
-   * The caller owns the generator and closes it.
-   */
+  /** Writes through the given generator, which the caller closes. */
   public void writeValue(JsonGenerator generator, JsonApiDocument document) {
     Objects.requireNonNull(generator, "generator");
     Objects.requireNonNull(document, DOCUMENT_PARAM);
@@ -110,27 +95,19 @@ public final class JsonApiDocumentWriter {
     mapper.writeValue(generator, document);
   }
 
-  /**
-   * Validates {@code mapped.document()} against the bound context composed with {@code mapped}'s
-   * sparse-fieldset linkage exemptions, then returns the JSON string.
-   */
+  /** Returns the mapped document as JSON text. */
   public String writeValueAsString(MappedDocument mapped) {
     return mapper.writeValueAsString(validatedDocument(mapped));
   }
 
-  /**
-   * Validates {@code mapped.document()} against the bound context composed with {@code mapped}'s
-   * sparse-fieldset linkage exemptions, then returns the UTF-8 JSON bytes.
-   */
+  /** Returns the mapped document as UTF-8 JSON bytes. */
   public byte[] writeValueAsBytes(MappedDocument mapped) {
     return mapper.writeValueAsBytes(validatedDocument(mapped));
   }
 
   /**
-   * Validates {@code mapped.document()} against the bound context composed with {@code mapped}'s
-   * sparse-fieldset linkage exemptions, then writes it to {@code out}. The stream is not closed; it
-   * remains caller-owned, including its buffering and flushing lifecycle. Only the generator
-   * created for this call is closed.
+   * Writes a mapped document. See {@link #writeValue(OutputStream, JsonApiDocument)} for the output
+   * contract.
    */
   public void writeValue(OutputStream out, MappedDocument mapped) {
     Objects.requireNonNull(out, "out");
@@ -138,10 +115,8 @@ public final class JsonApiDocumentWriter {
   }
 
   /**
-   * Validates {@code mapped.document()} against the bound context composed with {@code mapped}'s
-   * sparse-fieldset linkage exemptions, then writes it to {@code out}. The writer is not closed; it
-   * remains caller-owned, including its buffering and flushing lifecycle. Only the generator
-   * created for this call is closed.
+   * Writes a mapped document. See {@link #writeValue(Writer, JsonApiDocument)} for the output
+   * contract.
    */
   public void writeValue(Writer out, MappedDocument mapped) {
     Objects.requireNonNull(out, "out");
@@ -149,20 +124,15 @@ public final class JsonApiDocumentWriter {
   }
 
   /**
-   * Validates {@code mapped.document()} against the bound context composed with {@code mapped}'s
-   * sparse-fieldset linkage exemptions, then writes it through {@code generator}. The caller owns
-   * the generator and closes it.
+   * Writes a mapped document. See {@link #writeValue(JsonGenerator, JsonApiDocument)} for the
+   * output contract.
    */
   public void writeValue(JsonGenerator generator, MappedDocument mapped) {
     Objects.requireNonNull(generator, "generator");
     mapper.writeValue(generator, validatedDocument(mapped));
   }
 
-  /**
-   * Single provenance-composition path shared by every output form: derive the effective context
-   * from the bound base plus the mapping's sparse-fieldset linkage exemptions, validate first, and
-   * only then emit.
-   */
+  /** Merges the mapped exemptions with existing exemptions so neither source loses its entries. */
   private JsonApiDocument validatedDocument(MappedDocument mapped) {
     Objects.requireNonNull(mapped, MAPPED_PARAM);
     Set<ResourceIdentity> mappedExemptions = mapped.sparseFieldsetLinkageExemptions();

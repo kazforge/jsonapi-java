@@ -11,12 +11,8 @@ import java.util.Objects;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Jackson 3 Level-1 raw/general JSON:API documents.
- *
- * <p>Reads stay explicit where inference is unsafe: callers supply the semantic read context rather
- * than relying on the facade to guess ambiguous shapes. Writes validate under the resource-endpoint
- * defaults or a caller-supplied validation context; raw create/update request writing stays
- * advanced.
+ * Reads raw documents with the caller's decoding context and validates writes with the selected
+ * endpoint rules. See {@link JsonApiDocuments} for the document operations.
  */
 final class Jackson3JsonApiDocuments implements JsonApiDocuments {
 

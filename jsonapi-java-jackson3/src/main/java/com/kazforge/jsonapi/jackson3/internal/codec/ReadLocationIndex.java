@@ -6,8 +6,8 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Retains the first captured {@link SourceLocation} for each JSON Pointer-like path so aggregate
- * and post-parse failures can resolve the exact or nearest enclosing token location.
+ * Keeps the first source location for each wire path. Validation can report the nearest recorded
+ * ancestor when an exact path has no token, for example when a member is missing.
  */
 public final class ReadLocationIndex {
 

@@ -8,12 +8,7 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
 
-/**
- * Recursive open JSON value decoding shared by codec wire readers.
- *
- * <p>Depends on token primitives and object-member iteration; token primitives never depend back on
- * open-value decoding, and member iteration never depends on open values.
- */
+/** Decodes arbitrary JSON values for attributes, meta, and additional members. */
 final class WireOpenValues {
 
   private WireOpenValues() {}

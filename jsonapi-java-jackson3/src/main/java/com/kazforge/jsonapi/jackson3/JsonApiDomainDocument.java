@@ -19,17 +19,13 @@ import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Immutable, validated, domain-facing JSON:API document envelope with flat primary DTOs and
- * independently bound {@code included} DTOs.
+ * Immutable envelope returned by {@link JsonApiDomainDocumentReader}. Primary and included
+ * resources are bound to DTOs. Use {@link #metaAs(Class)} or {@link #metaAs(JavaType)} to convert
+ * top-level metadata with the same derived mapper that bound the resources.
  *
- * <p>Construct instances via {@link JsonApiDomainDocumentReader#readValue} or {@link
- * JsonApiDomainDocumentReader#fromDocument}; there is no public constructor because {@link
- * #metaAs(Class)} and {@link #metaAs(JavaType)} require the reader's derived mapper retained at
- * construction. Component nullness mirrors {@link com.kazforge.jsonapi.core.model.JsonApiDocument}:
- * Java {@code null} means the member is absent, {@link DomainData.NullData} means explicit JSON
- * {@code null}, and a present-empty {@code included: []} yields a non-null empty {@link
- * IncludedResources}. Collections are defensively copied at construction and exposed as
- * unmodifiable views.
+ * <p>Java {@code null} means a member is absent. {@link DomainData.NullData} represents explicit
+ * JSON {@code null} for primary data. A present {@code included: []} yields an empty {@link
+ * IncludedResources}. Collections exposed by the envelope are unmodifiable snapshots.
  */
 public final class JsonApiDomainDocument {
 
@@ -89,11 +85,7 @@ public final class JsonApiDomainDocument {
   }
 
   /**
-   * Converts {@link #meta()} members to the given Java type using the domain reader's derived
-   * binder mapper, or returns {@code null} when {@code meta} is absent.
-   *
-   * @throws JsonApiMappingException with {@link MappingDiagnostic#UNSUPPORTED_ATTRIBUTE_VALUE} at
-   *     {@code /meta} when conversion fails
+   * Converts metadata to a parameterized target type using the contract of {@link #metaAs(Class)}.
    */
   public @Nullable Object metaAs(JavaType targetType) {
     return convertMeta(targetType);

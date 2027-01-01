@@ -6,11 +6,9 @@ import com.kazforge.jsonapi.document.PrimaryDataKind;
 import tools.jackson.core.JsonParser;
 
 /**
- * Token-driven decoder from JSON:API wire forms into public core model types.
- *
- * <p>Does not run aggregate validation; callers validate after construction. Unknown structural
- * members are discarded on read using the bound {@link ValidationContext}; recognized standard,
- * extension, allowed-profile, and {@code @} members decode as today.
+ * Decodes the JSON:API document at the current token into core model values. The public reader runs
+ * aggregate validation after decoding. Structural readers apply the {@link ValidationContext} when
+ * deciding which additional members to retain.
  */
 public final class JsonApiWireReader {
 

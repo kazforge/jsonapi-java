@@ -5,7 +5,7 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.TokenStreamLocation;
 
-/** Converts Jackson locations into safe {@link SourceLocation} values. */
+/** Copies numeric source coordinates from Jackson without retaining a reference to the input. */
 public final class ReadLocations {
 
   private ReadLocations() {}

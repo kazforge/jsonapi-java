@@ -10,13 +10,8 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Jackson 3 Level-1 relationship-linkage documents in both directions.
- *
- * <p>Reads require identifier primary data and never coerce across to-one and to-many shapes. The
- * bound reader explicitly composes identifier decoding with the relationship endpoint role, while
- * the bound writer validates linkage documents under that same role. Writes emit minimal linkage
- * documents without requiring domain DTO registration. Top-level linkage-document members stay on
- * the documents facet.
+ * Reads and writes identifier linkage using the relationship endpoint rules. Use the documents API
+ * when a linkage document needs top-level members beyond primary data.
  */
 final class Jackson3JsonApiRelationships implements JsonApiRelationships {
 

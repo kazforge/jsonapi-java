@@ -15,31 +15,26 @@ import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Binds validated JSON:API {@link ResourceObject} values to annotated flat DTO types.
+ * Binds already-validated {@link ResourceObject} values to annotated flat DTOs. Use {@link
+ * JsonApiJackson3#resourceBinder(JsonMapper)} or its overloads to create a reusable binder. Pass a
+ * {@link JavaType} to keep the type arguments of a parameterized DTO.
  *
- * <p>Construct instances via {@link JsonApiJackson3#resourceBinder(JsonMapper)} or its overloads,
- * never directly. The binder is safe for concurrent use once created. Binding uses the mapping
- * definitions (resolver and cache) and one {@link JsonMapper#convertValue(Object, JavaType)} per
- * resource, so Jackson's logical property model, creators, deserializers, converters, naming,
- * mix-ins, and configured modules remain authoritative. JSON:API annotations assign semantic roles;
- * unannotated Jackson-visible properties do not participate, except the conventional identifier
- * whose Jackson external name is {@code id}. Wire {@code id} binds only to the id role and wire
- * {@code lid} only to the {@code @JsonApiLocalId} role; neither member ever falls back into the
- * other role's property.
+ * <p>Jackson constructs the DTO using its configured property rules and value conversion. See the
+ * {@linkplain com.kazforge.jsonapi.jackson3 package documentation} for how JSON:API roles are
+ * assigned. The binder works with resource objects and leaves JSON parsing and document validation
+ * to the reader.
  *
- * <p>Binding is read-only and document-first: callers pass an already-validated {@link
- * ResourceObject} and the binder never parses JSON nor reads document {@code included}.
- * Relationship properties receive linkage only — {@link
- * com.kazforge.jsonapi.core.model.ResourceIdentifier} (and {@link java.util.Optional}, {@link
- * java.util.List}, {@link java.util.Set}, or array variants) bind from linkage directly; any other
- * target class requires a registered {@link
- * com.kazforge.jsonapi.jackson3.mapping.RelationshipLinkageMapper}. Built-in identifier linkage
- * preserves {@code ResourceIdentifier.meta} and still drops additional members. Write overlay of
- * application-owned identifier meta uses opt-in {@link
- * com.kazforge.jsonapi.mapping.RelationshipLinkage}; it is not relationship-level {@code meta}.
+ * <p>Relationships bind from linkage, independently of {@code included}. Built-in linkage supports
+ * {@link com.kazforge.jsonapi.core.model.ResourceIdentifier}, including optional, list, set, and
+ * array shapes. It preserves identifier {@code meta} and drops additional identifier members. For
+ * other target classes register a {@link
+ * com.kazforge.jsonapi.jackson3.mapping.RelationshipLinkageMapper}. Use {@link
+ * com.kazforge.jsonapi.mapping.RelationshipLinkage} to carry application-owned identifier metadata
+ * when writing linkage.
  *
- * <p>Binding failures throw {@link JsonApiMappingException} with a stable {@link MappingDiagnostic}
- * and a resource-relative JSON Pointer-like path.
+ * <p>The binder is safe to share across threads when its custom identifier converter and linkage
+ * mappers are safe for concurrent calls. Binding failures raise {@link JsonApiMappingException}
+ * with a stable {@link MappingDiagnostic} and a resource-relative path when available.
  */
 public final class JsonApiResourceBinder {
 
@@ -95,8 +90,8 @@ public final class JsonApiResourceBinder {
   }
 
   /**
-   * Binds a homogeneous collection of resource objects to DTOs of the given Java type. Every
-   * element's {@code type} must match the target's {@code @JsonApiResource.type()}.
+   * Binds a parameterized element type under the same type-matching rules as {@link
+   * #fromResources(List, Class)}.
    */
   public List<Object> fromResources(List<ResourceObject> resources, JavaType targetType) {
     Objects.requireNonNull(resources, "resources");

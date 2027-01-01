@@ -27,27 +27,19 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Configured Jackson 3 implementation of the major-neutral Level-1 {@link JsonApi} application
- * contract.
+ * Jackson 3 implementation of {@link JsonApi} for applications that read and write JSON:API
+ * documents. Reuse one runtime to validate documents, map resources, and bind create and PATCH DTOs
+ * with the same configuration.
  *
- * <p>Obtain instances through {@link JsonApiJackson3#jsonApi(JsonMapper)} for documented defaults
- * or {@link JsonApiJackson3#builder(JsonMapper)} for coherent application-lifetime configuration
- * (identifier conversion, custom linkage mapping, representation policy, resource decoration, and
- * an optional resource-write JSON:API version default). The runtime is immutable and safe for
- * concurrent use once created.
+ * <p>Create it with {@link JsonApiJackson3#jsonApi(JsonMapper)} or {@link
+ * JsonApiJackson3#builder(JsonMapper)}. The runtime is immutable and safe to share across threads.
+ * If you share it, supply collaborators such as identifier converters, linkage mappers, and
+ * decorators that are safe to call concurrently.
  *
- * <p>The runtime coordinates the capability pipeline internally: resource mapping with configured
- * decoration, mapped-document validation, document writing, document decoding with aggregate
- * validation, flat DTO binding, and PATCH projection — so ordinary callers never orchestrate those
- * steps manually. The advanced capability APIs are also available.
- *
- * <p>Request-scoped values (representation selection, document envelope, and expected update
- * identity) stay method arguments. An absent per-write {@code jsonapi} member may inherit the
- * configured application-lifetime default on {@link JsonApiResources} writes, while an explicit
- * value always wins completely. Raw document and minimal linkage writes remain explicit. The
- * relationship facet explicitly composes identifier decoding with the relationship endpoint role;
- * the ordinary response writer stays on the resource endpoint role for resources, while raw
- * document writes accept an explicit validation context for other endpoint rules.
+ * <p>Pass request-specific settings, such as a representation selection, document envelope, or
+ * expected update identity, to the operation. See {@link JsonApiResources}, {@link
+ * JsonApiRelationships}, {@link JsonApiDocuments}, and {@link JsonApiPatches} for their respective
+ * validation rules and use cases.
  */
 public final class Jackson3JsonApi implements JsonApi {
 
@@ -173,8 +165,9 @@ public final class Jackson3JsonApi implements JsonApi {
   }
 
   /**
-   * Mutable builder for one immutable {@link Jackson3JsonApi}. Every setting except the mapper is
-   * optional and selects the same documented default as the corresponding capability factory.
+   * Sets defaults shared across requests. By default the runtime uses {@link
+   * IdentifierConverter#defaults()} and {@link RepresentationPolicy#defaults()}, with no custom
+   * linkage mappers, resource decorators, or default {@code jsonapi} member.
    */
   public static final class Builder {
 
@@ -196,8 +189,7 @@ public final class Jackson3JsonApi implements JsonApi {
     }
 
     /**
-     * Uses custom relationship linkage mappers keyed by relationship target class. The map is
-     * snapshotted on {@link #build()}.
+     * Registers custom linkage mappers by relationship target class. Copies the map when called.
      */
     public Builder linkageMappers(Map<Class<?>, RelationshipLinkageMapper> linkageMappers) {
       Objects.requireNonNull(linkageMappers, "linkageMappers");
@@ -206,9 +198,8 @@ public final class Jackson3JsonApi implements JsonApi {
     }
 
     /**
-     * Uses the given representation policy as the application default governing per-operation
-     * representation selections. Default writes inherit this policy; per-call overrides remain
-     * advanced.
+     * Sets the policy for per-request representation selections on runtime resource writes. Use
+     * {@link JsonApiResourceMapper} to supply a policy directly for a mapping operation.
      */
     public Builder representationPolicy(RepresentationPolicy representationPolicy) {
       this.representationPolicy =
@@ -223,12 +214,12 @@ public final class Jackson3JsonApi implements JsonApi {
     }
 
     /**
-     * Advertises the given JSON:API version on resource documents written by this runtime when a
-     * write does not supply an explicit {@code jsonapi} object. This setting describes the document
-     * {@code jsonapi.version}; it is not HTTP API or business versioning and does not negotiate
-     * media type extensions or profiles.
+     * Sets the default {@code jsonapi.version} on resource writes that supply no {@code jsonapi}
+     * object. A supplied object takes precedence in full. Raw document and minimal linkage writes
+     * use their own document members.
      *
-     * <p>The supplied value is preserved as-is and must not be {@code null}.
+     * <p>The version string must be non-null and is preserved as supplied. This setting does not
+     * negotiate media type extensions or profiles or control the application's API version.
      */
     public Builder jsonApiVersion(String jsonApiVersion) {
       this.defaultJsonApi =

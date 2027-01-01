@@ -33,13 +33,8 @@ import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Jackson 3 Level-1 resource operations: strict homogeneous reads, single/collection writes, and
- * create/update authoring.
- *
- * <p>Reads decode and fully validate the document, require the declared primary shape, and bind
- * directly to the caller type without a resource-type registry. Writes map with configured
- * decoration, validate the mapped document, and emit — including sparse-fieldset provenance —
- * without caller choreography.
+ * Reads homogeneous resource documents and binds the caller's DTO type without a registry. Writes
+ * carry sparse-fieldset linkage exemptions from mapping into document validation.
  */
 final class Jackson3JsonApiResources implements JsonApiResources {
 

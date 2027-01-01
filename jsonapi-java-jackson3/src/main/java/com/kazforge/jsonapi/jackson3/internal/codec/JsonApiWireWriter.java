@@ -23,8 +23,8 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JsonGenerator;
 
 /**
- * Emits JSON:API document and nested model values with deterministic member order and wire-state
- * preservation (absence vs explicit null, flat wrappers, sealed variants).
+ * Writes core document values in a stable member order. The model determines whether a member is
+ * omitted, written as JSON null, or written with a value.
  */
 final class JsonApiWireWriter {
 
