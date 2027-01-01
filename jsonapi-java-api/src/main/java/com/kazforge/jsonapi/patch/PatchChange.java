@@ -4,12 +4,10 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Backend-independent requested change in a {@link PatchCommand}: a supplied mapped attribute,
- * relationship, or resource-side meta location. The current Jackson adapters populate it through
- * caller-configured Jackson. Identifier meta ({@code ResourceIdentifier.meta}) is not an
- * independent change variant; applications that need it opt into {@link
- * com.kazforge.jsonapi.mapping.RelationshipLinkage} and it participates only as part of
- * whole-linkage replacement on {@link RelationshipChange}.
+ * A change in a {@link PatchCommand} for a supplied attribute, relationship, or meta member.
+ * Identifier meta ({@code ResourceIdentifier.meta}) is not an independent change variant;
+ * applications that need it opt into {@link com.kazforge.jsonapi.mapping.RelationshipLinkage} and
+ * it participates only as part of whole-linkage replacement on {@link RelationshipChange}.
  *
  * <p>Omitted members never appear. Explicit attribute JSON {@code null} is {@code value == null} on
  * a present {@link AttributeChange}. Relationship {@code NullLinkage} is Java {@code null} or empty
@@ -29,9 +27,8 @@ public sealed interface PatchChange
   /**
    * Logical application-property identity on the annotated DTO (Java field, record component, or
    * JavaBean name). Distinct from {@link #jsonapiName()}, which is the final JSON:API member name
-   * after configured-Jackson external naming applies. This value does not carry the
-   * configured-Jackson external property name as a third field; the current adapters translate
-   * between the two through caller-configured Jackson.
+   * after configured-Jackson external naming applies. The adapter uses the configured Jackson
+   * mapper to resolve external property names.
    */
   String logicalName();
 

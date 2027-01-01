@@ -5,7 +5,7 @@ import java.io.Serializable;
 
 /**
  * Backend-independent payload-safe source position for a document-read diagnostic. The current
- * Jackson adapters populate it from parser positions reported through caller-configured Jackson.
+ * Jackson 3 adapter obtains it from the parser.
  *
  * <p>The value contains line, column, and character/byte offsets only, never source text. A
  * negative component is unavailable; {@link #UNKNOWN} has no available components.

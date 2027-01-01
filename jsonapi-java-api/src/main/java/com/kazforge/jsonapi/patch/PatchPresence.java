@@ -3,8 +3,7 @@ package com.kazforge.jsonapi.patch;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Backend-independent tri-state presence for a single patchable PATCH DTO member. The current
- * Jackson adapters populate it through caller-configured Jackson conversion.
+ * Presence of a member in a typed PATCH request.
  *
  * <p>A patchable attribute or relationship declared as {@code PatchPresence<T>} on an annotated
  * PATCH DTO distinguishes three states: the member was omitted from the update document ({@link

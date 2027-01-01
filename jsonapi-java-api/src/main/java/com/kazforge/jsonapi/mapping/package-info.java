@@ -1,26 +1,20 @@
 /**
- * Backend-independent application/domain mapping contracts and values.
+ * Values and configuration for mapping between Java resources and JSON:API documents.
  *
- * <p>JSON:API mapping roles select protocol locations without replacing the backend's property
- * configuration. Identifier conversion, resource-type registrations, and resource decorators are
- * explicit inputs to major-specific mapper or reader construction; there is no global registry or
- * ambient mapping configuration.
+ * <p>JSON:API mapping roles select protocol locations while the adapter's property configuration
+ * controls how Java properties bind. Identifier converters, resource-type registrations, and
+ * decorators are supplied when configuring the mapper or reader.
  *
- * <p>{@link com.kazforge.jsonapi.mapping.MappedDocument} carries mapping-produced sparse-fieldset
- * provenance to the document writer so validation observes the representation that was actually
- * mapped. {@link com.kazforge.jsonapi.mapping.DomainData} and {@link
- * com.kazforge.jsonapi.mapping.IncludedResources} preserve document shape and wire order for
- * advanced heterogeneous envelopes. {@link com.kazforge.jsonapi.mapping.RelationshipLinkage} is the
- * opt-in carrier for meta owned by one relationship identifier occurrence. {@link
- * com.kazforge.jsonapi.mapping.ResourceReference} distinguishes a typed persistent ID from an
- * already available resource in a mapped relationship.
+ * <p>{@link com.kazforge.jsonapi.mapping.MappedDocument} carries sparse-fieldset linkage
+ * information from mapping to write validation. {@link com.kazforge.jsonapi.mapping.DomainData} and
+ * {@link com.kazforge.jsonapi.mapping.IncludedResources} preserve document shape and wire order for
+ * heterogeneous results. {@link com.kazforge.jsonapi.mapping.RelationshipLinkage} carries meta for
+ * one relationship identifier occurrence. {@link com.kazforge.jsonapi.mapping.ResourceReference}
+ * can hold a typed persistent ID or an available resource.
  *
- * <p>{@link com.kazforge.jsonapi.mapping.BoundResource} carries a successfully bound primary DTO
- * together with immutable request-local source lookup. {@link
- * com.kazforge.jsonapi.mapping.BindingSource} distinguishes known omission, explicit wire null,
- * supplied non-null values, and unresolved attribution. Only supplied values carry exact
- * document-relative locations. This is input attribution, not validation, update policy, or
- * construction-failure path translation.
+ * <p>For source lookup after a successful bind, see {@link
+ * com.kazforge.jsonapi.mapping.BoundResource} and {@link
+ * com.kazforge.jsonapi.mapping.BindingSource}.
  */
 @NullMarked
 package com.kazforge.jsonapi.mapping;

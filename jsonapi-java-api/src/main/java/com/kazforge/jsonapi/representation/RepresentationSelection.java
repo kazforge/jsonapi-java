@@ -9,18 +9,18 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
- * Backend-independent immutable per-operation selection of include paths and sparse fieldsets. The
- * current Jackson adapters resolve its JSON:API member names through caller-configured Jackson.
+ * Immutable include paths and sparse fieldsets for one write.
  *
- * <p>An absent include request ({@code include} was not supplied) omits {@code included}. An
- * explicitly requested empty include emits {@code included: []} when no resources resolve, and a
- * non-empty include-path list that resolves to no resources does the same. An absent fieldset type
- * leaves its attributes and relationships unrestricted; a present type with an empty list selects
- * none. Include-path segments and field names are final JSON:API external member names resolved by
- * the configured Jackson mapper, never logical application-property identities.
+ * <p>When the request omits {@code include}, the output omits {@code included}. An explicit include
+ * request emits {@code "included": []} if the path list is empty or the paths resolve to no
+ * resources.
  *
- * <p>This value contains representation-shaping requests only. It does not model filters, sorting,
- * pagination, persistence projections, authorization state, or query predicates.
+ * <p>Omitting a resource type from the fieldsets leaves its attributes and relationships
+ * unrestricted by the selection. An empty fieldset for that type selects none. Use the external
+ * JSON:API names for include segments and fields. The Jackson 3 adapter resolves these names using
+ * the configured mapper.
+ *
+ * <p>The runtime's {@link RepresentationPolicy} governs whether it accepts the selection.
  */
 public final class RepresentationSelection {
 

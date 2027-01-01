@@ -5,17 +5,18 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Exact request attribution for one logical property path in a successfully bound primary DTO.
+ * Wire presence and location for one logical DTO path after successful binding.
  *
- * <p>Only present states carry a location, always document-relative (for example {@code
- * /data/attributes/address/postal_code}). A location addresses an actually supplied value, never an
- * inferred or nearest-ancestor location. Omitted and unresolved states have no location. Presence
- * describes the wire input, not the converted DTO value or an instruction to apply a change. In
- * particular, explicit null can convert to {@code Optional.empty()}, and an omitted member of an
- * atomic replacement object is not necessarily an instruction to preserve old state.
+ * <p>Only supplied values have a location. It is an exact document-relative JSON Pointer, such as
+ * {@code /data/attributes/address/postal_code}. Known omission and unresolved paths have no
+ * location.
  *
- * @param presence whether the member was omitted, supplied, or cannot be attributed
- * @param location the exact supplied value's location, only for present states
+ * <p>Presence describes what the request supplied. For example, a wire null can become {@code
+ * Optional.empty()} in Java. When PATCH replaces an entire object, an omitted member of that object
+ * may still be replaced.
+ *
+ * @param presence the wire state or whether attribution was unresolved
+ * @param location the exact location for a supplied value, or null
  */
 public record BindingSource(Presence presence, @Nullable MappingLocation location) {
 
