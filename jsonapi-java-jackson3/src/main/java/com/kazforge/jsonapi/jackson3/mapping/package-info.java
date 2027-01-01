@@ -1,8 +1,5 @@
 /**
- * Public Jackson 3 contracts for relationship linkage and resolved resource descriptions.
- *
- * <p>Lower public contract package so adapter internals depend on contracts without depending back
- * on the public composition root.
+ * Extensions for Jackson 3 relationship conversion and inspection of resolved resource mappings.
  */
 @NullMarked
 package com.kazforge.jsonapi.jackson3.mapping;

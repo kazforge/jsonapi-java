@@ -6,19 +6,12 @@ import com.kazforge.jsonapi.core.validation.LinksContext;
 import com.kazforge.jsonapi.core.validation.MemberNames;
 
 /**
- * Structural classification of JSON:API member names without depending on {@code core.internal}.
+ * Distinguishes standard, extension, profile, and {@code @} members from unknown structural members
+ * so readers can skip unknown values before decoding them.
  *
- * <p>For attributes and relationships, {@code @} members and namespaced {@code namespace:name}
- * members are pass-through (open JSON in {@code additionalMembers}).
- *
- * <p>For links objects the split differs on purpose and matches core {@code Links}: only {@code @}
- * members are pass-through. Namespaced keys are extension link relations and decode as {@code Link}
- * values in the semantic links map (namespace policy is enforced during aggregate validation).
- *
- * <p>Readers additionally use the bound {@link ValidationContext} to decide whether an
- * otherwise-unrecognized structural member is retained ({@code @}, valid extension, or explicitly
- * allowed profile member) or discarded as unknown, and whether a links-object key is recognized for
- * its {@link LinksContext}.
+ * <p>Attributes and relationships keep {@code @} and namespaced members as open JSON. Links keep
+ * {@code @} members as open JSON and decode recognized namespaced relations as links. Aggregate
+ * validation checks the namespace policy.
  */
 public final class MemberClassifier {
 

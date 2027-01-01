@@ -1,9 +1,8 @@
 /**
- * Unsupported Jackson 3 token-level JSON:API document decoding, emission, and module registration,
- * plus the adapter-local wire helpers (RFC 6901 pointer escaping and accumulation, read-location
- * indexing, core-pointer relocation, and structural member classification). Consumers use {@link
+ * Internal JSON:API wire codecs for Jackson 3. Readers decode tokens into core model values and
+ * record source locations for validation. Writers emit the model's wire form. Use {@link
  * com.kazforge.jsonapi.jackson3.JsonApiDocumentReader} and {@link
- * com.kazforge.jsonapi.jackson3.JsonApiDocumentWriter} instead of depending on this package.
+ * com.kazforge.jsonapi.jackson3.JsonApiDocumentWriter} for supported, validated operations.
  */
 @NullMarked
 package com.kazforge.jsonapi.jackson3.internal.codec;

@@ -1,7 +1,6 @@
 package com.kazforge.jsonapi.jackson3;
 
 import com.kazforge.jsonapi.core.model.JsonApiDocument;
-import com.kazforge.jsonapi.diagnostic.JsonApiDocumentReadException;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
 import com.kazforge.jsonapi.document.DocumentReadContext;
 import com.kazforge.jsonapi.jackson3.internal.mapping.DomainResourceBinder;
@@ -16,31 +15,22 @@ import tools.jackson.core.JsonParser;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Reads validated JSON:API documents into an immutable {@link JsonApiDomainDocument} with flat
- * primary DTOs and independently bound included DTOs.
+ * Reads documents that may mix resource types into a {@link JsonApiDomainDocument}. The {@link
+ * ResourceTypeRegistry} selects the DTO type for each primary or included resource. Relationships
+ * still bind from linkage. Identifier primary data and errors do not need DTO registrations.
  *
- * <p>Decoding and aggregate validation run exactly as in {@link JsonApiDocumentReader}: {@link
- * #readValue} overloads share its close/ownership rules and keep codec/validation failures as
- * {@link JsonApiDocumentReadException} with the same category, pointer, location, and rule code.
- * {@link #fromDocument(JsonApiDocument)} binds only and never re-parses or re-validates.
+ * <p>Use {@link JsonApiJackson3#domainDocumentReader(JsonMapper, DocumentReadContext,
+ * ResourceTypeRegistry)} or an overload. At construction, the reader checks each registry key
+ * against the target's resource type using configured Jackson. A mismatch raises {@link
+ * MappingDiagnostic#RESOURCE_TYPE_MISMATCH} without a document location. Missing or invalid mapping
+ * metadata retains its original diagnostic. The reader can be shared across threads when the
+ * identifier converter and linkage mappers support concurrent calls.
  *
- * <p>Primary resource data and every present {@code included} element are bound through the flat
- * binder after looking up {@link com.kazforge.jsonapi.core.model.ResourceObject#type()} in the
- * supplied {@link ResourceTypeRegistry}; identifier primary data and error documents never attempt
- * DTO binding. Resource types absent from the registry fail with {@link
- * MappingDiagnostic#UNREGISTERED_RESOURCE_TYPE} at the document pointer before any envelope
- * escapes; other binder failures compose structurally with the document pointer ({@code /data},
- * {@code /data/<index>}, {@code /included/<index>}) per the mapping-location contract: a
- * resource-relative binder location joins under the prefix, and a locationless binder failure
- * reports just the prefix. Relationship properties stay linkage-only and {@code included} is never
- * injected.
- *
- * <p>Construct instances via {@link JsonApiJackson3#domainDocumentReader(JsonMapper,
- * DocumentReadContext, ResourceTypeRegistry)} or its overloads, never directly. Construction
- * re-resolves every registered target against the reader's configured resource metadata and rejects
- * keys that disagree with {@link MappingDiagnostic#RESOURCE_TYPE_MISMATCH} without a document
- * location; missing or invalid consumer metadata reports the resolver diagnostic. The reader is
- * safe for concurrent use once created.
+ * <p>The read overloads use the same validation, diagnostics, and input ownership rules as {@link
+ * JsonApiDocumentReader}. An unregistered type raises {@link
+ * MappingDiagnostic#UNREGISTERED_RESOURCE_TYPE} at the resource's document path. Other binding
+ * errors prefix the resource-relative path with {@code /data}, {@code /data/<index>}, or {@code
+ * /included/<index>}. If the binder supplies no path, only that prefix is reported.
  */
 public final class JsonApiDomainDocumentReader {
 
@@ -75,16 +65,16 @@ public final class JsonApiDomainDocumentReader {
   }
 
   /**
-   * Decodes, validates, and binds one JSON:API document from a caller-owned UTF-8 stream. The
-   * stream is not closed; only the parser created for this call is closed.
+   * Reads and binds a document from a UTF-8 stream using the input contract of {@link
+   * JsonApiDocumentReader#readValue(InputStream)}.
    */
   public JsonApiDomainDocument readValue(InputStream utf8Stream) {
     return fromDocument(documentReader.readValue(utf8Stream));
   }
 
   /**
-   * Decodes, validates, and binds one JSON:API document from a caller-owned parser starting at the
-   * current token (or the next token if none is current). The parser is not closed.
+   * Reads and binds a document from a parser using the input contract of {@link
+   * JsonApiDocumentReader#readValue(JsonParser)}.
    */
   public JsonApiDomainDocument readValue(JsonParser parser) {
     return fromDocument(documentReader.readValue(parser));

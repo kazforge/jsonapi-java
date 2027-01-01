@@ -12,11 +12,8 @@ import java.util.Optional;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Jackson 3 Level-1 presence-aware PATCH operations.
- *
- * <p>Typed {@code PatchPresence} DTO binding is the conventional path; {@link PatchCommand} remains
- * the explicit generic/infrastructure projection of the same validated update document. Neither
- * path depends on global resource-type registration and neither reads {@code included}.
+ * Reads or binds resource updates as typed DTOs or {@link PatchCommand} values. Both forms operate
+ * on primary data without a resource-type registry.
  */
 final class Jackson3JsonApiPatches implements JsonApiPatches {
 

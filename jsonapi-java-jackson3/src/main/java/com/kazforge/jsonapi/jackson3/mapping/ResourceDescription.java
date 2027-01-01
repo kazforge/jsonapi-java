@@ -72,8 +72,8 @@ public record ResourceDescription(
    * Bare typed linkage has a wire relationship name and a target resource type. Empty linkage is
    * null for one and [] for many. PATCH tracks omission. The optional write target is a class hint
    * for a related resource and does not imply inclusion. The optional target hint is the resolved
-   * related resource mapping class for typed linkage; runtime descriptions always supply it, and
-   * only the four-argument constructor leaves it null.
+   * related resource mapping class for typed linkage. Runtime descriptions supply it. The
+   * four-argument constructor defaults it to null.
    */
   public record Linkage(
       String name,

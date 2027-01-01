@@ -2,44 +2,36 @@ package com.kazforge.jsonapi.jackson3.mapping;
 
 import com.kazforge.jsonapi.core.model.RelationshipData;
 import com.kazforge.jsonapi.diagnostic.MappingDiagnostic;
-import com.kazforge.jsonapi.mapping.IdentifierConverter;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
 
 /**
- * Converts JSON:API relationship linkage into a value for a flat DTO relationship property.
+ * Converts relationship identifiers to an application target type. Register a mapper by target
+ * class with {@link
+ * com.kazforge.jsonapi.jackson3.Jackson3JsonApi.Builder#linkageMappers(java.util.Map)} or an
+ * individual binder or reader factory when the built-in identifier shapes do not fit.
+ * Implementations used by a shared binder, reader, or runtime must support concurrent calls.
  *
- * <p>Register implementations by target class with {@link
- * com.kazforge.jsonapi.jackson3.JsonApiJackson3#resourceBinder(tools.jackson.databind.json.JsonMapper,
- * IdentifierConverter, java.util.Map)} when a relationship property's target type is not one of the
- * built-in {@link com.kazforge.jsonapi.core.model.ResourceIdentifier} shapes. The binder invokes
- * the mapper only for {@link RelationshipData.SingleLinkage} (to-one properties, including each
- * occurrence of a to-many {@link com.kazforge.jsonapi.mapping.RelationshipLinkage} collection) and
- * non-empty {@link RelationshipData.IdentifierCollectionLinkage} (ordinary to-many properties);
- * explicit null and empty linkage short-circuit without a mapper call, and to-one versus to-many
- * cardinality is enforced before invocation.
- *
- * <p>{@code targetType} is {@code T} for to-one properties and for each wrapped to-many occurrence,
- * or the collection type of {@code T} for ordinary to-many properties ({@link java.util.Optional}
- * unwrapped). The returned value is placed directly into the binder's synthetic property map, so it
- * must be coercible to {@code targetType}. A {@code null} return binds a to-one property to {@code
- * null}. For a wrapped to-many occurrence, {@code null} is {@link
- * MappingDiagnostic#LINKAGE_MAPPING_FAILED}: {@link
- * com.kazforge.jsonapi.mapping.RelationshipLinkage#target()} cannot be null, and omitting the wire
- * identifier would drop a linkage entry. Wrapped to-many properties never reassociate a
- * collection-level mapper result by index.
+ * <p>After checking cardinality, the binder calls the mapper with {@link
+ * RelationshipData.SingleLinkage} for a to-one property or for each entry of a to-many {@link
+ * com.kazforge.jsonapi.mapping.RelationshipLinkage} collection. Ordinary to-many properties receive
+ * the non-empty {@link RelationshipData.IdentifierCollectionLinkage} in a single call. Null linkage
+ * and empty collections skip the mapper.
  */
 @FunctionalInterface
 public interface RelationshipLinkageMapper {
 
   /**
-   * Converts linkage to a property value, or returns {@code null} for an empty to-one value.
+   * Converts the linkage to a value Jackson can bind to the target type. The target type is the
+   * property's target for a to-one value or one wrapped occurrence, and the collection type for
+   * ordinary to-many linkage. The binder unwraps {@link java.util.Optional} first.
    *
-   * <p>A {@code null} return for a wrapped to-many occurrence fails mapping with {@link
-   * MappingDiagnostic#LINKAGE_MAPPING_FAILED}.
+   * <p>A {@code null} result supplies null for a to-one property. Returning null for a wrapped
+   * to-many occurrence fails with {@link MappingDiagnostic#LINKAGE_MAPPING_FAILED}, since every
+   * identifier must retain a target.
    *
-   * @throws RuntimeException when the linkage cannot be converted; the binder reports this as
-   *     {@link MappingDiagnostic#LINKAGE_MAPPING_FAILED}
+   * @throws RuntimeException when conversion fails, reported as {@link
+   *     MappingDiagnostic#LINKAGE_MAPPING_FAILED}
    */
   @Nullable Object map(RelationshipData linkage, JavaType targetType);
 }

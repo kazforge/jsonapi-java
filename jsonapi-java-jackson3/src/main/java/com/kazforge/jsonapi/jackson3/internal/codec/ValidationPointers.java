@@ -8,8 +8,8 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Relocates core model constructors' hardcoded JSON Pointers onto a reader's current base path so
- * nested failures report the enclosing document location.
+ * Rebases pointers from core constructor failures so they identify the nested value in the original
+ * document.
  */
 public final class ValidationPointers {
 

@@ -25,26 +25,22 @@ import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Reads a validated JSON:API resource-update document directly into an application-owned annotated
- * PATCH DTO.
+ * Binds a resource update directly to an application-defined PATCH DTO. Ordinary reference
+ * attributes use Java {@code null} for omission and reject explicit JSON null. Use {@link
+ * com.kazforge.jsonapi.patch.PatchPresence} for attributes or relationships that need to
+ * distinguish {@code omitted()}, {@code present(value)}, and {@code present(null)}. A {@link
+ * com.kazforge.jsonapi.annotation.JsonApiPatchPresence} wrapper can represent the same states. The
+ * identifier binds through the configured {@link IdentifierConverter}.
  *
- * <p>{@link #readValue} decodes and aggregate-validates through a factory-composed {@link
- * DocumentReadContext} ({@link PrimaryDataKind#RESOURCE} with {@link
- * DocumentUsage#UPDATE_REQUEST}), then binds the whole update into the PATCH DTO. Ordinary
- * reference attributes reserve null for omission and reject explicit null. Attributes and
- * relationships declared as {@link com.kazforge.jsonapi.patch.PatchPresence} receive {@code
- * omitted()}, {@code present(value)}, or {@code present(null)} (explicit JSON {@code null} / null
- * relationship linkage). A {@link com.kazforge.jsonapi.annotation.JsonApiPatchPresence} wrapper
- * represents the same states using its annotated components. The identifier binds through {@link
- * IdentifierConverter}. {@link #fromDocument} binds without re-validation. Codec and aggregate
- * failures stay {@link com.kazforge.jsonapi.diagnostic.JsonApiDocumentReadException}; bind failures
- * stay {@link com.kazforge.jsonapi.diagnostic.JsonApiMappingException} with resource-relative
- * pointers and are never prefixed with {@code /data}.
+ * <p>Create one with {@link JsonApiJackson3#patchDtoReader(JsonMapper)} or an overload. It can be
+ * shared when its identifier converter and linkage mappers support concurrent calls. PATCH presence
+ * support is installed on the derived binder mapper.
  *
- * <p>Close/ownership rules match {@link JsonApiDocumentReader}: convenience overloads close parsers
- * they create; caller-owned streams and parsers stay open. Construct via {@link
- * JsonApiJackson3#patchDtoReader(JsonMapper)} or its overloads. Safe for concurrent use once
- * created.
+ * <p>Reads decode resource primary data and validate it for {@link DocumentUsage#UPDATE_REQUEST}.
+ * All other validation settings, including the expected endpoint identity, are preserved. Input
+ * ownership and codec diagnostics follow {@link JsonApiDocumentReader}. Binding failures raise
+ * {@link com.kazforge.jsonapi.diagnostic.JsonApiMappingException} with resource-relative pointers,
+ * without a {@code /data} prefix.
  */
 public final class JsonApiPatchDtoReader {
 
@@ -91,8 +87,8 @@ public final class JsonApiPatchDtoReader {
   }
 
   /**
-   * Decodes, validates, and binds one JSON:API update document from a caller-owned UTF-8 stream.
-   * The stream is not closed.
+   * Reads and binds an update from a UTF-8 stream. See {@link
+   * JsonApiDocumentReader#readValue(InputStream)} for the input contract.
    */
   public <T> T readValue(InputStream utf8Stream, Class<T> dtoType) {
     Objects.requireNonNull(dtoType, DTO_TYPE);
@@ -100,15 +96,15 @@ public final class JsonApiPatchDtoReader {
   }
 
   /**
-   * Decodes, validates, and binds one JSON:API update document from a caller-owned parser. The
-   * parser is not closed.
+   * Reads and binds an update from a parser. See {@link
+   * JsonApiDocumentReader#readValue(JsonParser)} for the input contract.
    */
   public <T> T readValue(JsonParser parser, Class<T> dtoType) {
     Objects.requireNonNull(dtoType, DTO_TYPE);
     return fromDocument(documentReader.readValue(parser), dtoType);
   }
 
-  /** Decodes, validates, and binds using a {@link JavaType}, preserving full parameterization. */
+  /** Reads and binds an update using the full parameterized type. */
   public Object readValue(String json, JavaType dtoType) {
     Objects.requireNonNull(dtoType, DTO_TYPE);
     return fromDocument(documentReader.readValue(json), dtoType);
@@ -143,9 +139,8 @@ public final class JsonApiPatchDtoReader {
   }
 
   /**
-   * Binds an already-validated document without re-parsing or re-validating, preserving full {@link
-   * JavaType} parameterization. Requires non-null {@link DocumentData.SingleResource} primary data;
-   * other primary-data states throw {@link IllegalArgumentException}.
+   * Binds a parameterized type under the same prevalidated-document contract as {@link
+   * #fromDocument(JsonApiDocument, Class)}.
    */
   public Object fromDocument(JsonApiDocument document, JavaType dtoType) {
     Objects.requireNonNull(document, "document");

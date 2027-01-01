@@ -1,28 +1,21 @@
 /**
- * Jackson 3 implementation of the major-neutral Level-1 JSON:API application contract and its
- * advanced document, mapping, typed-envelope, and PATCH capabilities.
+ * Jackson 3 support for JSON:API documents, resources, relationships, and PATCH requests. Start
+ * with {@link JsonApiJackson3} to configure the application runtime or use its individual readers,
+ * writers, and mappers.
  *
- * <p>Ordinary applications obtain an immutable, thread-safe {@link Jackson3JsonApi} from {@link
- * JsonApiJackson3#jsonApi(tools.jackson.databind.json.JsonMapper)}, or from {@link
- * JsonApiJackson3#builder} to configure application-lifetime identifier conversion, {@link
- * com.kazforge.jsonapi.jackson3.mapping.RelationshipLinkageMapper linkage mapping}, representation
- * policy, decoration, or a resource-write {@code jsonapi.version} default. {@link JsonApiJackson3}
- * also creates the lower-level readers, writers, mappers, binders, typed-envelope readers, and
- * PATCH readers for advanced control.
+ * <p>Configured Jackson determines which properties are visible, their external names, and how
+ * values are converted, including the effects of mix-ins, creators, and modules. JSON:API
+ * annotations assign roles to those properties. Unannotated properties are skipped except for the
+ * conventional identifier with the Jackson external name {@code id}. The {@code id} and {@code lid}
+ * roles are independent and never substitute for each other.
  *
- * <p>Every entry point starts from a caller-configured {@link
- * tools.jackson.databind.json.JsonMapper} and never mutates it. Configured Jackson remains
- * authoritative for property discovery, external names, and value conversion; JSON:API annotations
- * assign semantic roles.
+ * <p>Stream and writer overloads leave the supplied input or output open. An {@link
+ * java.io.IOException} from the stream or writer becomes an {@link java.io.UncheckedIOException}
+ * with the original exception as its cause. Caller-supplied parsers and generators have their own
+ * contracts in {@link JsonApiDocumentReader} and {@link JsonApiDocumentWriter}.
  *
- * <p>Overloads that accept an {@link java.io.InputStream}, {@link java.io.OutputStream}, or {@link
- * java.io.Writer} leave it open. If the stream or writer throws an {@link java.io.IOException}, the
- * adapter throws {@link java.io.UncheckedIOException} with the original exception as its cause.
- * This translation does not apply to caller-supplied parsers or generators. Malformed JSON raises
- * {@link com.kazforge.jsonapi.diagnostic.JsonApiDocumentReadException}.
- *
- * <p>Shared document, mapping, representation, PATCH, and diagnostic contracts live in {@link
- * com.kazforge.jsonapi}.
+ * <p>See {@link com.kazforge.jsonapi} for shared document, mapping, representation, PATCH, and
+ * diagnostic contracts.
  */
 @NullMarked
 package com.kazforge.jsonapi.jackson3;

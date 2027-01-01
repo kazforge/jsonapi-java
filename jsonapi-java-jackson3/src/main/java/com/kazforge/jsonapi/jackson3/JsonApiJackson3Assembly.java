@@ -7,11 +7,8 @@ import java.util.Objects;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Package-private Jackson 3 mapper assembly authority shared by the public capability factories,
- * the Level-1 runtime composition, and the typed domain envelope reader.
- *
- * <p>Centralizes configured-mapper derivation so composition flows one way from public composition
- * into implementation without calling back through the public factory facade.
+ * Derives the mappers shared by the runtime and individual factories. Keeping assembly here lets
+ * internal composition reuse the configuration without depending on the public factories.
  */
 final class JsonApiJackson3Assembly {
 

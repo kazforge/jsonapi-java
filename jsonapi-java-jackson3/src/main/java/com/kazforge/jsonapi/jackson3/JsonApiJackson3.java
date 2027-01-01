@@ -14,24 +14,16 @@ import java.util.Objects;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Factory for Jackson 3 JSON:API document writers, readers, resource mappers, flat DTO binders, and
- * presence-aware PATCH readers.
+ * Creates the Jackson 3 runtime and its individual readers, writers, and mappers.
  *
- * <p>Callers supply an already-configured {@link JsonMapper}. Each canonical factory accepts that
- * mapper first, followed by the policy, context, and collaborators required by its capability.
- * Convenience factories select documented defaults and delegate to the canonical seam; mapper
- * builders are intentionally not accepted. Factory construction never mutates or replaces the
- * caller's configuration in place. Token-driven document reading uses the supplied mapper directly.
- * Capabilities that need adapter-specific modules or isolated introspection state derive a mapper
- * via {@link JsonMapper#rebuild()}. Public surface consists of {@link Jackson3JsonApi}, {@link
- * JsonApiDocumentWriter}, {@link JsonApiDocumentReader}, {@link JsonApiResourceMapper}, {@link
- * JsonApiResourceBinder}, {@link JsonApiDomainDocumentReader}, {@link JsonApiPatchCommandReader},
- * and {@link JsonApiPatchDtoReader}.
+ * <p>Use {@link #jsonApi(JsonMapper)} for application defaults or {@link #builder(JsonMapper)} to
+ * configure settings shared across requests. Use the individual factories to work with the document
+ * codec or resource mapping separately, or to bind a document containing different resource types.
  *
- * <p>Ordinary application code should prefer the Level-1 configured runtime: {@link
- * #jsonApi(JsonMapper)} for documented defaults or {@link #builder(JsonMapper)} for coherent
- * application-lifetime configuration, including an optional resource-write {@code jsonapi.version}
- * default. The capability factories below remain the advanced mechanism/control seams.
+ * <p>Supply an already-configured {@link JsonMapper}. The factories leave it unchanged. Document
+ * readers parse with the supplied mapper. Document writers and resource mapping and binding derive
+ * mappers via {@link JsonMapper#rebuild()} to install their own modules or isolate introspection.
+ * Readers that also bind resources use the supplied mapper to parse and a derived mapper to bind.
  */
 public final class JsonApiJackson3 {
 
@@ -41,37 +33,28 @@ public final class JsonApiJackson3 {
 
   private JsonApiJackson3() {}
 
-  /**
-   * Returns a Level-1 configured runtime with documented defaults: default identifier conversion,
-   * no custom linkage mappers, the default representation policy, no resource decorators, and no
-   * resource-write {@code jsonapi.version} default.
-   */
+  /** Creates the runtime with the defaults listed on {@link Jackson3JsonApi.Builder}. */
   public static Jackson3JsonApi jsonApi(JsonMapper base) {
     Objects.requireNonNull(base, "base");
     return builder(base).build();
   }
 
-  /**
-   * Returns a builder for a Level-1 configured runtime over the given configured mapper. Only
-   * coherent application-lifetime configuration belongs on the builder; request-scoped values stay
-   * per-operation arguments on the resulting runtime.
-   */
+  /** Starts configuring a runtime. Pass per-request settings to the runtime's operation methods. */
   public static Jackson3JsonApi.Builder builder(JsonMapper base) {
     Objects.requireNonNull(base, "base");
     return new Jackson3JsonApi.Builder(base);
   }
 
   /**
-   * Returns a writer that validates with {@link ValidationContext#defaults()} then serializes
-   * documents using a derived codec-configured mapper.
+   * Creates a {@linkplain #writer(JsonMapper, ValidationContext) document writer} using {@link
+   * ValidationContext#defaults()}.
    */
   public static JsonApiDocumentWriter writer(JsonMapper base) {
     return writer(base, ValidationContext.defaults());
   }
 
   /**
-   * Returns a writer that validates with the given context then serializes documents using a
-   * derived codec-configured mapper.
+   * Creates a document writer that validates each document with the given context before writing.
    */
   public static JsonApiDocumentWriter writer(JsonMapper base, ValidationContext context) {
     Objects.requireNonNull(base, "base");
@@ -79,10 +62,7 @@ public final class JsonApiJackson3 {
     return new JsonApiDocumentWriter(documentMapper(base), context);
   }
 
-  /**
-   * Returns a reader bound to the given read context. Decoding is token-driven and does not use
-   * document serializers, so the caller mapper is used as-is.
-   */
+  /** Creates a document reader with the given decoding and validation context. */
   public static JsonApiDocumentReader reader(JsonMapper base, DocumentReadContext context) {
     Objects.requireNonNull(base, "base");
     Objects.requireNonNull(context, CONTEXT);
@@ -90,16 +70,18 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a resource mapper with default identifier conversion. Derives a new mapper via {@link
-   * JsonMapper#rebuild()} and never mutates the caller's mapper.
+   * Creates a resource mapper with {@link IdentifierConverter#defaults()} and no decorators.
+   *
+   * @see #resourceMapper(JsonMapper, IdentifierConverter, ResourceDecoratorRegistry)
    */
   public static JsonApiResourceMapper resourceMapper(JsonMapper base) {
     return resourceMapper(base, IdentifierConverter.defaults());
   }
 
   /**
-   * Returns a resource mapper with the given identifier converter. Derives a new mapper via {@link
-   * JsonMapper#rebuild()} and never mutates the caller's mapper.
+   * Creates a resource mapper with the given identifier converter and no decorators.
+   *
+   * @see #resourceMapper(JsonMapper, IdentifierConverter, ResourceDecoratorRegistry)
    */
   public static JsonApiResourceMapper resourceMapper(
       JsonMapper base, IdentifierConverter identifierConverter) {
@@ -107,11 +89,9 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a resource mapper with default identifier conversion and the given decoration registry.
-   * Derives a new mapper via {@link JsonMapper#rebuild()} and never mutates the caller's mapper.
+   * Creates a resource mapper with default identifier conversion and the given decorators.
    *
-   * <p>Relationship decoration is keyed by the mapped property <em>identity</em> (Jackson logical
-   * name), not the wire name; the mapper follows configured-Jackson renaming automatically.
+   * @see #resourceMapper(JsonMapper, IdentifierConverter, ResourceDecoratorRegistry)
    */
   public static JsonApiResourceMapper resourceMapper(
       JsonMapper base, ResourceDecoratorRegistry decorators) {
@@ -119,12 +99,9 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a resource mapper with the given identifier converter and decoration registry. Derives
-   * a new mapper via {@link JsonMapper#rebuild()} and never mutates the caller's mapper.
-   *
-   * <p>Decorators add only {@code ResourceObject.links} and {@code Relationship.links} for mapped
-   * mapped relationships. They never replace type/id/attributes/linkage/meta/inclusion or resurrect
-   * a fieldset-omitted relationship.
+   * Creates a resource mapper with the given identifier converter and decorators. See {@link
+   * com.kazforge.jsonapi.mapping.ResourceDecorator} for which links decorators can add and how to
+   * identify a relationship property.
    */
   public static JsonApiResourceMapper resourceMapper(
       JsonMapper base,
@@ -141,18 +118,18 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a flat DTO binder with default identifier conversion and no custom relationship linkage
-   * mappers. Derives a new mapper via {@link JsonMapper#rebuild()} and never mutates the caller's
-   * mapper.
+   * Creates a DTO binder with default identifier conversion and no custom linkage mappers.
+   *
+   * @see #resourceBinder(JsonMapper, IdentifierConverter, Map)
    */
   public static JsonApiResourceBinder resourceBinder(JsonMapper base) {
     return resourceBinder(base, IdentifierConverter.defaults(), Map.of());
   }
 
   /**
-   * Returns a flat DTO binder with the given identifier converter and no custom relationship
-   * linkage mappers. Derives a new mapper via {@link JsonMapper#rebuild()} and never mutates the
-   * caller's mapper.
+   * Creates a DTO binder with the given identifier converter and no custom linkage mappers.
+   *
+   * @see #resourceBinder(JsonMapper, IdentifierConverter, Map)
    */
   public static JsonApiResourceBinder resourceBinder(
       JsonMapper base, IdentifierConverter identifierConverter) {
@@ -160,9 +137,8 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a flat DTO binder with the given identifier converter and relationship linkage mappers
-   * keyed by relationship target class. Derives a new mapper via {@link JsonMapper#rebuild()} and
-   * never mutates the caller's mapper.
+   * Creates a DTO binder with the given identifier converter and a snapshot of the custom linkage
+   * mappers keyed by relationship target class.
    */
   public static JsonApiResourceBinder resourceBinder(
       JsonMapper base,
@@ -179,11 +155,11 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a typed domain envelope reader with default identifier conversion and no custom
-   * relationship linkage mappers. Document decoding/validation behaves exactly like {@link
-   * #reader(JsonMapper, DocumentReadContext)}; primary and included resources bind through the flat
-   * DTO binder after a {@link ResourceTypeRegistry} lookup, using a mapper derived via {@link
-   * JsonMapper#rebuild()} that never mutates the caller's mapper.
+   * Creates a domain document reader with default identifier conversion and no custom linkage
+   * mappers.
+   *
+   * @see #domainDocumentReader(JsonMapper, DocumentReadContext, ResourceTypeRegistry,
+   *     IdentifierConverter, Map)
    */
   public static JsonApiDomainDocumentReader domainDocumentReader(
       JsonMapper base, DocumentReadContext context, ResourceTypeRegistry registry) {
@@ -191,9 +167,11 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a typed domain envelope reader with the given identifier converter and no custom
-   * relationship linkage mappers. Derives a new mapper via {@link JsonMapper#rebuild()} and never
-   * mutates the caller's mapper.
+   * Creates a domain document reader with the given identifier converter and no custom linkage
+   * mappers.
+   *
+   * @see #domainDocumentReader(JsonMapper, DocumentReadContext, ResourceTypeRegistry,
+   *     IdentifierConverter, Map)
    */
   public static JsonApiDomainDocumentReader domainDocumentReader(
       JsonMapper base,
@@ -204,9 +182,9 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a typed domain envelope reader with the given identifier converter and relationship
-   * linkage mappers keyed by relationship target class. Derives a new mapper via {@link
-   * JsonMapper#rebuild()} and never mutates the caller's mapper.
+   * Creates a reader that validates using the given context and binds resources to DTOs selected by
+   * the registry. The reader copies the custom linkage mapper registrations. See {@link
+   * JsonApiDomainDocumentReader} for registry and binding diagnostics.
    */
   public static JsonApiDomainDocumentReader domainDocumentReader(
       JsonMapper base,
@@ -224,9 +202,10 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a presence-aware PATCH command reader with {@link ValidationContext#defaults()},
-   * default identifier conversion, and no custom relationship linkage mappers. Forces {@code
-   * DocumentUsage.UPDATE_REQUEST} and {@code PrimaryDataKind.RESOURCE} for validate-on-read.
+   * Creates a PATCH command reader using {@link ValidationContext#defaults()}, default identifier
+   * conversion, and no custom linkage mappers.
+   *
+   * @see #patchCommandReader(JsonMapper, ValidationContext, IdentifierConverter, Map)
    */
   public static JsonApiPatchCommandReader patchCommandReader(JsonMapper base) {
     return patchCommandReader(
@@ -234,9 +213,10 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a presence-aware PATCH command reader with the given validation context, default
-   * identifier conversion, and no custom relationship linkage mappers. Forces update-request usage
-   * while preserving other context fields (including expected endpoint identity).
+   * Creates a PATCH command reader with default identifier conversion and no custom linkage
+   * mappers.
+   *
+   * @see #patchCommandReader(JsonMapper, ValidationContext, IdentifierConverter, Map)
    */
   public static JsonApiPatchCommandReader patchCommandReader(
       JsonMapper base, ValidationContext validationContext) {
@@ -244,8 +224,10 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a presence-aware PATCH command reader with the given validation context and identifier
-   * converter, and no custom relationship linkage mappers.
+   * Creates a PATCH command reader with the given identifier converter and no custom linkage
+   * mappers.
+   *
+   * @see #patchCommandReader(JsonMapper, ValidationContext, IdentifierConverter, Map)
    */
   public static JsonApiPatchCommandReader patchCommandReader(
       JsonMapper base,
@@ -255,10 +237,8 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a presence-aware PATCH command reader with the given validation context, identifier
-   * converter, and relationship linkage mappers keyed by relationship target class. Snapshots the
-   * linkage-mapper map with {@link Map#copyOf}; derives a binder mapper via {@link
-   * JsonMapper#rebuild()} and never mutates the caller's mapper.
+   * Creates a PATCH command reader with a snapshot of the custom linkage mappers. See {@link
+   * JsonApiPatchCommandReader} for the validation context used for reads.
    */
   public static JsonApiPatchCommandReader patchCommandReader(
       JsonMapper base,
@@ -274,11 +254,10 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a direct typed PATCH DTO reader with {@link ValidationContext#defaults()}, default
-   * identifier conversion, and no custom relationship linkage mappers. Forces {@code
-   * DocumentUsage.UPDATE_REQUEST} and {@code PrimaryDataKind.RESOURCE} for validate-on-read.
-   * Derives a binder mapper via {@link JsonMapper#rebuild()} plus the internal {@code
-   * PatchPresence} module and never mutates the caller's mapper.
+   * Creates a typed PATCH DTO reader using {@link ValidationContext#defaults()}, default identifier
+   * conversion, and no custom linkage mappers.
+   *
+   * @see #patchDtoReader(JsonMapper, ValidationContext, IdentifierConverter, Map)
    */
   public static JsonApiPatchDtoReader patchDtoReader(JsonMapper base) {
     return patchDtoReader(
@@ -286,9 +265,10 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a direct typed PATCH DTO reader with the given validation context, default identifier
-   * conversion, and no custom relationship linkage mappers. Forces update-request usage while
-   * preserving other context fields (including expected endpoint identity).
+   * Creates a typed PATCH DTO reader with default identifier conversion and no custom linkage
+   * mappers.
+   *
+   * @see #patchDtoReader(JsonMapper, ValidationContext, IdentifierConverter, Map)
    */
   public static JsonApiPatchDtoReader patchDtoReader(
       JsonMapper base, ValidationContext validationContext) {
@@ -296,8 +276,10 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a direct typed PATCH DTO reader with the given validation context and identifier
-   * converter, and no custom relationship linkage mappers.
+   * Creates a typed PATCH DTO reader with the given identifier converter and no custom linkage
+   * mappers.
+   *
+   * @see #patchDtoReader(JsonMapper, ValidationContext, IdentifierConverter, Map)
    */
   public static JsonApiPatchDtoReader patchDtoReader(
       JsonMapper base,
@@ -307,11 +289,8 @@ public final class JsonApiJackson3 {
   }
 
   /**
-   * Returns a direct typed PATCH DTO reader with the given validation context, identifier
-   * converter, and relationship linkage mappers keyed by relationship target class. Snapshots the
-   * linkage-mapper map with {@link Map#copyOf}; derives a binder mapper via {@link
-   * JsonMapper#rebuild()} plus the internal {@code PatchPresence} module and never mutates the
-   * caller's mapper.
+   * Creates a typed PATCH DTO reader with a snapshot of the custom linkage mappers. See {@link
+   * JsonApiPatchDtoReader} for the validation context used for reads.
    */
   public static JsonApiPatchDtoReader patchDtoReader(
       JsonMapper base,

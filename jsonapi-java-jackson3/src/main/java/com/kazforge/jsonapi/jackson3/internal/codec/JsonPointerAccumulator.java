@@ -6,8 +6,8 @@ import java.util.Deque;
 import java.util.Objects;
 
 /**
- * Accumulates a JSON Pointer-like path with RFC 6901 escaping and records already-converted neutral
- * source locations into a caller-owned {@link ReadLocationIndex}.
+ * Tracks the current wire path with RFC 6901 escaping. Records token locations in the caller's
+ * {@link ReadLocationIndex} so later validation can report a source position.
  */
 public final class JsonPointerAccumulator {
 

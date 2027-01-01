@@ -21,22 +21,18 @@ import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Reads a validated JSON:API resource-update document into an immutable {@link PatchCommand}.
+ * Reads a resource update as an immutable {@link PatchCommand}. Use it when you need to inspect or
+ * process the supplied mapped attributes and relationships as individual changes. Built-in linkage
+ * conversion preserves identifier {@code meta}.
  *
- * <p>{@link #readValue} decodes and aggregate-validates through a factory-composed {@link
- * DocumentReadContext} ({@link PrimaryDataKind#RESOURCE} with {@link
- * DocumentUsage#UPDATE_REQUEST}), then binds only supplied mapped attributes and relationships.
- * {@link #fromDocument} binds without re-validation. Codec and aggregate failures stay {@link
- * com.kazforge.jsonapi.diagnostic.JsonApiDocumentReadException}; bind failures stay {@link
- * com.kazforge.jsonapi.diagnostic.JsonApiMappingException} with resource-relative pointers and are
- * never prefixed with {@code /data}. Built-in linkage conversion preserves {@code
- * ResourceIdentifier.meta} through a binder mapper that can round-trip core {@link
- * com.kazforge.jsonapi.core.model.Meta}.
+ * <p>Create one with {@link JsonApiJackson3#patchCommandReader(JsonMapper)} or an overload. It can
+ * be shared when its identifier converter and linkage mappers support concurrent calls.
  *
- * <p>Close/ownership rules match {@link JsonApiDocumentReader}: convenience overloads close parsers
- * they create; caller-owned streams and parsers stay open. Construct via {@link
- * JsonApiJackson3#patchCommandReader(JsonMapper)} or its overloads. Safe for concurrent use once
- * created.
+ * <p>Reads decode resource primary data and validate it for {@link DocumentUsage#UPDATE_REQUEST}.
+ * All other validation settings, including the expected endpoint identity, are preserved. Input
+ * ownership and codec diagnostics follow {@link JsonApiDocumentReader}. Binding failures raise
+ * {@link com.kazforge.jsonapi.diagnostic.JsonApiMappingException} with resource-relative pointers,
+ * without a {@code /data} prefix.
  */
 public final class JsonApiPatchCommandReader {
 
@@ -78,8 +74,8 @@ public final class JsonApiPatchCommandReader {
   }
 
   /**
-   * Decodes, validates, and binds one JSON:API update document from a caller-owned UTF-8 stream.
-   * The stream is not closed.
+   * Reads and binds an update from a UTF-8 stream. See {@link
+   * JsonApiDocumentReader#readValue(InputStream)} for the input contract.
    */
   public <T> PatchCommand<T> readValue(InputStream utf8Stream, Class<T> resourceType) {
     Objects.requireNonNull(resourceType, RESOURCE_TYPE);
@@ -87,8 +83,8 @@ public final class JsonApiPatchCommandReader {
   }
 
   /**
-   * Decodes, validates, and binds one JSON:API update document from a caller-owned parser. The
-   * parser is not closed.
+   * Reads and binds an update from a parser. See {@link
+   * JsonApiDocumentReader#readValue(JsonParser)} for the input contract.
    */
   public <T> PatchCommand<T> readValue(JsonParser parser, Class<T> resourceType) {
     Objects.requireNonNull(resourceType, RESOURCE_TYPE);
@@ -96,8 +92,8 @@ public final class JsonApiPatchCommandReader {
   }
 
   /**
-   * Decodes, validates, and binds using a {@link JavaType}; {@link PatchCommand#resourceType()} is
-   * the type's raw class.
+   * Reads and binds an update using the full parameterized type. The command reports the raw class
+   * via {@link PatchCommand#resourceType()}.
    */
   @SuppressWarnings("java:S1452")
   public PatchCommand<?> readValue(String json, JavaType resourceType) {
@@ -138,9 +134,9 @@ public final class JsonApiPatchCommandReader {
   }
 
   /**
-   * Binds an already-validated document without re-parsing or re-validating. Requires non-null
-   * {@link DocumentData.SingleResource} primary data; other primary-data states throw {@link
-   * IllegalArgumentException}. {@link PatchCommand#resourceType()} is the type's raw class.
+   * Binds a parameterized type under the same prevalidated-document contract as {@link
+   * #fromDocument(JsonApiDocument, Class)}. The command reports the raw class via {@link
+   * PatchCommand#resourceType()}.
    */
   @SuppressWarnings("java:S1452")
   public PatchCommand<?> fromDocument(JsonApiDocument document, JavaType resourceType) {

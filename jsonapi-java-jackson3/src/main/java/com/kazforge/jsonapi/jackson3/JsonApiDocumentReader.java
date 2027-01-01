@@ -21,15 +21,19 @@ import tools.jackson.core.JsonToken;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Reads JSON:API JSON into a validated {@link JsonApiDocument} using an explicit {@link
- * DocumentReadContext}.
+ * Reads and validates a JSON:API document using a {@link DocumentReadContext}. Use {@link
+ * JsonApiJackson3#reader(JsonMapper, DocumentReadContext)} to choose how to interpret primary data
+ * and which validation rules apply.
  *
- * <p>Decoding is token-driven through public core constructors, then aggregate validation runs
- * before any document is returned. Unknown structural members are discarded on read using the bound
- * validation policy, while recognized standard, extension, allowed-profile, and {@code @} members
- * still decode and validate; aggregate validation of directly constructed models and all writer
- * paths remains strict. Convenience overloads close only parsers they create; caller-owned {@link
- * InputStream} and {@link JsonParser} instances remain open.
+ * <p>The reader checks individual values as it decodes them and validates the whole document before
+ * returning it. It skips unknown structural members according to the validation policy. Standard
+ * members, recognized extensions, allowed profile members, and {@code @} members are still decoded
+ * and validated. This read policy leaves validation of directly constructed models and writer
+ * output strict.
+ *
+ * <p>Malformed JSON, unexpected tokens, and validation failures raise {@link
+ * JsonApiDocumentReadException}. The string, byte array, and stream overloads require end-of-input
+ * after the document and close the parser they create.
  */
 public final class JsonApiDocumentReader {
 
@@ -75,8 +79,7 @@ public final class JsonApiDocumentReader {
   }
 
   /**
-   * Reads from a caller-owned UTF-8 stream. The stream is not closed; only the parser created for
-   * this call is closed.
+   * Reads a document from a UTF-8 stream and leaves the stream open.
    *
    * @throws UncheckedIOException if the stream throws an {@link IOException}, including while
    *     checking for trailing content
@@ -91,9 +94,10 @@ public final class JsonApiDocumentReader {
   }
 
   /**
-   * Reads one JSON:API document from a caller-owned parser starting at the current token (or the
-   * next token if none is current). Does not require end-of-input after the document, so callers
-   * may sequence multiple root values. The parser is not closed.
+   * Reads one document from a caller-owned parser. Starts at the current object or array start
+   * token, or advances once if the parser is elsewhere, including before the first token or at the
+   * end of a previous document. On success the parser is left at the document's end token. The
+   * parser stays open so the caller can read subsequent root values.
    */
   public JsonApiDocument readValue(JsonParser parser) {
     Objects.requireNonNull(parser, "parser");

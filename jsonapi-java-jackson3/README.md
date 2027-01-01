@@ -31,8 +31,9 @@ Use [`JsonApiJackson3`](src/main/java/com/kazforge/jsonapi/jackson3/JsonApiJacks
 [`Jackson3JsonApi`](src/main/java/com/kazforge/jsonapi/jackson3/Jackson3JsonApi.java) from your
 configured `JsonMapper`. The runtime implements the backend-independent
 [`JsonApi`](../jsonapi-java-api/README.md) interface. See the
-[package Javadoc](src/main/java/com/kazforge/jsonapi/jackson3/package-info.java) for configuration
-options and how the adapter handles the supplied mapper and streams.
+[runtime Javadoc](src/main/java/com/kazforge/jsonapi/jackson3/Jackson3JsonApi.java) for shared settings
+and the [package Javadoc](src/main/java/com/kazforge/jsonapi/jackson3/package-info.java) for stream
+ownership.
 
 When binding a create or typed PATCH request, ask for a
 [`BoundResource`](../jsonapi-java-api/src/main/java/com/kazforge/jsonapi/mapping/BoundResource.java)
@@ -75,11 +76,11 @@ Javadoc for each API's contract.
 
 ## Jackson 3 boundary
 
-The adapter uses `tools.jackson.*` and depends only on Core's public types. Typed PATCH adds its
-module to a derived mapper, leaving the caller's mapper untouched. See the
-[architecture boundaries](../docs/architecture.md#authority-boundaries) for the mapping and codec
-split, and [conformance](../docs/conformance.md#delegated-and-transport-boundaries) for application
-responsibilities.
+The adapter uses `tools.jackson.*` and depends only on Core's public types. The
+[factory Javadoc](src/main/java/com/kazforge/jsonapi/jackson3/JsonApiJackson3.java) explains mapper
+ownership. See the [architecture boundaries](../docs/architecture.md#authority-boundaries) for the
+mapping and codec split and [conformance](../docs/conformance.md#delegated-and-transport-boundaries)
+for application responsibilities.
 
 ## Test ownership
 
