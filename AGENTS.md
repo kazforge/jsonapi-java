@@ -1,71 +1,46 @@
 # Repository guide
 
-## Start with the affected area
+## Scope and contracts
 
-The [module map](README.md#modules) links each module's README;
-[`settings.gradle.kts`](settings.gradle.kts) owns actual build membership. Start in the narrowest
-affected module or root subsystem. Expand only for relevant callers, dependencies, public API
-effects, or repository-wide configuration; leave unrelated cleanup out.
+Start in the affected module from the [module map](README.md#modules).
+[Gradle settings](settings.gradle.kts) define build membership.
+Use the module README for entry points, `package-info.java` for package invariants,
+and [conformance](docs/conformance.md) for current JSON:API support.
+For adapter test data, see the [fixture guide](jsonapi-java-jackson3/README.md#test-fixtures).
 
-Read the affected module README, package documentation (`package-info.java`), focused public
-Javadoc, and corresponding tests before changing a contract. Sources are under `<module>/src/main/`;
-Spock specs are under `src/test/groovy/`, with Java test code under `src/test/java/`.
-Shared fixture and corpus maintenance starts with the
-[Jackson 3 fixture documentation](jsonapi-java-jackson3/README.md#test-fixtures) and the
-affected resource README.
+## Engineering
 
-[`build-logic/`](build-logic/) owns shared Java/test/nullness/coverage and formatting configuration;
-dependency versions live in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
+- Prefer the smallest readable solution using standard APIs or framework features. Explain the
+  specific gap before adding a workaround or infrastructure.
+- Look for code to delete first when refactoring. Reuse logic where it stays clear and preserves
+  behavior. Add abstractions only for a demonstrated need.
+- Always use braces for control structures. Preserve supported public behavior unless the task
+  calls for a contract change. Use focused tests to verify behavior changes.
 
-## Find the canonical contract
+## Verification
 
-Module READMEs own current capabilities and entry points; package documentation owns package
-responsibilities and invariants; Javadoc owns API semantics; tests provide behavioral proof.
-Update the affected owner and necessary navigation rather than copying the same rule across docs.
+See the contributor guide for [setup](CONTRIBUTING.md#set-up) and
+[full local checks](CONTRIBUTING.md#check-your-change). For a single spec, run
+`./gradlew :<module>:test --tests '<spec FQCN>'`.
 
-Use [architecture](docs/architecture.md) for cross-module composition and documentation ownership,
-[conformance](docs/conformance.md) for current JSON:API support, and
-[ADRs](docs/adr/README.md) for consequential rationale. Read only the relevant sections.
-[Vision](docs/vision.md) describes direction, not current implemented capability.
-The [documentation index](docs/README.md) distinguishes the user guide from repository material.
+Local builds are token-free. Sonar runs in [Java CI](.github/workflows/build.yml).
+For Markdown-only changes, review headings, links, and affected examples. Skip Gradle.
+Keep required CI checks and [dependency verification](CONTRIBUTING.md#dependency-verification) enabled.
 
-## Important boundaries
+## Documentation
 
-- Persistence, endpoints, authorization, query execution, and applying updates remain application
-  policy, not library defaults.
-- Core has no functional third-party runtime dependencies; the neutral API has no Jackson-major
-  imports. Adapters own their native Jackson mechanics. See the
-  [module dependency direction](docs/architecture.md#modules-and-dependency-direction).
-- Absent members, explicit JSON `null`, and present-empty values are distinct wire states. Sealed
-  model variants represent explicit null data/linkage; Java null represents absence there. See
-  [ADR-002](docs/adr/002-document-representation.md) and
-  [JSpecify nullness](docs/adr/008-jspecify-nullness.md).
-- `internal` packages are unsupported consumer API, even when Java
-  visibility is public. See [public API ownership](docs/architecture.md#public-api-ownership).
+Use plain English and lead with the reader's task. Public Javadoc states the contract, including
+surprising behavior, constraints, errors, ownership, and null semantics. Internal comments explain why.
+Give each fact one canonical home. The [documentation index](docs/README.md) shows where to put it.
+Link to existing explanations and preserve useful rationale, runnable examples, and release markers.
 
-## Verify a change
+## Boundaries
 
-Install JDK 21 locally and use the committed Gradle wrapper; no toolchain download resolver is
-configured. [CONTRIBUTING](CONTRIBUTING.md) owns contributor commands. For Java, Groovy, Kotlin, or Gradle Kotlin DSL changes, format before building:
-
-```bash
-./gradlew spotlessApply
-./gradlew spotlessCheck
-./gradlew clean build
-```
-
-Run one spec while iterating:
-
-```bash
-./gradlew :<module>:test --tests '<spec FQCN>'
-```
-
-The normal build is token-free and enforces the
-[repository checks](docs/architecture.md#enforcement). Markdown-only changes need link,
-consistency, and section-order review, not a Gradle build. Applicable CI checks must pass;
-[Java CI](.github/workflows/build.yml) owns Sonar analysis.
-
-## Dependency updates
-
-Follow the [dependency verification procedure](CONTRIBUTING.md#dependency-verification) to generate
-checksums and preserve entries used only by IntelliJ or the dependency graph job.
+- Keep application policy outside the library. See the [system boundary](docs/architecture.md#system-boundary).
+- Keep Core free of functional third-party runtime dependencies and the neutral API free of Jackson imports.
+  See [module dependencies](docs/architecture.md#modules-and-dependency-direction).
+- Keep absence, explicit JSON null, and present-empty values distinct.
+  See the [wire states](docs/adr/002-document-representation.md#decision) and
+  [nullness rules](docs/adr/008-jspecify-nullness.md#decision).
+- Keep `internal` packages outside the [supported API](docs/architecture.md#public-api-ownership).
+- Get maintainer authorization before merging or releasing.
