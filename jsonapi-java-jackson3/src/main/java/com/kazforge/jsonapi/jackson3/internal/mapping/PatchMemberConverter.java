@@ -129,10 +129,6 @@ final class PatchMemberConverter {
     }
   }
 
-  /**
-   * Uses the property's fully-contextualized deserializer unless the caller unwrapped a wrapper
-   * type, in which case the value converts against {@code targetType} directly.
-   */
   private @Nullable Object convertViaJackson(
       ReadMappingProperty property,
       @Nullable Object rawValue,

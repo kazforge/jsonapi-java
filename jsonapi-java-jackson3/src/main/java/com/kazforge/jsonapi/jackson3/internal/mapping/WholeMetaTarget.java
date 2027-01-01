@@ -15,27 +15,12 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.type.LogicalType;
 
 /**
- * Whole-meta target-shape rules shared by the entry points that consume whole-meta mappings.
+ * Checks declared types for properties that represent a whole {@code meta} object. Each operation
+ * applies its own wrapper rules: reads, writes, and command PATCH allow up to one {@link Optional};
+ * typed PATCH requires a presence wrapper and allows one {@code Optional} inside it.
  *
- * <p>The mapping cache/resolver is deliberately kind-agnostic; each consuming entry point validates
- * its own role's wrapper chain against these rules. Read/write and low-level domain mappings allow
- * at most one {@link Optional} wrapper around a Bean / {@link Map} / {@link Object} target; typed
- * PATCH DTOs allow exactly one presence wrapper and at most one {@link Optional} inside it.
- * Identifier meta on an opt-in {@code RelationshipLinkage<T, M>} follows the same object-shape rule
- * for {@code M}.
- *
- * <p>Whether an effective target is a legal whole-meta object target is decided by Jackson, not a
- * manually maintained scalar taxonomy: after rejecting primitives, containers, and the already
- * unwrapped {@link Optional}/{@code PatchPresence} raws, a target is valid iff its root
- * deserializer reports the POJO {@link LogicalType}, the same structured-value signal used by the
- * bean boundary, read through root-level decoration. This accepts records, POJOs, constructor-bound
- * beans, and root-polymorphic POJOs whose deserializer is wrapped by a {@code TypeDeserializer}
- * (concrete or abstract {@code @JsonTypeInfo} types), while rejecting JDK scalars ({@code String},
- * {@code Character}, {@code Boolean}, {@code Number}, {@code java.time}, {@code java.math}, {@link
- * java.util.UUID}, {@link java.net.URI}/{@link java.net.URL}), enums, containers, and custom scalar
- * deserializers (which report a non-POJO or null logical type). {@code Object} and {@link Map}-like
- * targets are valid and atomic. Presence-aware recursion is a separate {@link
- * StructuredPatchBinder} decision and is never required here.
+ * <p>The unwrapped type must be a Jackson POJO, a map-like type, or {@code Object}. The same
+ * allowed types apply to {@code M} in {@code RelationshipLinkage<T, M>}.
  */
 final class WholeMetaTarget {
 
@@ -49,7 +34,6 @@ final class WholeMetaTarget {
     this.mapper = mapper;
   }
 
-  /** Read/write and low-level domain-mapping rule: at most one Optional, then Bean/Map/Object. */
   boolean invalidReadWriteTarget(JavaType declared) {
     JavaType effective = unwrapOptional(declared);
     if (isOptional(effective)) {
@@ -59,11 +43,7 @@ final class WholeMetaTarget {
   }
 
   /**
-   * Validates every declared whole-meta target of {@code mapping} for the read/write and low-level
-   * domain-mapping roles, throwing {@link MappingDiagnostic#INVALID_META_TARGET} at the property's
-   * resource-relative wire location when a declared target is not Bean / Map / Object with at most
-   * one {@link Optional} wrapper. The mapping cache/resolver stays kind-agnostic; each consuming
-   * entry point invokes this shared rule itself.
+   * Invalid targets report {@link MappingDiagnostic#INVALID_META_TARGET} at their wire location.
    */
   void validateReadWriteTargets(ResourceMapping mapping, Class<?> rawType) {
     MappingProperty resourceMeta = mapping.resourceMeta();
@@ -189,10 +169,6 @@ final class WholeMetaTarget {
             + rawType.getName());
   }
 
-  /**
-   * Typed PATCH DTO rule: exactly one presence wrapper, at most one Optional inside, then
-   * Bean/Map/Object.
-   */
   boolean validTypedPatchTarget(JavaType declared) {
     if (!WrapperCustomization.isPatchPresence(declared)) {
       return false;
@@ -226,12 +202,8 @@ final class WholeMetaTarget {
   }
 
   /**
-   * True when Jackson's effective deserializer for the type reports the POJO {@link LogicalType}.
-   * This reads through root-level {@code TypeDeserializer} decoration ({@code
-   * TypeWrappedDeserializer} delegates {@code logicalType()} to its wrapped bean deserializer) and
-   * abstract POJO placeholders ({@code AbstractDeserializer}), so a root-polymorphic whole-meta
-   * POJO is not rejected merely because its root deserializer is decorated. Custom scalar
-   * deserializers report a non-POJO or {@code null} logical type and stay rejected.
+   * Jackson's deserializer can report a POJO logical type for abstract and polymorphic targets. A
+   * custom scalar deserializer does not qualify.
    */
   private boolean isObjectShaped(JavaType type) {
     return beanShapeCache.computeIfAbsent(

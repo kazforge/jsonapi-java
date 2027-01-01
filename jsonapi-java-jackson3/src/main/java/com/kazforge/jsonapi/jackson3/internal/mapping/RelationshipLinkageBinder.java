@@ -31,8 +31,10 @@ final class RelationshipLinkageBinder {
   }
 
   /**
-   * Resolve the target before checking cardinality, even for null or empty linkage. Typed PATCH
-   * supplies the inner type but keeps the declared property for diagnostics.
+   * Target resolution comes before the cardinality check, even for empty linkage. For valid null
+   * to-one linkage or an empty to-many array, no linkage mapper runs and no identifier meta is
+   * converted. Typed PATCH resolves the type inside the presence wrapper and reports errors against
+   * the declared property.
    */
   @Nullable Object bind(ReadMappingProperty property, JavaType linkageType, RelationshipData data) {
     ReadRelationshipShape shape =
@@ -97,11 +99,7 @@ final class RelationshipLinkageBinder {
     return IdentifierMetaSupport.copyLinkageIdentifier(identifier);
   }
 
-  /**
-   * Validates linkage shape against the property's declared cardinality, throwing {@link
-   * MappingDiagnostic#RELATIONSHIP_CARDINALITY_MISMATCH} for illegal combinations. Returns whether
-   * the linkage denotes an empty value ({@code null} on to-one, empty collection on to-many).
-   */
+  /** Returns whether the linkage is empty after rejecting cardinality mismatches. */
   private static boolean validateCardinality(
       ReadMappingProperty property, RelationshipData data, boolean toMany) {
     return switch (data) {

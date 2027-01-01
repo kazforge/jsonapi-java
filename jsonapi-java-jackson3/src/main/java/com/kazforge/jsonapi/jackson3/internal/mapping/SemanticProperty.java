@@ -5,24 +5,13 @@ import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 
 /**
- * Backend-neutral identity and naming of one adapter-local mapping property.
+ * Names for one mapped Java property. The logical name identifies the Java property and is how a
+ * relationship-meta annotation names its target. The external name is the key Jackson uses to
+ * convert values and construct DTOs.
  *
- * <p>The three names stay distinct. {@code logicalName} is the backend's internal property identity
- * (for Jackson, the Java field, record component, or JavaBean name) and is the identity
- * relationship-meta declarations target. {@code externalName} is the configured backend external
- * name used for construction and conversion. {@code jsonapiName} is the JSON:API member name on the
- * wire.
- *
- * <p>Role and name invariants are adapter-independent and enforced on construction: the identifier
- * role always names the {@code id} member, the local-identifier role always names the {@code lid}
- * member, resource meta always names the {@code meta} member, and attributes and relationships use
- * their backend external name as the JSON:API member name. {@link PropertyRole#RELATIONSHIP_META}
- * is valid only in its resolved form, where {@code jsonapiName} is the matched target
- * relationship's JSON:API name while the meta property's own external name remains its construction
- * key.
- *
- * <p>This type is unsupported implementation detail for backend cooperation, not consumer SPI, and
- * must not appear in supported backend public signatures.
+ * <p>On the wire, attributes and relationships use the external name. Identity and resource meta
+ * use {@code id}, {@code lid}, or {@code meta}. A relationship meta property takes the wire name of
+ * its target relationship but keeps its own external name for DTO construction.
  */
 @NullMarked
 record SemanticProperty(

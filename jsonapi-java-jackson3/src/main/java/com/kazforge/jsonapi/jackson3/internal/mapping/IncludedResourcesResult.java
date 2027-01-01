@@ -8,8 +8,9 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Included resources plus identities whose inbound linkage was removed by an applied fieldset while
- * inclusion still traversed the linking relationship.
+ * The included list is {@code null} if there was no include request and empty if the request
+ * explicitly asked for no includes. A sparse-fieldset exemption marks an included resource that was
+ * reached through a relationship whose linkage the fieldset omitted.
  */
 public record IncludedResourcesResult(
     @Nullable List<ResourceObject> included,

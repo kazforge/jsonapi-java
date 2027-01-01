@@ -41,14 +41,6 @@ public final class CompoundInclusionEngine {
     this.writer = Objects.requireNonNull(writer, "writer");
   }
 
-  /**
-   * Collects included resources for the given primary domain snapshot and context.
-   *
-   * @return included list {@code null} when inclusion was not requested, an empty list for an
-   *     explicit empty include request, plus the identities of included resources whose inbound
-   *     linkage was removed by an applied fieldset while inclusion still traversed the linking
-   *     relationship
-   */
   public IncludedResourcesResult collectIncluded(
       List<?> primarySnapshot,
       List<JavaType> primaryTypes,
@@ -60,15 +52,9 @@ public final class CompoundInclusionEngine {
   }
 
   /**
-   * Collects included resources, additionally allowing identity-less primary roots for
-   * create-request authoring: a primary domain object with neither {@code id} nor {@code lid} value
-   * is traversed without a wire-identity visit key instead of failing. Related and included
-   * resources still require identity wherever linkage semantics need it.
-   *
-   * @return included list {@code null} when inclusion was not requested, an empty list for an
-   *     explicit empty include request, plus the identities of included resources whose inbound
-   *     linkage was removed by an applied fieldset while inclusion still traversed the linking
-   *     relationship
+   * When allowed for a create request, a primary resource with neither {@code id} nor {@code lid}
+   * can be traversed without recording a visit by identity. This exception does not apply to
+   * related or included resources.
    */
   public IncludedResourcesResult collectIncluded(
       List<?> primarySnapshot,

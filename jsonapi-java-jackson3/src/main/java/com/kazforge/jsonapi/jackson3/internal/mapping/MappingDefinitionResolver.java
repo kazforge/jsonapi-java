@@ -65,12 +65,9 @@ final class MappingDefinitionResolver {
   }
 
   /**
-   * Resolves the minimum deserialization-aware mapping view needed by ordinary flat reads.
-   *
-   * <p>Role and JSON:API wire-name interpretation is shared with the write mapping, but the
-   * property definitions and effective target types come from Jackson's deserialization side. The
-   * serialization definitions are retained only to preserve role annotations and to diagnose a
-   * supplied member whose serialization-only declaration is absent from the effective read model.
+   * Read and PATCH mappings keep serialization declarations to find role annotations and report
+   * errors for supplied members. A value can bind only if Jackson's deserializer exposes the
+   * property.
    */
   static ReadResourceMapping resolveRead(
       BeanDescription deserializationDescription,
@@ -168,11 +165,8 @@ final class MappingDefinitionResolver {
   }
 
   /**
-   * Reads the configured class-level resource type name from the mapper-introspected direct class
-   * annotations, or {@code null} when absent. This is the single interpretation of class-level
-   * {@link JsonApiResource} metadata: the direct {@link AnnotatedClass} carries the configured
-   * mapper's view of the target class, including a target-specific class-level mix-in, without
-   * importing annotations from supertypes or interfaces.
+   * Direct class introspection honors target-specific {@link JsonApiResource} mix-ins without
+   * inheriting annotations from supertypes or interfaces.
    */
   static @Nullable String resourceTypeName(AnnotatedClass annotatedClass) {
     // Jackson's getAnnotation is not @Nullable-annotated; use hasAnnotation as the presence check.
@@ -195,15 +189,8 @@ final class MappingDefinitionResolver {
   }
 
   /**
-   * Classifies one Jackson property into a write mapping member, or {@code null} when it does not
-   * participate. Role and wire name resolve from annotations plus configured Jackson so
-   * member-level declaration failures can report the member's resource-relative wire location even
-   * when the accessor is missing. Unannotated properties do not participate. Merged Jackson names
-   * are rejected before that skip so role-bearing collisions cannot disappear.
-   *
-   * <p>Relationship meta is classified in its unresolved form: the annotation names its target
-   * relationship by Jackson logical identity, and only {@link #bindWriteRelationshipMeta} turns
-   * that into final metadata carrying the target's JSON:API name.
+   * Resolve the role and wire name first so an error for a missing accessor can point to the
+   * JSON:API member.
    */
   private static @Nullable ClassifiedProperty classifyProperty(
       BeanPropertyDefinition propertyDefinition, Class<?> rawType) {
@@ -240,11 +227,7 @@ final class MappingDefinitionResolver {
 
   private record ResolvedProperty(MappingProperty property) implements ClassifiedProperty {}
 
-  /**
-   * An unresolved relationship-meta declaration. {@code targetIdentity} is the annotated target
-   * relationship's Jackson logical identity, kept resolver-local until the match creates final
-   * relationship-meta metadata with the target's JSON:API name.
-   */
+  /** {@code targetIdentity} holds the logical name until the target relationship is matched. */
   private record UnresolvedRelationshipMeta(
       BeanPropertyDefinition definition,
       AnnotatedMember accessor,
@@ -283,11 +266,6 @@ final class MappingDefinitionResolver {
     }
   }
 
-  /**
-   * Resource-relative wire location of one classified member: {@code /id}, {@code /lid}, {@code
-   * /attributes/<name>}, {@code /relationships/<name>/data}, {@code /meta}, or {@code
-   * /relationships/<name>/meta}. The name is escaped as pointer segments per RFC 6901.
-   */
   private static MappingLocation wireLocation(PropertyRole role, String jsonapiName) {
     return switch (role) {
       case ID -> MappingLocation.of("id");
@@ -553,7 +531,6 @@ final class MappingDefinitionResolver {
     }
   }
 
-  /** The single classified property for a role, or {@code null} when the role is absent. */
   private static <P> @Nullable P firstOrNull(List<P> properties) {
     return properties.isEmpty() ? null : properties.getFirst();
   }

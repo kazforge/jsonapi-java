@@ -19,30 +19,12 @@ import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Binds validated {@link ResourceObject} values to annotated flat DTO types.
+ * Binds validated resources to flat DTOs. Relationship properties use linkage from the resource;
+ * the binder never looks up resources in {@code included}.
  *
- * <p>{@link BasicResourceReader} binds the supplied members in mapping order. This binder resolves
- * the configured mapping, validates the resource and declared meta targets, supplies relationship
- * conversion, and constructs the DTO once.
- *
- * <p>Identifier, attribute, relationship, and meta values are placed into a synthetic property map
- * keyed by Jackson logical property names, then the bean is constructed with a single {@link
- * JsonMapper#convertValue(Object, JavaType)} so creators, deserializers, converters, and configured
- * modules remain authoritative. The JSON:API identifier is parsed before it enters the map, so its
- * target property's configured deserializer still applies during construction. Document {@code
- * included} is never read; relationships bind from linkage only.
- *
- * <p>Read-side bindability is resolved from Jackson's effective deserialization model,
- * independently of the serialization-oriented {@link ResourceMapping}. Setter-only, creator-only,
- * and write-only properties can therefore bind normally, while a supplied member with no effective
- * deserialization target fails with {@link MappingDiagnostic#NON_DESERIALIZABLE_PROPERTY} at its
- * JSON:API wire location.
- *
- * <p>Diagnostic locations follow the shared mapping-location contract: resource-relative pointers
- * over wire names ({@code /type}, {@code /id}, {@code /lid}, {@code /attributes/<name>}, {@code
- * /relationships/<name>/data}, resource/relationship meta locations, identifier-meta locations).
- * Bean-construction failures translate their Jackson failure paths through this mapping; unmappable
- * paths carry an absent location instead of a logical property name.
+ * <p>The resource type and declared meta targets are checked before any members are bound. Parsed
+ * identifiers still go through their configured Jackson property deserializers when the DTO is
+ * constructed.
  */
 public final class DomainResourceBinder {
 
@@ -76,7 +58,6 @@ public final class DomainResourceBinder {
             identifierConverter::parse);
   }
 
-  /** Binds one resource object to the given target type. */
   public Object fromResource(ResourceObject resource, JavaType targetType) {
     Objects.requireNonNull(resource, RESOURCE);
     Objects.requireNonNull(targetType, TARGET_TYPE);
@@ -92,7 +73,7 @@ public final class DomainResourceBinder {
     return bind(resource, targetType, mapping, CreateIdPolicy.ALLOW);
   }
 
-  /** Applies the create ID policy, then binds once and captures primary-resource sources. */
+  /** Captures source pointers for the primary resource without binding it again. */
   public <T> BoundResource<T> fromCreateResourceWithSources(
       ResourceObject resource, JavaType targetType, Class<T> resultType, CreateIdPolicy idPolicy) {
     Objects.requireNonNull(resource, RESOURCE);

@@ -18,13 +18,12 @@ import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Binds a resource to Jackson input properties using the resolved read mapping. Absent members stay
- * absent and explicit nulls stay present. {@link RelationshipLinkageBinder} owns linkage conversion
- * shared with PATCH.
+ * Prepares the property map Jackson uses to construct the DTO. It leaves out absent members and
+ * keeps explicit nulls.
  *
- * <p>The caller checks the resource type, declared meta targets and create policy first. Identity
- * roles bind independently before attributes, relationships, resource meta and relationship meta.
- * Relationship shape resolution only runs for supplied, bindable linkage.
+ * <p>The order determines which failure is reported first: {@code id}, {@code lid}, attributes,
+ * relationships, resource meta, then relationship meta. It converts linkage only when the input
+ * supplies {@code data} and the DTO has a property Jackson can bind.
  */
 final class BasicResourceReader {
 
@@ -164,14 +163,9 @@ final class BasicResourceReader {
   }
 
   /**
-   * Builds the stable identifier-conversion diagnostic for a supplied identity member.
-   *
-   * <p>{@code diagnosticClass} is the class reported on the mapping failure, which is deliberately
-   * not always the mapped identity property's type. A direct wire-identifier parse failure reports
-   * the identity property's raw type, while a backend's construction-failure reclassification
-   * reports the containing resource type; both callers share this diagnostic without changing what
-   * each reports. Exposed to backend cooperation so the reclassification reports the same
-   * identifier-conversion failure without re-deriving its message.
+   * Identifier parsing and DTO construction use the same diagnostic code. A parse failure reports
+   * the identifier property's raw type. If a construction failure is traced to the identifier
+   * property, it reports the DTO type.
    */
   public static JsonApiMappingException identifierConversionFailure(
       Class<?> diagnosticClass, MappingLocation identifierLocation, @Nullable Throwable cause) {

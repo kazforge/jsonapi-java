@@ -16,24 +16,8 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Backend-neutral resource-level mapping-definition invariants shared by backend {@code
- * MappingDefinitionResolver}s.
- *
- * <p>The configured backend remains the authority for property discovery, role-annotation
- * harvesting, effective-property resolution, and adapter-local declaration checks. This type owns
- * only the invariants that are independent of the backend once a role and its JSON:API member name
- * are known: resource-type name validity, per-property JSON:API member-name validity, relationship
- * meta target matching by logical identity, and the resource-level role rules (single identity
- * role, duplicate member names, attribute/relationship collisions, and single resource meta).
- * Adapters keep their own unresolved relationship-meta records and rebuild their native property
- * records from the returned {@link SemanticProperty} metadata.
- *
- * <p>Diagnostics and their message text are part of this shared contract, so both backends report
- * identical codes, resource classes, resource-relative locations, and messages. The methods never
- * touch annotation types; adapters pass already-harvested names.
- *
- * <p>This type is unsupported implementation detail for backend cooperation, not consumer SPI, and
- * must not appear in supported backend public signatures.
+ * Applies the same JSON:API declaration rules and diagnostics to read and write mappings. {@link
+ * MappingDefinitionResolver} supplies the roles and property names.
  */
 @NullMarked
 final class MappingDefinitionInvariants {
@@ -112,10 +96,9 @@ final class MappingDefinitionInvariants {
   }
 
   /**
-   * Validates the resource-level role rules over already-classified property carriers, in the
-   * backend-neutral order: identity role, duplicate attribute names, duplicate relationship names,
-   * attribute/relationship collisions, then single resource meta. Create reads may skip identity
-   * presence, but still enforce at most one property per identity role.
+   * Checks identity roles first, then duplicate attribute names, duplicate relationship names,
+   * collisions between attributes and relationships, and duplicate resource meta. A create DTO may
+   * omit both identity roles, but it still cannot declare either role twice.
    *
    * @throws JsonApiMappingException {@link MappingDiagnostic#DUPLICATE_ROLE}, {@link
    *     MappingDiagnostic#MISSING_IDENTIFIER}, or {@link MappingDiagnostic#NAME_COLLISION}
@@ -146,10 +129,9 @@ final class MappingDefinitionInvariants {
   }
 
   /**
-   * Binds one unresolved relationship-meta declaration to its target relationship by logical
-   * identity and returns the resolved {@link PropertyRole#RELATIONSHIP_META} metadata carrying the
-   * target's JSON:API member name. {@code seenTargets} accumulates the logical identities already
-   * targeted across the same binding pass so a second meta property for one relationship fails.
+   * Matches relationship meta to a relationship by its logical name and uses that relationship's
+   * JSON:API member name in the mapping. {@code seenTargets} prevents two meta properties from
+   * targeting the same relationship.
    *
    * @throws JsonApiMappingException {@link MappingDiagnostic#UNRESOLVED_RELATIONSHIP_META} for an
    *     unknown target, or {@link MappingDiagnostic#DUPLICATE_ROLE} for a duplicate target

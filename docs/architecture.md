@@ -60,13 +60,12 @@ Annotations assign JSON:API roles. The caller’s configured Jackson mapper dete
 properties, external names, creators, and conversions. When a capability needs its own modules or
 introspection state, the adapter derives an isolated mapper and leaves the caller’s mapper untouched. [ADR-004](adr/004-jackson-integration.md)
 
-Within the adapter, `internal.mapping` resolves mapping definitions and runs the read, write, and
-PATCH steps. The [package map](../jsonapi-java-jackson3/src/main/java/com/kazforge/jsonapi/jackson3/internal/mapping/package-info.java)
-identifies the implementation for each operation. Its sibling `internal.codec` reads and emits
-tokens. Neither package depends on the other. [ADR-015](adr/015-responsibility-based-mapping-and-native-wire-codecs.md)
-introduced this split. [ADR-016](adr/016-jackson-3-only-product-scope.md) superseded its
-multi-backend scope. The 0.3.0 release retired the Jackson 2 adapter and the separate mapping
-artifact. Historical 0.2.0 artifacts keep their original scope.
+The adapter's `internal.mapping` package maps resources to and from Java objects and binds PATCH
+requests. Its [package Javadoc](../jsonapi-java-jackson3/src/main/java/com/kazforge/jsonapi/jackson3/internal/mapping/package-info.java)
+lists the entry points. The `internal.codec` package reads and writes JSON tokens. Neither package
+depends on the other. [ADR-015](adr/015-responsibility-based-mapping-and-native-wire-codecs.md)
+explains that split. [ADR-016](adr/016-jackson-3-only-product-scope.md) explains why the project
+supports only Jackson 3.
 
 Mapped relationships carry `data`. Use the core document model for links-only or meta-only
 relationships. Resource, relationship, and identifier metadata belong to distinct wire locations.
@@ -111,7 +110,4 @@ for verification commands.
 
 ## Documentation ownership
 
-Module READMEs list entry points, package documentation explains package responsibilities, and
-Javadoc specifies public contracts. The [user guide](site/index.md) covers usage, the
-[conformance checklist](conformance.md) tracks feature support, and the [ADRs](adr/README.md)
-record decisions and their rationale. See the [documentation index](README.md) for other guides.
+Use the [documentation index](README.md) to choose which file to update.
