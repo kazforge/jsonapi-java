@@ -1,11 +1,12 @@
 /**
- * Framework- and Jackson-major-neutral parsing of standardized JSON:API query selection.
+ * Parses JSON:API query parameters for use by an application or HTTP adapter.
  *
- * <p>The parser recognizes {@code include}, {@code fields[TYPE]}, and {@code sort} without
- * trimming, renaming, or resolving their JSON:API tokens. It preserves page, filter, and unknown
- * parameters as ordered opaque data. Parsing and optional exact allow-list checks produce request
- * selection only; they do not execute queries or decide representation, authorization, persistence,
- * transport, or endpoint policy.
+ * <p>A {@link com.kazforge.jsonapi.query.JsonApiQuery} describes what the client requested. Even
+ * after parsing with an allow-list, the application still authorizes the request, applies
+ * representation policy, interprets filters and pagination, maps sort fields to query ordering,
+ * executes queries, and chooses HTTP responses.
+ *
+ * @see com.kazforge.jsonapi.query.JsonApiQueryParser
  */
 @NullMarked
 package com.kazforge.jsonapi.query;

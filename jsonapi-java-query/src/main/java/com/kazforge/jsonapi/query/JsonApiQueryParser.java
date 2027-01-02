@@ -16,17 +16,13 @@ import org.jspecify.annotations.Nullable;
 /**
  * Parses JSON:API query selection from either a decoded parameter multimap or a raw query string.
  *
- * <p>{@link #parseDecoded(Map)} is the canonical framework-integration seam. It recognizes exactly
- * {@code include}, {@code fields[TYPE]}, and {@code sort}; each requires one value occurrence.
- * Page, filter, and unknown parameters remain ordered opaque values. Include paths, resource types,
- * field names, and directionless sort fields are exact JSON:API tokens: they are validated but
- * never trimmed, renamed, or resolved as Java properties.
+ * <p>Each {@code include}, {@code fields[TYPE]}, and {@code sort} parameter requires exactly one
+ * value. Separate multiple items within that value with commas. Include paths, resource types,
+ * fields, and sort names use the exact JSON:API spelling, without trimming or Java property lookup.
+ * In sort values, a leading {@code -} means descending order. An empty sort value is invalid.
  *
- * <p>Raw parsing accepts an optional leading {@code ?}, splits occurrences at {@code &} and the
- * first {@code =}, applies UTF-8 form decoding, and delegates to the decoded seam. Supplying a
- * {@link QueryAllowList} rejects named selections not present in that exact allow-list. Successful
- * parsing establishes only a requested selection upper bound; applications remain responsible for
- * representation policy, authorization, filter/page semantics, and query execution.
+ * <p>Use an overload with a {@link QueryAllowList} to restrict the named selections. On failure,
+ * {@link JsonApiQueryException} provides a diagnostic code and the parameter name when available.
  */
 public final class JsonApiQueryParser {
 
@@ -58,16 +54,25 @@ public final class JsonApiQueryParser {
   }
 
   /**
-   * Parses already-decoded parameter names and values without applying an allow-list. Map and list
-   * encounter order are preserved; percent escapes and {@code +} have no special meaning here.
+   * Parses parameter names and value lists already decoded by the caller. Percent escapes and
+   * {@code +} have no special meaning here. To preserve request order, supply a map that iterates
+   * in request order and keep the values in their original order.
+   *
+   * @param parameters decoded names and their value lists. Use an empty map for no parameters.
+   * @return the parsed query
+   * @throws JsonApiQueryException if the map, a name, a value list, or an individual value is null,
+   *     a name is empty, or a selection parameter is invalid
    */
   public JsonApiQuery parseDecoded(@Nullable Map<String, ? extends List<String>> parameters) {
     return parseDecodedInternal(parameters, null);
   }
 
   /**
-   * Parses already-decoded parameters and rejects each named include path, field, or directionless
-   * sort field that is absent from {@code allowList}.
+   * Parses parameters as in {@link #parseDecoded(Map)} and checks the named selections against
+   * {@code allowList}.
+   *
+   * @throws JsonApiQueryException if parsing fails or the allow-list rejects a selection
+   * @throws NullPointerException if {@code allowList} is null
    */
   public JsonApiQuery parseDecoded(
       @Nullable Map<String, ? extends List<String>> parameters, QueryAllowList allowList) {
@@ -76,13 +81,31 @@ public final class JsonApiQueryParser {
   }
 
   /**
-   * Parses a raw UTF-8 form query using the delimiter and decoding rules described on this class.
+   * Parses the original query string with or without a leading {@code ?}. Splits at {@code &},
+   * skips empty occurrences, and splits each occurrence at its first {@code =}. A name without
+   * {@code =} has an empty value.
+   *
+   * <p>Names and values are then form-decoded as UTF-8, turning {@code +} into a space and decoding
+   * percent escapes. Values for the same decoded name are grouped in occurrence order, with names
+   * ordered by their first appearance. The resulting map is parsed as in {@link
+   * #parseDecoded(Map)}.
+   *
+   * @param rawQuery the query-string portion of the URL. Use an empty string for no parameters.
+   * @return the parsed query
+   * @throws JsonApiQueryException if the string is null, a percent escape is malformed, or the
+   *     decoded parameters are invalid
    */
   public JsonApiQuery parseRaw(@Nullable String rawQuery) {
     return parseRawInternal(rawQuery, null);
   }
 
-  /** Parses a raw UTF-8 form query and applies the exact selection allow-list after decoding. */
+  /**
+   * Parses the query string as in {@link #parseRaw(String)} and checks the named selections against
+   * {@code allowList}.
+   *
+   * @throws JsonApiQueryException if parsing fails or the allow-list rejects a selection
+   * @throws NullPointerException if {@code allowList} is null
+   */
   public JsonApiQuery parseRaw(@Nullable String rawQuery, QueryAllowList allowList) {
     Objects.requireNonNull(allowList, "allowList");
     return parseRawInternal(rawQuery, allowList);

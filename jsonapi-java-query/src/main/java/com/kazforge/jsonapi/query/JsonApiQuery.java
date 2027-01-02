@@ -8,17 +8,19 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Immutable result of parsing one JSON:API query string or decoded parameter multimap.
+ * The requested selection, sort order, and remaining parameters from a JSON:API query.
  *
- * <p>{@link #selection()} preserves absent versus explicitly empty {@code include} and fieldset
- * requests through {@link RepresentationSelection}. Selection and sort values retain exact JSON:API
- * tokens; sort direction is represented separately. Page, filter, and unprocessed parameters are
- * intentionally opaque. Their maps retain parameter insertion order and each value list retains
- * occurrence order. Construction takes immutable snapshots of every collection.
+ * <p>In a parsed result, include paths and sort items retain their order and any duplicates.
+ * Fieldsets retain resource type order and keep the first occurrence of each field name. An empty
+ * {@code include=} sets {@link RepresentationSelection#includeRequested()} with no paths. An empty
+ * {@code fields[TYPE]=} adds an empty field list for that type. Omitted parameters leave the
+ * include flag unset or the type absent, respectively.
  *
- * <p>This value records request syntax, not effective authorization or an executable query.
- * Applications may further restrict the selection and own representation, filter/page, persistence,
- * and transport policy.
+ * <p>The parser groups {@code page} and {@code filter} with their valid bracketed names, such as
+ * {@code page[number]} and {@code filter[status]}. Other unrecognized names go into {@link
+ * #unprocessedParameters()}. These maps keep their key order. Their lists keep decoded values in
+ * occurrence order, including duplicates. The parser decodes only raw queries. Construction takes
+ * immutable snapshots of the supplied collections.
  */
 public record JsonApiQuery(
     RepresentationSelection selection,
