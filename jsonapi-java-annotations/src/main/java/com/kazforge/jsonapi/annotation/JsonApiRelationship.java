@@ -7,21 +7,12 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Marks a domain property as JSON:API relationship linkage.
+ * Marks a property as the linkage ({@code data}) of a JSON:API relationship. The adapter determines
+ * whether the relationship is to-one or to-many from the mapped property type. Inclusion, fetching,
+ * and cascading are configured separately from this declaration.
  *
- * <p>This annotation assigns the relationship semantic role only. It does not name the member,
- * request inclusion, or carry fetch, cascade, repository, or ORM policy. Configured Jackson is the
- * sole authority for property discovery, visibility, mix-ins, creators, serializers/deserializers,
- * cardinality, value-shape, and the external JSON:API relationship member name
- * ({@code @JsonProperty}, naming strategies, and other Jackson property mechanics).
- *
- * <p>A Jackson-visible property participates as a relationship only when this annotation is
- * present. Annotations never make Jackson-ignored properties visible.
- *
- * <p>Targets include fields, methods, parameters, and record components. Mapping collapses
- * propagated occurrences into one logical property.
- *
- * <p>This annotation is not {@link java.lang.annotation.Inherited}.
+ * @see JsonApiRelationshipMeta
+ * @see com.kazforge.jsonapi.annotation
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
