@@ -1,18 +1,26 @@
 /**
- * Runtime-visible JSON:API domain-mapping annotations with no functional third-party runtime
- * dependencies.
+ * Runtime-visible annotations for mapping Java types and properties to JSON:API resources.
  *
- * <p>These annotations declare JSON:API semantic roles only: resource type, identifier, local
- * identifier, attribute, relationship, resource-meta, relationship-meta and the roles of an
- * application-owned {@link JsonApiPatchPresence} wrapper. They store metadata only: they do not
- * discover logical properties, name JSON:API members, validate member names, convert identifiers,
- * or request inclusion. Configured Jackson is the sole authority for property discovery,
- * visibility, external naming, mix-ins, creators, and value conversion after a property is assigned
- * a role. {@link com.kazforge.jsonapi.annotation.JsonApiResource#type()} remains explicit JSON:API
- * semantic data rather than a Jackson property name. {@code id} and {@code lid} are independent
- * JSON:API identity members mapped by distinct role annotations; neither role falls back to the
- * other. Per-linkage identifier meta is an opt-in {@code RelationshipLinkage} value, not an
- * annotation.
+ * <p>Declare the resource type with {@link JsonApiResource}. On its properties, use {@link
+ * JsonApiId} or {@link JsonApiLocalId} for identity, {@link JsonApiAttribute} or {@link
+ * JsonApiRelationship} for resource fields, and {@link JsonApiMeta} or {@link
+ * JsonApiRelationshipMeta} for metadata. A property can have at most one role. The adapter skips
+ * unclassified properties except for the {@linkplain JsonApiId conventional id property}.
+ *
+ * <p>The configured Jackson mapper discovers logical properties and handles visibility, naming,
+ * mix-ins, creators, and value conversion. Role annotations leave ignored properties hidden.
+ * Attributes and relationships use Jackson's external property names. The adapter validates these
+ * names when building a mapping and rejects collisions between attributes and relationships or
+ * within either group.
+ *
+ * <p>Put property role annotations on fields, getters, setters, creator parameters, or record
+ * components that Jackson exposes as properties. Occurrences on members of the same logical
+ * property count together, including annotations Java propagates from a record component. {@link
+ * JsonApiResource} targets type declarations, which Java permits on classes, records, interfaces,
+ * enums, and annotation types. The adapter determines which annotated types can actually be mapped.
+ *
+ * <p>None of the annotations use {@link java.lang.annotation.Inherited}. For the separate rules for
+ * declaring an application-owned wrapper for typed PATCH, see {@link JsonApiPatchPresence}.
  */
 @NullMarked
 package com.kazforge.jsonapi.annotation;

@@ -7,18 +7,9 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Declares that a domain type maps to a JSON:API resource of the given {@link #type()}.
+ * Declares the JSON:API resource type for a Java type.
  *
- * <p>{@code type()} is required and has no default. It is explicit JSON:API semantic data — the
- * resource {@code type} member — not a Jackson property name. Member-name grammar validation for
- * the type string is performed when a Jackson mapping definition is built, not by this annotation
- * artifact.
- *
- * <p>{@code ElementType.TYPE} permits classes, records, interfaces, enums, and annotation types at
- * compile time. Supported domain shapes and diagnostics for unsupported placements are defined by
- * Jackson domain mapping.
- *
- * <p>This annotation is not {@link java.lang.annotation.Inherited}.
+ * @see com.kazforge.jsonapi.annotation
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
@@ -26,10 +17,10 @@ import java.lang.annotation.Target;
 public @interface JsonApiResource {
 
   /**
-   * JSON:API resource type member value.
+   * Gives the value written to or matched against the JSON:API {@code type} member, independently
+   * of Jackson naming. The adapter validates it when building the mapping.
    *
-   * @return non-empty type string; emptiness and member-name grammar are validated when a Jackson
-   *     mapping definition is built
+   * @return a non-empty type string that follows JSON:API member-name rules
    */
   String type();
 }
