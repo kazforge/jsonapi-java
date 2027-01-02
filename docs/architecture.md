@@ -2,10 +2,9 @@
 
 ## System boundary
 
-An application calls the neutral `JsonApi` interface to read a resource. The Jackson 3 adapter
-decodes the wire document, Core validates it, and the adapter binds the resource to a Java value.
-On a write, the adapter maps application values back to a core document and validates it before
-emitting JSON. The application owns the endpoint, authorization, query execution, and persistence.
+The library reads and writes JSON:API documents and optionally binds them to application values.
+The application decides what to accept and what to do with the result. See the
+[product boundary](vision.md#product-boundary) for which decisions belong to the application.
 
 ## Primary flows
 
@@ -20,10 +19,10 @@ configured Jackson mapper. Flat binding reads relationships as linkage. Only the
 reader binds `included` resources independently, using an explicit resource type registry.
 
 For a resource update, the adapter projects the validated primary resource into a `PatchCommand` or
-a typed DTO with `PatchPresence<T>` members. Both preserve omission and explicit null and ignore
-`included`. Structured attributes can carry nested changes. A supplied array, collection, map, or
-relationship linkage requests a whole-value replacement. The application authorizes and applies
-those changes.
+a typed DTO. Neither path binds `included`. The command lists supplied changes, and DTOs can use
+`PatchPresence<T>` to distinguish omission from explicit null. Structured attributes can carry
+nested changes. A supplied array, collection, map, or relationship linkage requests a whole-value
+replacement.
 [PATCH guide](site/patches.md) · [ADR-010](adr/010-resource-patch-binding.md)
 
 Create and typed PATCH binding can also return a `BoundResource<T>`. The adapter captures wire
@@ -37,8 +36,8 @@ to linkage. For a compound document, it combines the operation’s requested inc
 (`RepresentationSelection`) with the fields, paths, and traversal limits the application allows
 (`RepresentationPolicy`). Link decoration can add links to the resources and relationships already
 mapped. A `MappedDocument` carries any full-linkage exemptions caused by sparse fieldsets. The
-writer combines those exemptions with its validation context, runs core validation, and only then
-emits JSON tokens. [Query and representation guide](site/query-and-representation.md)
+writer uses those exemptions when it runs core validation before emitting JSON tokens.
+[Query and representation guide](site/query-and-representation.md)
 
 ## Modules and dependency direction
 
@@ -50,22 +49,23 @@ emits JSON tokens. [Query and representation guide](site/query-and-representatio
 | [Query](../jsonapi-java-query/README.md) | Parses includes, fieldsets, and sort. Preserves filter, page, and unknown parameters for the application. | API |
 | [Jackson 3](../jsonapi-java-jackson3/README.md) | Implements the neutral API and provides the native codec, mapper, and binders | API, annotations, Core |
 
-The [Gradle settings](../settings.gradle.kts) list the modules. The API has no Jackson imports.
-The separate Spring companion consumes released public contracts and owns its framework
-compatibility. [ADR-007](adr/007-module-boundaries.md)
+The [Gradle settings](../settings.gradle.kts) define build membership. Core has no functional
+third-party runtime dependencies. The API has no Jackson imports. See
+[ADR-007](adr/007-module-boundaries.md) for the reasoning behind these dependencies.
 
-## Authority boundaries
+<a name="authority-boundaries"></a>
 
-Annotations assign JSON:API roles. The caller’s configured Jackson mapper determines visible Java
-properties, external names, creators, and conversions. When a capability needs its own modules or
-introspection state, the adapter derives an isolated mapper and leaves the caller’s mapper untouched. [ADR-004](adr/004-jackson-integration.md)
+## How the Jackson adapter is organized
+
+The caller's Jackson configuration determines which properties are visible, their names, how
+objects are created, and how values are converted. The adapter uses a separate mapper when it needs
+its own modules or introspection state. See [ADR-004](adr/004-jackson-integration.md).
 
 The adapter's `internal.mapping` package maps resources to and from Java objects and binds PATCH
-requests. Its [package Javadoc](../jsonapi-java-jackson3/src/main/java/com/kazforge/jsonapi/jackson3/internal/mapping/package-info.java)
-lists the entry points. The `internal.codec` package reads and writes JSON tokens. Neither package
-depends on the other. [ADR-015](adr/015-responsibility-based-mapping-and-native-wire-codecs.md)
-explains that split. [ADR-016](adr/016-jackson-3-only-product-scope.md) explains why the project
-supports only Jackson 3.
+requests. The `internal.codec` package reads and writes JSON tokens. The packages are independent.
+See the [mapping package notes](../jsonapi-java-jackson3/src/main/java/com/kazforge/jsonapi/jackson3/internal/mapping/package-info.java),
+[ADR-015](adr/015-responsibility-based-mapping-and-native-wire-codecs.md) for why they are separate,
+and [ADR-016](adr/016-jackson-3-only-product-scope.md) for why the adapter targets Jackson 3.
 
 Mapped relationships carry `data`. Use the core document model for links-only or meta-only
 relationships. Resource, relationship, and identifier metadata belong to distinct wire locations.
@@ -74,10 +74,10 @@ relationships. Resource, relationship, and identifier metadata belong to distinc
 
 ## Public API ownership
 
-The supported surface under `com.kazforge.jsonapi` includes documented consumer types and extension
-points. Packages named `internal` are unsupported, even when a class is public. The neutral
-`JsonApi` groups resource, relationship, document, and PATCH operations. The adapter exposes direct
-codec and mapping control, Jackson parameterized types, and heterogeneous typed envelopes.
+The supported API consists of documented types and extension points under `com.kazforge.jsonapi`.
+Packages named `internal` are unsupported, even when a class is public. The neutral `JsonApi`
+groups resource, relationship, document, and PATCH operations. The adapter exposes direct codec
+and mapping control, Jackson parameterized types, and typed envelopes with mixed resource types.
 [ADR-012](adr/012-level-one-application-api-contract.md)
 
 Review changes for source and binary compatibility and for observable behavior, including changes
@@ -105,9 +105,6 @@ ArchUnit specs check module and package dependencies, keep adapter internals out
 signatures, and keep shared fixtures free of test orchestration. When a protected dependency rule
 changes, update the enforcing spec and [ADR-009](adr/009-architectural-tests.md) together.
 The [shared library convention](../build-logic/src/main/kotlin/jsonapi-java-library.gradle.kts)
-defines the coverage and Javadoc checks. See the [contributor guide](../CONTRIBUTING.md#check-your-change)
-for verification commands.
-
-## Documentation ownership
-
-Use the [documentation index](README.md) to choose which file to update.
+defines the coverage and Javadoc checks. [Java CI](../.github/workflows/build.yml) runs the build
+and Jackson compatibility matrices for Java and build changes and for stable releases.
+See the [contributor guide](../CONTRIBUTING.md#check-your-change) for verification commands.
