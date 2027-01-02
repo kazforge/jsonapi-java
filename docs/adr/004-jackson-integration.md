@@ -1,7 +1,8 @@
 # ADR-004: Configured Jackson Is the Mapping Authority
 
 **Status:** Accepted  
-**Date:** 2026-07-26  
+**Date:** 2026-07-26
+
 ## Context
 
 An independent field/component/getter scanner would disagree with Jackson about logical properties, visibility, mix-ins, naming, ignored values, creators, and custom serializers. That would make the mapping surprising and invalidate the claim that it behaves like normal Jackson serialization.
@@ -28,8 +29,11 @@ Implement explicit codecs for JSON:API document structures, including:
 Jackson ignores, names, mix-ins, serializers, and creator metadata remain authoritative for participating properties.
 Capability contexts remain distinct: the neutral `ResourceTypeRegistry` registers wire resource types
 against `java.lang.reflect.Type`, which the consuming adapter resolves with its configured mapper.
-Jackson 2 and Jackson 3 have semantic capability parity through native mapper types, not identical
-convenience-overload inventories.
+## Change in 0.3.0
+
+The two adapters originally aimed for equivalent behavior while exposing their own native mapper
+types and convenience overloads. [ADR-016](016-jackson-3-only-product-scope.md) ended that parity
+requirement by retiring Jackson 2. Configured Jackson 3 still owns property discovery and conversion.
 
 ## Consequences
 

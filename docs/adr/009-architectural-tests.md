@@ -24,32 +24,27 @@ In particular:
 - sibling modules do not depend on `core.internal`;
 - supported neutral contracts are not redeclared by the Jackson 3 adapter, and internal
   implementation types do not leak through supported public signatures;
-- shared fixtures remain passive application-shaped data and resources, apart from the neutral
-  resource loader; behavioral orchestration and assertions remain adapter-local. The Jackson 3 module
-  owns the shared-fixture architecture checks;
-- characterization specs live directly in the Jackson 3 test source set. Following the Jackson
-  3-only decision in ADR-016, shared fixtures have no assertion or orchestration exception;
-  `com.kazforge.jsonapi.fixtures.contract` retains only passive application-shaped carriers.
+- shared fixtures contain passive application-shaped data and resources, plus a neutral resource
+  loader. This includes the carriers in `com.kazforge.jsonapi.fixtures.contract`. Characterization
+  specs, assertions, and test orchestration live in the Jackson 3 test source set, which also owns
+  the fixture architecture checks.
 
-The neutral API artifact owns supported contracts, not implementation helpers. Mapping orchestration
-lives in `com.kazforge.jsonapi.jackson3.internal.mapping`, and native wire codecs live in
-`com.kazforge.jsonapi.jackson3.internal.codec`. Both packages are unsupported implementation details.
+The neutral API artifact owns supported contracts. [ADR-016](016-jackson-3-only-product-scope.md)
+places mapping orchestration and token codecs in separate internal packages in the adapter.
 
-Core preserves its downward responsibility DAG: aggregate validation may depend on model, internal,
-and validation responsibilities; model may depend on internal and validation; internal may depend on
-validation. The reverse edges are forbidden. The declared Gradle project edges themselves are the
-source of truth for physical module dependencies; ArchUnit enforces production-code boundaries,
-not build declarations.
+In Core, aggregate validation may depend on model, internal, and validation packages. The model
+may depend on internal and validation packages, and internal may depend on validation. Dependencies
+cannot point back up. Gradle declares project dependencies. ArchUnit checks which production
+types can depend on each other.
 
-The Jackson 3 adapter preserves its local DAG: the public composition root may depend on adapter
+Within the Jackson 3 adapter, the public composition root may depend on adapter
 mapping contracts and both internal packages. Adapter mapping contracts do not depend on composition
 or internals; internal mapping and codecs do not depend back on composition or on each other.
 Codecs also do not depend on adapter mapping contracts. Same-package recursive models are allowed,
 so there is no blanket cycle ban.
 
-Every responsibility selector must match production classes so rules cannot pass vacuously. A
-legitimate allowlist or protected-DAG change requires this ADR to change with the enforcing
-specification.
+Each package selector must match production classes so a rule cannot pass by checking nothing.
+Update this ADR and the enforcing specification together when an allowlist or dependency rule changes.
 
 ## Consequences
 

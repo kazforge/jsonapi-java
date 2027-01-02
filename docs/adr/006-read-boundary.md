@@ -1,7 +1,8 @@
 # ADR-006: Document-First Deserialization
 
 **Status:** Accepted  
-**Date:** 2026-07-26  
+**Date:** 2026-07-26
+
 ## Context
 
 Resource linkage may reference a resource not present in `included`. Arbitrary domain graph hydration also requires identity handling, cycle policy, constructor selection, partial-update semantics, and application-specific resolution.
@@ -21,7 +22,8 @@ Typed envelopes preserve primary-data shape and bind included resources independ
 explicit resource-type registry; an unregistered included type fails rather than being guessed.
 Neither path resolves arbitrary annotated domain graphs or performs persistence lookup, identity-map
 mutation, or cycle resolution. Presence-aware updates remain separate from complete DTO binding
-([ADR-010](010-resource-patch-binding.md)).
+([ADR-010](010-resource-patch-binding.md)). Create and typed PATCH binding can also report where
+supplied values came from ([ADR-017](017-successful-binding-source-attribution.md)).
 
 The codec remains capable of reading request and response document shapes; this decision limits the target Java representation, not JSON:API wire coverage.
 

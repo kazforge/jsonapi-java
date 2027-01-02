@@ -4,6 +4,10 @@
 **Date:** 2026-10-14
 **Supersedes:** [ADR-015](015-responsibility-based-mapping-and-native-wire-codecs.md)
 
+The change also replaces the two-adapter topology in [ADR-007](007-module-boundaries.md), the parity
+requirement in [ADR-004](004-jackson-integration.md), and the list of implementations in
+[ADR-012](012-level-one-application-api-contract.md).
+
 ## Context
 
 Maintaining multiple Jackson major adapters and a separately published internal mapping artifact adds
@@ -40,9 +44,10 @@ backends.
   onward. This is a deliberate product-scope boundary, not a claim of zero external impact based on
   known-user count. Shared `com.fasterxml.jackson.annotation` annotations remain usable where
   supported by Jackson 3.
-- `jsonapi-java-jackson3` retains its published minimum baseline (`3.1.7` on the sustainable 3.1 LTS
-  line) for compilation, default tests, and published metadata, alongside the Renovate-maintained
-  `jackson3-current` test leg across supported Java runtimes (Java 21 minimum and newer CI LTS).
+- Compile, run default tests, and publish dependency metadata against the supported Jackson
+  minimum. At this decision it was `3.1.7` on the 3.1 LTS line. Test a separate current Jackson
+  version across supported Java runtimes, starting with Java 21. See
+  [Jackson support](../../jsonapi-java-jackson3/README.md#jackson-support) for the current floor.
 - The separate `kazforge/jsonapi-java-spring` companion stays on its own release train, depends on
   the neutral public `jsonapi-java` contracts, and scopes its consumer examples and integration
   verification to Jackson 3.

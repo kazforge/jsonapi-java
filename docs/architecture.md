@@ -63,9 +63,10 @@ its own modules or introspection state. See [ADR-004](adr/004-jackson-integratio
 
 The adapter's `internal.mapping` package maps resources to and from Java objects and binds PATCH
 requests. The `internal.codec` package reads and writes JSON tokens. The packages are independent.
-See the [mapping package notes](../jsonapi-java-jackson3/src/main/java/com/kazforge/jsonapi/jackson3/internal/mapping/package-info.java),
-[ADR-015](adr/015-responsibility-based-mapping-and-native-wire-codecs.md) for why they are separate,
-and [ADR-016](adr/016-jackson-3-only-product-scope.md) for why the adapter targets Jackson 3.
+See the [mapping package notes](../jsonapi-java-jackson3/src/main/java/com/kazforge/jsonapi/jackson3/internal/mapping/package-info.java)
+and [ADR-016](adr/016-jackson-3-only-product-scope.md) for the current package split and Jackson 3
+scope. [ADR-015](adr/015-responsibility-based-mapping-and-native-wire-codecs.md) records why the
+original adapters separated mapping and token codecs.
 
 Mapped relationships carry `data`. Use the core document model for links-only or meta-only
 relationships. Resource, relationship, and identifier metadata belong to distinct wire locations.

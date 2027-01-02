@@ -15,10 +15,12 @@ A second mapping service would duplicate that authority and would not establish 
 
 ## Decision
 
-Offer opt-in operations on the existing resource and PATCH facets, preserving DTO-only operations.
-Return `BoundResource<T>` with two methods: the bound `resource()` and `source(List<String>)`.
-No public lookup service, path grammar, mapping registry, callback factory, or native metadata is needed.
-`BindingSource` carries a four-state presence and a `MappingLocation` only for present states.
+Version [0.5.0](../../CHANGELOG.md#050-2026-11-20) added `readCreateWithSources`,
+`readPatchWithSources`, and `bindPatchWithSources` alongside the DTO-only operations on the
+[neutral API](012-level-one-application-api-contract.md). These methods return a
+[`BoundResource<T>`](../../jsonapi-java-api/src/main/java/com/kazforge/jsonapi/mapping/BoundResource.java)
+with the bound `resource()` and `source(List<String>)`. `BindingSource` reports wire presence and
+carries a `MappingLocation` only for supplied values.
 
 Paths contain raw logical property names and, where proven, canonical decimal array/list indices.
 An empty path denotes `/data`. Presence/optional wrappers are transparent; adapting a validator path
@@ -33,15 +35,16 @@ Attribution is exact-only:
 - Locations are document-relative, escaped, and address actually supplied values. A failed lookup
   never silently falls back to an ancestor.
 
-Capture a compact immutable snapshot from the operation's existing resolved definition and effective
-deserialization shapes after successful binding. Traverse supplied mapped structures, not DTO graphs
-or arbitrary omitted type graphs. Retain names, presence and pointers only. Binding and conversion
-occur once; binding an already-validated PATCH document does not parse or validate again.
+After successful binding, capture an immutable snapshot of names, presence, and pointers. Use the
+resolved mapping and effective deserialization shapes to inspect supplied structures. The snapshot
+uses no DTO values and runs no extra binding or conversion. The PATCH bind operation accepts an
+already validated document without parsing or validating it again.
 
 Ordinary beans and proven stock ordered containers can be traversed for attribution even when PATCH
 treats their value as an atomic replacement. Custom conversion and unsupported container correspondence
-remain opaque. Relationships address linkage only; direct identifier and wrapper occurrence/meta
-locations follow the existing relationship binder, never included-resource hydration.
+remain opaque. Relationship paths address linkage. A `RelationshipLinkage` wrapper can point to
+an identifier's whole meta object. Its descendants are unresolved because conversion can change
+their correspondence with the input.
 
 New facet methods have explicit unsupported defaults for external implementors. The Jackson runtime
 overrides them; a default must not bind a DTO and pretend that empty/unresolved metadata is supported
@@ -58,7 +61,7 @@ attribution.
 - Input omission is not update policy: a missing nested property of an atomic replacement may still
   need full-object validation. Recursive presence-aware semantics remain those of
   [ADR-010](010-resource-patch-binding.md).
-- Existing document-read, validation, and mapping failures keep their families, phase precedence,
-  and diagnostic coordinates. Reusing `MappingLocation` does not make diagnostics exact provenance.
+- Document-read, validation, and mapping failures keep their exception types, ordering, and diagnostic
+  pointers. Only successful source lookup guarantees an exact pointer to a supplied value.
 - Public guide examples ship with the software release that adds the API, not as a documentation
   revision of an older release.

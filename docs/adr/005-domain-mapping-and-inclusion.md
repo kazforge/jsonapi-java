@@ -50,5 +50,7 @@ recognizes both aliases of a resource without conflating their protocol meanings
   inference.
 - Local identifiers remain document-scoped protocol identity, not inferred persistence state.
 - DTO linkage properties are not a lossless view of relationship presence; the core document retains
-  all wire states. Mapping and inclusion semantics are shared in `jsonapi-java-mapping`, while native
-  property and conversion mechanics remain adapter-owned ([ADR-015](015-responsibility-based-mapping-and-native-wire-codecs.md)).
+  all wire states.
+
+Mapping and inclusion now live inside the Jackson 3 adapter. [ADR-016](016-jackson-3-only-product-scope.md)
+retired the shared mapping module introduced by [ADR-015](015-responsibility-based-mapping-and-native-wire-codecs.md).

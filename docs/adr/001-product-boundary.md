@@ -13,9 +13,12 @@ The project aims to stay lightweight and non-intrusive.
 
 The primary product is a JSON:API v1.1 document model, validator, and codec.
 
-Domain mapping, query parsing, and Spring integration are optional adapters. Applications own endpoint semantics, persistence, relationship mutation, authorization, query execution, supported profiles, and extension behavior.
+Domain mapping and query parsing are optional. Spring integration belongs in a companion library.
+Applications own endpoint semantics, persistence, relationship mutation, authorization, query
+execution, supported profiles, and extension behavior.
 
-Compliance is reported per feature as supported, pass-through, delegated, deferred, or out of scope. The project does not claim that an application is globally JSON:API compliant merely because it uses the library.
+The [conformance checklist](../conformance.md) reports support by feature. Application-wide
+JSON:API compliance also depends on the application's HTTP and business behavior.
 
 ## Consequences
 

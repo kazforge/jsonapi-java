@@ -5,9 +5,9 @@
 
 ## Context
 
-The major-specific capability APIs provide explicit codec, mapping, binding, typed-envelope, and
-PATCH mechanisms. Ordinary application and framework code should not have to coordinate those
-pipeline phases, and framework contracts should not depend on either Jackson major.
+The adapter APIs let callers use codecs, mapping, binding, typed envelopes, and PATCH directly.
+Most applications need complete operations instead of coordinating each step themselves.
+Framework integrations also need a contract they can use without depending on Jackson.
 
 ## Decision
 
@@ -22,14 +22,18 @@ pipeline phases, and framework contracts should not depend on either Jackson maj
 - patches: conventional typed `PatchPresence<T>` binding and the explicit lower-level
   `PatchCommand<T>` projection.
 
-Both Jackson adapters implement this contract with native-major runtimes. Neutral signatures contain
-no mapper, parser, generator, serializer, deserializer, Jackson type model, runtime-major detection,
-Spring type, or HTTP policy.
+The neutral interfaces use Java and library types. They carry no Jackson or Spring types and
+introduce no HTTP policy. Callers can supply a `java.lang.reflect.Type` where a neutral operation
+supports a generic resource type. They must specify the document shape or resource target when
+the operation cannot infer it safely.
 
-Level 1 coordinates common operations while advanced major-specific APIs remain public for explicit
-mechanism and control, including parameterized Jackson types, heterogeneous registry-backed
-envelopes, capability-specific contexts, and raw mapping or codec composition. The neutral facade
-never guesses an ambiguous document shape or resource target.
+Both Jackson adapters originally implemented Level 1. [ADR-016](016-jackson-3-only-product-scope.md)
+retired the Jackson 2 implementation in 0.3.0. The API remains independent of Jackson.
+The Jackson 3 adapter exposes native `JavaType` control, heterogeneous registry-backed envelopes,
+and direct mapping, binding, and codec operations.
+
+Create and typed PATCH can opt in to source attribution under
+[ADR-017](017-successful-binding-source-attribution.md).
 
 The contract preserves these architectural boundaries:
 
@@ -49,12 +53,9 @@ The contract preserves these architectural boundaries:
 
 ## Consequences
 
-- Ordinary callers use four cohesive operation groups instead of manually coordinating internal
-  phases, and framework adapters gain a Jackson-major-neutral seam.
-- The neutral API is intentionally inexpressive where inference is unsafe. Major-specific
-  `JavaType` write/mapping control, generic typed-document envelopes, heterogeneous binding,
-  relationship top-level members, and mechanism-level policy remain advanced.
-- Relationship helpers are linkage-only and cardinality-strict; they do not become graph hydration or
-  general relationship-envelope APIs.
-- Focused Javadoc owns exact method, option/result, and diagnostic contracts; the neutral API module
-  README provides capability, usage, and navigation context.
+- Applications use the four operation groups directly. Framework integrations can depend on the
+  same interfaces and let the application configure the runtime.
+- Relationship helpers read and write linkage with strict cardinality. Use the document facet for
+  top-level document members.
+- The [API module README](../../jsonapi-java-api/README.md) explains when to use each operation and
+  links to Javadoc for exact contracts.
