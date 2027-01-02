@@ -175,7 +175,9 @@ public final class JsonApiDocumentValidator {
           "Create request requires primary data as a single resource object");
     }
     switch (data) {
-      case DocumentData.NullData ignored -> {}
+      case DocumentData.NullData ignored -> {
+        // Explicit null primary data has no nested members to validate.
+      }
       case DocumentData.SingleResource(ResourceObject resource) ->
           validateResource(
               resource, PATH_DATA, ResourceOccurrence.PRIMARY_DATA, context, primaryCreateLid);
@@ -372,7 +374,9 @@ public final class JsonApiDocumentValidator {
       return;
     }
     switch (data) {
-      case RelationshipData.NullLinkage ignored -> {}
+      case RelationshipData.NullLinkage ignored -> {
+        // Explicit null to-one linkage has no identifiers to validate.
+      }
       case RelationshipData.SingleLinkage(ResourceIdentifier identifier) ->
           validateIdentifier(
               identifier,
@@ -438,7 +442,9 @@ public final class JsonApiDocumentValidator {
         }
         case DocumentData.IdentifierCollection(List<ResourceIdentifier> identifiers) ->
             ensureCanonicalUniqueIdentifierIdentities(identifiers, PATH_DATA, registry);
-        default -> {}
+        default -> {
+          // No identifier collections.
+        }
       }
     }
     if (included == null) {
@@ -669,7 +675,9 @@ public final class JsonApiDocumentValidator {
       return;
     }
     switch (data) {
-      case DocumentData.NullData ignored -> {}
+      case DocumentData.NullData ignored -> {
+        // No linkage.
+      }
       case DocumentData.SingleResource(ResourceObject resource) -> {
         registry.registerPrimary(resource, PATH_DATA);
         registerLinkageFromResource(resource, PATH_DATA, registry);
@@ -708,7 +716,9 @@ public final class JsonApiDocumentValidator {
   private void registerLinkageFromRelationshipData(
       RelationshipData data, String path, IdentityRegistry registry) {
     switch (data) {
-      case RelationshipData.NullLinkage ignored -> {}
+      case RelationshipData.NullLinkage ignored -> {
+        // No identifiers.
+      }
       case RelationshipData.SingleLinkage(ResourceIdentifier identifier) ->
           registry.registerIdentifier(identifier, path);
       case RelationshipData.IdentifierCollectionLinkage(List<ResourceIdentifier> identifiers) ->
@@ -760,7 +770,9 @@ public final class JsonApiDocumentValidator {
       return;
     }
     switch (data) {
-      case DocumentData.NullData ignored -> {}
+      case DocumentData.NullData ignored -> {
+        // No linkage from explicit null primary data.
+      }
       case DocumentData.SingleResource(ResourceObject resource) ->
           collectFromResource(resource, linked, queue, registry);
       case DocumentData.ResourceCollection(List<ResourceObject> resources) -> {
@@ -803,7 +815,9 @@ public final class JsonApiDocumentValidator {
       return;
     }
     switch (data) {
-      case RelationshipData.NullLinkage ignored -> {}
+      case RelationshipData.NullLinkage ignored -> {
+        // Explicit null linkage contributes no identifiers.
+      }
       case RelationshipData.SingleLinkage(ResourceIdentifier identifier) ->
           addLinked(identifier.identityKey(), linked, queue, registry);
       case RelationshipData.IdentifierCollectionLinkage(List<ResourceIdentifier> identifiers) -> {
@@ -909,7 +923,9 @@ public final class JsonApiDocumentValidator {
     RelationshipData relationshipData = site.relationshipData();
     if (relationshipData != null) {
       switch (relationshipData) {
-        case RelationshipData.IdentifierCollectionLinkage ignored -> {}
+        case RelationshipData.IdentifierCollectionLinkage ignored -> {
+          // Proven to-many: pagination allowed.
+        }
         case RelationshipData.NullLinkage ignored ->
             throw paginationRequiresCollection(path, name, relationshipName);
         case RelationshipData.SingleLinkage ignored ->
