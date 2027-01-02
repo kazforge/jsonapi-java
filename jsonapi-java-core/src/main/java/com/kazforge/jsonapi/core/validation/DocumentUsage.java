@@ -1,27 +1,25 @@
 package com.kazforge.jsonapi.core.validation;
 
-/** Declares the document operation for context-sensitive validation. */
+/**
+ * Operation selected by the caller for document validation. Core does not infer it from HTTP.
+ *
+ * <p>On a {@linkplain PrimaryDataContext#RESOURCE resource endpoint}, both create and update
+ * require a single primary resource object. Every relationship supplied on that resource must have
+ * a {@code data} member. The create and update rules below apply to resource endpoints.
+ * Relationship endpoints use the linkage forms described by {@link
+ * PrimaryDataContext#RELATIONSHIP}.
+ */
 public enum DocumentUsage {
   /**
-   * Base-spec create-resource operation: the validator applies single-resource primary-data shape
-   * and primary relationship-data requirements only when composed with an ordinary resource
-   * endpoint role (see {@link PrimaryDataContext#RESOURCE}) and a primary-data resource occurrence.
-   * Under the relationship endpoint role the operation adds no resource-shape rules. Create
-   * identity leniency (an omittable resource {@code id} on the primary create resource, with {@code
-   * id} and {@code lid} staying independent) applies only to that primary resource occurrence; a
-   * {@code lid}-only relationship identifier hosted by the primary resource is accepted only as a
-   * self-reference to the same primary resource (matching {@code type} and {@code lid}), while
-   * unrelated linkage, linkage hosted by included resources, and included resources themselves
-   * require {@code id}. Core itself is not HTTP-method-aware; callers select this usage from their
-   * operation context.
+   * Creates a resource. Only the primary resource may omit {@code id}; its {@code lid} is
+   * independent. A linkage identifier without {@code id} is allowed only in that resource's own
+   * relationships and only if its {@code type} and {@code lid} match the primary resource. Other
+   * identifiers and included resources require {@code id}.
    */
   CREATE_REQUEST,
   /**
-   * Base-spec update operation: the validator applies single-resource primary-data shape, primary
-   * relationship-data requirements, and expected endpoint-identity comparison only when composed
-   * with an ordinary resource endpoint role (see {@link PrimaryDataContext#RESOURCE}) and a
-   * primary-data resource occurrence. Under the relationship endpoint role the operation adds no
-   * resource-shape rules.
+   * Updates a resource. The primary resource requires {@code id}. When supplied, the {@link
+   * EndpointIdentity} must match its {@code type} and {@code id}.
    */
   UPDATE_REQUEST,
   /** Response or any other document use. */

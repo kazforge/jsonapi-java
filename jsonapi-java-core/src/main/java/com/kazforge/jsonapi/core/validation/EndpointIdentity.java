@@ -1,14 +1,9 @@
 package com.kazforge.jsonapi.core.validation;
 
 /**
- * Expected identity of the resource an HTTP update endpoint addresses.
- *
- * <p>Supplied by applications/adapters (from the request route) and compared by aggregate
- * validation against the primary resource {@code type} and {@code id} of an {@link
- * DocumentUsage#UPDATE_REQUEST} document on the ordinary resource endpoint role. The comparison is
- * skipped for relationship endpoint roles and non-primary occurrences. An absent expected identity
- * in the aggregate validation context disables the comparison; the library never derives it from
- * HTTP concerns.
+ * The {@code type} and {@code id} addressed by a resource update endpoint. Callers supply this
+ * identity from the route for the optional comparison described by {@link
+ * DocumentUsage#UPDATE_REQUEST}.
  */
 public record EndpointIdentity(String type, String id) {
 

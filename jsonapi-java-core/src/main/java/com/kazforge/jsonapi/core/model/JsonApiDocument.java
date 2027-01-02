@@ -11,15 +11,13 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Top-level JSON:API document.
+ * Top-level JSON:API document. See {@link DocumentData} for the forms of primary data.
  *
- * <p>Components use Java {@code null} for absent members. Primary {@code data} uses {@link
- * DocumentData} so explicit JSON {@code null} remains distinct from absence. Construction enforces
- * local top-level rules ({@code data}/{@code errors} exclusivity, {@code included} only with {@code
- * data}, and at least one of {@code data}, {@code errors}, {@code meta}, or an extension member).
+ * <p>Construction requires at least one of {@code data}, {@code errors}, {@code meta}, or an
+ * extension member. {@code data} and {@code errors} are mutually exclusive. {@code included}
+ * requires a present {@code data} member, which can contain explicit JSON null.
  *
- * <p>Cross-document rules (identity uniqueness, full linkage, extension/profile policy, and
- * similar) require a separate aggregate-validation pass.
+ * @see com.kazforge.jsonapi.core.aggregate.JsonApiDocumentValidator
  */
 public record JsonApiDocument(
     @Nullable DocumentData data,

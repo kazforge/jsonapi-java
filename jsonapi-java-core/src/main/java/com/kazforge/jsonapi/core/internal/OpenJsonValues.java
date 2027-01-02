@@ -13,7 +13,10 @@ import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-/** Validation and deep-copy of JSON-compatible open values. */
+/**
+ * Copies open JSON values into immutable snapshots. Nested maps must have string keys, numbers must
+ * be supported immutable types with finite values, and cycles are rejected.
+ */
 public final class OpenJsonValues {
 
   private static final Set<Class<?>> IMMUTABLE_NUMBERS =
@@ -106,7 +109,6 @@ public final class OpenJsonValues {
     }
   }
 
-  /** Appends a JSON Pointer token with RFC 6901 escaping (`~` → `~0`, `/` → `~1`). */
   private static String appendPathToken(String path, String token) {
     return path + "/" + token.replace("~", "~0").replace("/", "~1");
   }

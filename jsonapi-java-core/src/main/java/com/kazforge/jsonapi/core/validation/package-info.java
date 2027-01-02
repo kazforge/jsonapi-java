@@ -1,13 +1,7 @@
 /**
- * JSON:API validation diagnostics, member-name grammar, and model-independent validation policy
- * values.
- *
- * <p>Local model construction and aggregate document validation report failures through {@link
- * com.kazforge.jsonapi.core.validation.JsonApiValidationException} with a stable {@link
- * com.kazforge.jsonapi.core.validation.ValidationRuleCode} and JSON Pointer-like path. {@link
- * com.kazforge.jsonapi.core.validation.MemberNames} validates JSON:API v1.1 member-name grammar.
- * Operation, endpoint role, link location, endpoint identity, and relationship pagination values
- * are shared inputs to aggregate validation without depending on the model or aggregate layer.
+ * Shared member-name checks and policy values for JSON:API validation. Model construction and
+ * whole-document validation both report failures as {@link
+ * com.kazforge.jsonapi.core.validation.JsonApiValidationException}.
  */
 @NullMarked
 package com.kazforge.jsonapi.core.validation;

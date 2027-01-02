@@ -9,7 +9,10 @@ import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-/** Shared copy/validation for fixed-shape additional members. */
+/**
+ * Snapshots additional members, preserving order and JSON nulls. Rejects invalid names and names
+ * reserved by the containing object.
+ */
 public final class AdditionalMembers {
 
   private AdditionalMembers() {}

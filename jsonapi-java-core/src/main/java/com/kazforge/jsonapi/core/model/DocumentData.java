@@ -4,14 +4,13 @@ import com.kazforge.jsonapi.core.validation.LocalValidation;
 import java.util.List;
 
 /**
- * Sealed primary data preserving explicit null, single, and collection states.
+ * The value of a present top-level {@code data} member. Use {@link NullData} for {@code "data":
+ * null} and a collection variant for {@code "data": []}. A Java {@code null} in {@link
+ * JsonApiDocument#data()} omits the member.
  *
- * @apiNote On {@link JsonApiDocument}, a Java {@code null} {@code data} component means the member
- *     is absent. {@link NullData} means the document contains {@code "data": null}. Empty
- *     collections remain collections and never collapse to null or absence. These variants preserve
- *     wire shape; aggregate validation decides which shapes are valid for an operation and endpoint
- *     role. Single payloads, collection payloads, and collection elements are required; collections
- *     are immutable snapshots.
+ * <p>Single values, collection lists and collection elements must be non-null. Collection variants
+ * take immutable snapshots. {@link com.kazforge.jsonapi.core.validation.PrimaryDataContext}
+ * describes the endpoint role used to validate these forms.
  */
 public sealed interface DocumentData
     permits DocumentData.NullData,
@@ -32,10 +31,7 @@ public sealed interface DocumentData
     }
   }
 
-  /**
-   * Primary data containing an immutable snapshot of resource objects, including a present-empty
-   * collection.
-   */
+  /** Primary data containing an array of resource objects. */
   record ResourceCollection(List<ResourceObject> resources) implements DocumentData {
     public ResourceCollection {
       resources = LocalValidation.copyRequiredList(resources, path());
@@ -49,10 +45,7 @@ public sealed interface DocumentData
     }
   }
 
-  /**
-   * Primary data containing an immutable snapshot of resource identifiers, including a
-   * present-empty collection.
-   */
+  /** Primary data containing an array of resource identifiers. */
   record IdentifierCollection(List<ResourceIdentifier> identifiers) implements DocumentData {
     public IdentifierCollection {
       identifiers = LocalValidation.copyRequiredList(identifiers, path());
