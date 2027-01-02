@@ -6,7 +6,7 @@
 | Find a module and its entry points | [Module map](../README.md#modules) and the module READMEs |
 | Understand how the modules work together | [Architecture](architecture.md) |
 | Check support for a JSON:API feature | [Conformance](conformance.md) |
-| Check the contract for a public Java type | Javadoc |
+| Check the contract for a public Java type | [Javadoc](site/api-reference.md) |
 | Understand the project's scope | [Vision](vision.md) |
 | Find the reasoning behind an architectural decision | [Decision records](adr/README.md) |
 | Prepare or verify a release | [Release guide](release.md) |
