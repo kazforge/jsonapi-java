@@ -3,11 +3,11 @@ package com.kazforge.jsonapi.core.model;
 import com.kazforge.jsonapi.core.validation.LocalValidation;
 
 /**
- * Structured resource identity key that keeps {@code id} and {@code lid} identities distinct.
+ * A resource key consisting of the identifier kind, resource type and exact identifier value.
+ * Keeping these separate avoids collisions when a type or value contains a delimiter.
  *
- * <p>Type and value are retained as separate exact strings rather than concatenated, so embedded
- * delimiters cannot create collisions. This key does not make {@code id} and {@code lid}
- * interchangeable; aggregate validation binds aliases only when a document supplies both.
+ * <p>For document-wide {@code id}/{@code lid} alias rules, see {@link
+ * com.kazforge.jsonapi.core.aggregate.JsonApiDocumentValidator}.
  */
 public record ResourceIdentity(Kind kind, String type, String value) {
 

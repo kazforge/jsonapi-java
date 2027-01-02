@@ -4,15 +4,17 @@ import com.kazforge.jsonapi.core.validation.LocalValidation;
 import java.util.List;
 
 /**
- * Sealed relationship linkage preserving explicit null, single, and collection states.
+ * The value of a present relationship {@code data} member.
  *
- * @apiNote A Java {@code null} linkage component on {@link Relationship} means the {@code data}
- *     member is absent (link-only or meta-only relationships). {@link NullLinkage} is explicit
- *     empty to-one linkage ({@code "data": null}). Empty {@link IdentifierCollectionLinkage} is
- *     empty to-many linkage and must not be conflated with null or absence. These variants preserve
- *     cardinality; aggregate validation applies operation and endpoint policy separately. Single
- *     payloads, collection payloads, and collection elements are required; collections are
- *     immutable snapshots.
+ * <ul>
+ *   <li>{@link NullLinkage} represents {@code "data": null} (empty to-one).
+ *   <li>{@link SingleLinkage} represents one resource identifier.
+ *   <li>{@link IdentifierCollectionLinkage} represents an array of identifiers. An empty array
+ *       ({@code "data": []}) is empty to-many.
+ * </ul>
+ *
+ * <p>A Java {@code null} in {@link Relationship#data()} omits the member altogether. For the rules
+ * that require a present member, see {@link com.kazforge.jsonapi.core.validation.DocumentUsage}.
  */
 public sealed interface RelationshipData
     permits RelationshipData.NullLinkage,
@@ -24,7 +26,7 @@ public sealed interface RelationshipData
     public static final NullLinkage INSTANCE = new NullLinkage();
   }
 
-  /** To-one linkage containing one resource identifier. */
+  /** To-one linkage containing one required resource identifier. */
   record SingleLinkage(ResourceIdentifier identifier) implements RelationshipData {
     public SingleLinkage {
       LocalValidation.requireNonNull(
@@ -33,8 +35,8 @@ public sealed interface RelationshipData
   }
 
   /**
-   * To-many linkage containing an immutable snapshot of resource identifiers; an empty list remains
-   * present-empty to-many linkage.
+   * To-many linkage. Takes an immutable snapshot of the required list, whose elements must all be
+   * non-null.
    */
   record IdentifierCollectionLinkage(List<ResourceIdentifier> identifiers)
       implements RelationshipData {

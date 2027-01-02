@@ -1,20 +1,14 @@
 package com.kazforge.jsonapi.core.validation;
 
 /**
- * Declares what primary data represents at the endpoint being validated.
+ * The endpoint role that tells validation how to interpret top-level {@code data}.
  *
- * <p>Endpoint semantics cannot always be inferred from the document value. In particular, explicit
- * null primary data can represent either an ordinary missing single resource or empty to-one
- * relationship linkage, so callers select the role explicitly. Single versus collection cardinality
- * remains represented by the sealed {@code DocumentData} variant and is not a second caller
- * declaration. Jackson decoding kind ({@code PrimaryDataKind}) remains a separate codec choice
- * about whether objects decode as resource objects or resource identifiers.
+ * <p>Explicit JSON null can mean either a missing resource or empty to-one linkage. Select the role
+ * from the endpoint and express cardinality through the data variant. If using the Jackson codec,
+ * select its decoding kind ({@code PrimaryDataKind}) separately.
  */
 public enum PrimaryDataContext {
-  /**
-   * Primary data represents an ordinary resource or resource collection. This also covers fetching
-   * related resources through a related-resource URL; it does not mean relationship linkage.
-   */
+  /** A resource endpoint, including a URL that fetches related resources as resource objects. */
   RESOURCE,
   /**
    * Primary data represents resource linkage returned by or sent to a relationship endpoint:

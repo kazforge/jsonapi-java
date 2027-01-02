@@ -11,13 +11,17 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A JSON:API resource object.
+ * A JSON:API resource object. {@code id} and {@code lid} are independent and both may be absent at
+ * construction. {@link com.kazforge.jsonapi.core.validation.DocumentUsage} describes when
+ * whole-document validation allows an absent {@code id}.
  *
- * <p>Attributes and relationships share one field namespace. Semantic members and non-{@code @}
- * pass-through members cannot use the same name; {@code @}-prefixed pass-through members remain
- * outside that namespace. Extension and profile authorization remains aggregate-validator policy.
- * The {@code id} and {@code lid} components are independent; local construction permits a type-only
- * resource, while aggregate validation decides where an identifier is required.
+ * <p>Attributes and relationships share a field namespace. A name in one cannot also occur in the
+ * other, whether it is an attribute, a relationship, or an additional member. Names starting with
+ * {@code @} are exempt.
+ *
+ * <p>The {@code with…} methods return a new resource and replace the named component. Pass {@code
+ * null} to omit an optional component. See {@link #withAdditionalMembers(Map)} for the
+ * additional-member map.
  */
 public record ResourceObject(
     String type,
@@ -61,40 +65,39 @@ public record ResourceObject(
     return new ResourceObject(type, id, null, null, null, null, null, Map.of());
   }
 
-  /** Returns a copy with the given local identifier, or without it when {@code null}. */
+  /** Replaces the local identifier. */
   public ResourceObject withLid(@Nullable String lid) {
     return new ResourceObject(
         type, id, lid, attributes, relationships, links, meta, additionalMembers);
   }
 
-  /** Returns a copy replacing attributes, or omitting them when {@code null}. */
+  /** Replaces the attributes. */
   public ResourceObject withAttributes(@Nullable Attributes attributes) {
     return new ResourceObject(
         type, id, lid, attributes, relationships, links, meta, additionalMembers);
   }
 
-  /** Returns a copy replacing relationships, or omitting them when {@code null}. */
+  /** Replaces the relationships. */
   public ResourceObject withRelationships(@Nullable Relationships relationships) {
     return new ResourceObject(
         type, id, lid, attributes, relationships, links, meta, additionalMembers);
   }
 
-  /** Returns a copy replacing links, or omitting them when {@code null}. */
+  /** Replaces the links. */
   public ResourceObject withLinks(@Nullable Links links) {
     return new ResourceObject(
         type, id, lid, attributes, relationships, links, meta, additionalMembers);
   }
 
-  /** Returns a copy replacing metadata, or omitting it when {@code null}. */
+  /** Replaces the metadata. */
   public ResourceObject withMeta(@Nullable Meta meta) {
     return new ResourceObject(
         type, id, lid, attributes, relationships, links, meta, additionalMembers);
   }
 
   /**
-   * Returns a copy replacing (not merging) additional members, preserving JSON-null values.
-   *
-   * <p>The canonical constructor validates and snapshots the map; {@code null} clears it.
+   * Replaces the entire additional-member map with a validated, immutable snapshot. Null values in
+   * the map represent explicit JSON nulls. A {@code null} map clears all additional members.
    */
   public ResourceObject withAdditionalMembers(@Nullable Map<String, @Nullable Object> members) {
     return new ResourceObject(
@@ -123,8 +126,8 @@ public record ResourceObject(
   }
 
   /**
-   * Returns the {@code type + id} identity when {@code id} is present, otherwise {@code type +
-   * lid}, or {@code null} for a type-only resource.
+   * Returns the {@link ResourceIdentity} for {@code id} if present, otherwise for {@code lid}.
+   * Returns {@code null} if both are absent.
    */
   public @Nullable ResourceIdentity identityKey() {
     if (hasId()) {
@@ -137,10 +140,11 @@ public record ResourceObject(
   }
 
   /**
-   * Converts identity, meta, and additional members to a resource identifier. Attributes,
-   * relationships, and links are not identifier members. Additional-member JSON null values are
-   * preserved. A type-only resource cannot be converted because a resource identifier requires
-   * {@code id} or {@code lid}.
+   * Creates a {@link ResourceIdentifier} from the type, identity members, meta, and additional
+   * members, preserving explicit JSON-null map values.
+   *
+   * @throws com.kazforge.jsonapi.core.validation.JsonApiValidationException if both {@code id} and
+   *     {@code lid} are absent
    */
   // Incremental compilation reads ResourceIdentifier from bytecode, where NullAway still loses
   // the constructor's nullable map-value annotation. The identical component type is preserved.

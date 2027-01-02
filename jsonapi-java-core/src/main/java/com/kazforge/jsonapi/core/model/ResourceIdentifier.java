@@ -10,11 +10,9 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Resource identifier with independent {@code id} and {@code lid} members.
- *
- * <p>At least one identity member is required, and both may be present. {@link #identityKey()} uses
- * {@code id} when both are present; aggregate validation uses the pair to bind document-scoped
- * aliases.
+ * Identifies a resource by type and at least one of {@code id} or {@code lid}. Both may be present.
+ * {@link #identityKey()} chooses a key for this value, and whole-document validation checks which
+ * identifiers the document permits.
  */
 public record ResourceIdentifier(
     String type,

@@ -2,7 +2,7 @@ package com.kazforge.jsonapi.core.internal;
 
 import org.jspecify.annotations.Nullable;
 
-/** RFC 6901 JSON Pointer path helpers. These are document pointers, not filesystem paths. */
+/** Builds and escapes diagnostic paths using RFC 6901 JSON Pointer syntax. */
 public final class JsonPointers {
 
   private JsonPointers() {}
@@ -20,7 +20,6 @@ public final class JsonPointers {
         + escapeSegment(segment); // NOSONAR java:S1075 - JSON Pointer delimiter, not a file path
   }
 
-  /** Escapes {@code ~} and {@code /} per RFC 6901 ({@code ~0}, {@code ~1}). */
   private static String escapeSegment(String segment) {
     return segment.replace("~", "~0").replace("/", "~1");
   }

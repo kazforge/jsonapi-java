@@ -1,17 +1,15 @@
 /**
- * Immutable JSON:API v1.1 document model that preserves wire-visible states.
+ * Immutable JSON:API v1.1 document values. Constructors check rules within each value and take
+ * immutable snapshots of input collections, including nested maps and lists in open JSON values.
  *
- * <p>Java {@code null} on a containing component means a member is absent ({@link
- * org.jspecify.annotations.Nullable}). Sealed value types such as {@link
- * com.kazforge.jsonapi.core.model.DocumentData} and {@link
- * com.kazforge.jsonapi.core.model.RelationshipData} represent explicit JSON {@code null}, single,
- * and collection forms. Additional members hold pass-through extension and {@code @} names without
- * treating them as attributes, relationships, or links. {@link
- * com.kazforge.jsonapi.core.model.Links} additionally reserves context-standard link names out of
- * its {@code additionalMembers} map so those keys cannot hold open JSON.
+ * <p>For nullable record components, Java {@code null} omits the corresponding member. Present
+ * empty objects and arrays stay present. {@link com.kazforge.jsonapi.core.model.DocumentData} and
+ * {@link com.kazforge.jsonapi.core.model.RelationshipData} describe the explicit JSON-null forms. A
+ * null entry in a map that accepts null values represents an explicit JSON null.
  *
- * <p>Local construction invariants are enforced here; identity uniqueness, full linkage, and other
- * rules requiring complete-document context are enforced separately by aggregate validation.
+ * <p>Additional-member maps preserve extension and {@code @} members alongside the standard
+ * members. Run whole-document validation separately for rules that depend on the document or on
+ * caller policy.
  */
 @NullMarked
 package com.kazforge.jsonapi.core.model;

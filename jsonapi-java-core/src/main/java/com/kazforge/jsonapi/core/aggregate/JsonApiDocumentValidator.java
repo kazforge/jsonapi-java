@@ -35,27 +35,32 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Validates rules that require complete-document context after local model construction.
+ * Checks a constructed document against its {@link ValidationContext}.
  *
- * <p>The validator covers resource identity uniqueness, alias-aware full linkage, canonical
- * uniqueness in identifier collections, local-identifier consistency, link location and pagination
- * cardinality, and extension/profile policy according to a {@link ValidationContext}. Model
- * constructors remain responsible for invariants that need only the value being created.
+ * <p>Model constructors check rules within each value. This validator checks rules that depend on
+ * other parts of the document or on caller policy, including which extension and profile members
+ * are allowed.
  *
- * <p>Operation, endpoint role, resource occurrence, cardinality, and link location are independent
- * axes. Create/update primary-data shape applies only on ordinary resource endpoints; primary
- * relationship-data requirements and update endpoint identity then apply only to the primary
- * resource occurrence. Relationship endpoints accept linkage primary data without acquiring those
- * resource-shape rules.
+ * <p>{@link DocumentUsage} and {@link PrimaryDataContext} select the operation and endpoint role. A
+ * top-level {@code related} link requires a relationship endpoint and a present {@code data}
+ * member. Explicit JSON null counts as present. A profile allowance cannot override this rule,
+ * which reports {@link ValidationRuleCode#INVALID_LINKS_CONTEXT} at {@code /links/related}.
+ * Relationships inside resources can have their own {@code related} links.
  *
- * <p>A top-level {@code related} link requires relationship-endpoint primary data; explicit null
- * linkage counts as present, while absent primary data does not. Otherwise validation reports
- * {@link ValidationRuleCode#INVALID_LINKS_CONTEXT} at {@code /links/related}; profile policy cannot
- * override this rule, and nested relationship {@code related} links remain valid. Only the primary
- * create resource may omit {@code id}, with {@code id} and {@code lid} remaining independent. A
- * {@code lid}-only relationship identifier is valid only when the primary resource hosts it as a
- * self-reference matching that resource's {@code type + lid}. Other linkage and included resources
- * require {@code id}.
+ * <p>Top-level pagination requires a primary data collection. For a relationship inside a resource,
+ * collection linkage allows pagination. Explicit null and single linkage are to-one forms and
+ * reject pagination. When linkage is absent, only a {@link RelationshipCardinality#TO_ONE} hint
+ * rejects it. A failure reports {@link ValidationRuleCode#PAGINATION_REQUIRES_COLLECTION} at the
+ * offending link.
+ *
+ * <p>Within each resource type, an {@code id} and {@code lid} supplied together establish a
+ * one-to-one pairing for the document. The validator rejects conflicting pairs, duplicate resource
+ * identities in primary data and {@code included}, and repeated identities within each identifier
+ * collection, even when the entries use different aliases.
+ *
+ * <p>For full linkage, follow relationships from primary data and from any {@linkplain
+ * ValidationContext#withSparseFieldsetLinkageExemptions exempted resources}. The validator resolves
+ * aliases along the way and reports unreachable included resources at {@code /included}.
  */
 public final class JsonApiDocumentValidator {
 
@@ -65,8 +70,9 @@ public final class JsonApiDocumentValidator {
   private static final String PATH_RELATIONSHIPS = "/relationships";
 
   /**
-   * Validates {@code document} under {@code context}, throwing a stable rule code and JSON
-   * Pointer-like path in {@link JsonApiValidationException} at the first aggregate failure.
+   * Validates the document using the supplied context.
+   *
+   * @throws JsonApiValidationException at the first failure, with a rule code and member path
    */
   public void validate(JsonApiDocument document, ValidationContext context) {
     validateAdditionalMembers(document.additionalMembers(), "", context);
@@ -97,12 +103,6 @@ public final class JsonApiDocumentValidator {
     }
   }
 
-  /**
-   * Resolves the {@code lid} identity of the resource being created, if any. Returns the primary
-   * resource's {@code type + lid} when the document is a base-spec create on the ordinary resource
-   * endpoint role with a single resource object carrying a {@code lid}; otherwise returns null, in
-   * which case no {@code lid}-only linkage can qualify as a self-reference to the new resource.
-   */
   private static @Nullable ResourceIdentity primaryCreateResourceLid(
       @Nullable DocumentData data, ValidationContext context) {
     if (context.documentUsage() != DocumentUsage.CREATE_REQUEST
@@ -124,11 +124,6 @@ public final class JsonApiDocumentValidator {
     }
   }
 
-  /**
-   * Resource-operation shape rule for absent primary data. Runs only under the ordinary resource
-   * endpoint role; under the relationship role absent data is governed solely by top-level document
-   * invariants, which are checked independently of this method.
-   */
   private static void validateAbsentPrimaryData(ValidationContext context) {
     if (context.primaryDataContext() != PrimaryDataContext.RESOURCE) {
       return;
@@ -247,11 +242,6 @@ public final class JsonApiDocumentValidator {
     validateAdditionalMembers(resource.additionalMembers(), path, context);
   }
 
-  /**
-   * Operation usages whose primary-resource relationships must carry replacement linkage {@code
-   * data}. This is an operation-specific validation policy: links-only and meta-only relationships
-   * remain valid general document representations outside these usages.
-   */
   private static boolean isWriteRequestRequiringRelationshipData(ValidationContext context) {
     return context.documentUsage() == DocumentUsage.UPDATE_REQUEST
         || context.documentUsage() == DocumentUsage.CREATE_REQUEST;
@@ -431,11 +421,7 @@ public final class JsonApiDocumentValidator {
     }
   }
 
-  /**
-   * Rejects identifier-collection entries that resolve to the same canonical identity after
-   * document-wide id↔lid binding. Runs before full-linkage early returns so documents without
-   * {@code included} still receive the check.
-   */
+  // Check again after all id/lid pairs are known, even in documents without included resources.
   private void ensureCanonicalUniqueIdentifierCollections(
       @Nullable DocumentData primaryData,
       @Nullable List<ResourceObject> included,
@@ -525,14 +511,6 @@ public final class JsonApiDocumentValidator {
     validateAdditionalMembers(identifier.additionalMembers(), path, context);
   }
 
-  /**
-   * Determines whether a {@code lid}-only identifier represents the same new resource being
-   * created. True only for a base-spec create on the ordinary resource endpoint role when the
-   * identifier is hosted by the primary resource and carries a {@code lid} (and no {@code id})
-   * whose {@code type + lid} equals the primary create resource's {@code type + lid}. Linkage
-   * hosted by included resources keeps existing-reference semantics, so it requires {@code id} even
-   * when its {@code type + lid} matches the primary. All other identifiers require {@code id}.
-   */
   private static boolean isSelfReferenceToPrimaryCreate(
       ResourceIdentifier identifier,
       ValidationContext context,
@@ -864,11 +842,6 @@ public final class JsonApiDocumentValidator {
     }
   }
 
-  /**
-   * Link-site inputs for link-name and pagination checks. Bundles only the values consumed by link
-   * helpers; operation, endpoint role, resource occurrence, and extension/profile policy stay
-   * separate parameters.
-   */
   private record LinkSite(
       LinksContext linksContext,
       @Nullable String resourceType,
@@ -983,11 +956,7 @@ public final class JsonApiDocumentValidator {
 
   private boolean isAllowedLinkName(String name, ValidationContext context, LinkSite site) {
     if (site.linksContext() == LinksContext.TOP_LEVEL && JsonApiMembers.RELATED.equals(name)) {
-      // Top-level related is permitted only when primary data actually represents a
-      // relationship: the relationship endpoint role with a present primary-data member.
-      // Explicit null linkage counts as present; absent data has no primary data to satisfy
-      // the condition, so even the relationship role rejects it. Allowed profile member
-      // names never override this restriction.
+      // Apply the endpoint rule before considering profile allowances.
       return context.primaryDataContext() == PrimaryDataContext.RELATIONSHIP
           && site.primaryData() != null;
     }

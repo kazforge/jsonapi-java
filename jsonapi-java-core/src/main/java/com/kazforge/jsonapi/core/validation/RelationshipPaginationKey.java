@@ -1,6 +1,6 @@
 package com.kazforge.jsonapi.core.validation;
 
-/** Occurrence key for relationship pagination hints: resource type plus relationship name. */
+/** Identifies a relationship for pagination hints by its resource type and field name. */
 public record RelationshipPaginationKey(String resourceType, String relationshipName) {
 
   public RelationshipPaginationKey {

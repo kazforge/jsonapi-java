@@ -9,13 +9,11 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A JSON:API relationship with optional data, links, meta, and additional members.
+ * A JSON:API relationship. See {@link RelationshipData} for the available linkage states.
  *
- * <p>A Java {@code null} {@link #data()} component means the {@code data} member is absent; use a
- * {@link RelationshipData} variant for explicit-null, to-one, or to-many linkage. Local
- * construction requires at least one qualifying member and rejects pagination-only link objects.
- * Aggregate validation applies operation-specific data requirements and link/profile/extension
- * policy.
+ * <p>Construction requires data, links, meta, or an extension member. A links-only relationship
+ * must have a non-pagination link. The document validator checks whether that link qualifies and
+ * whether the operation requires linkage data.
  */
 public record Relationship(
     @Nullable RelationshipData data,
