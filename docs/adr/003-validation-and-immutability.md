@@ -11,7 +11,8 @@ Some JSON:API rules are local to one value, while included-resource identity and
 
 ## Decision
 
-Enforce local invariants in the only public construction path. Jackson must not bypass validation through a raw constructor.
+Enforce local invariants in the model constructors. Factories, builders, and the Jackson codec
+all use those checked constructors.
 
 Run a separate aggregate validator for rules requiring document context. Validation failures carry a stable rule code and JSON Pointer-like path.
 

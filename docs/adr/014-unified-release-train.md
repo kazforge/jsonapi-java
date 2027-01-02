@@ -5,55 +5,31 @@
 
 ## Context
 
-The repository ships a completed, non-Spring artifact set from a single root version. Before the
-first public 0.x release, the project needs one recorded policy for how artifact versions and
-public change semantics work, so release automation can implement it mechanically instead of
-re-deciding the model. Maven coordinates and the Java package base are already permanent
-([ADR-013](013-kazforge-namespace.md)); this record consumes that decision and does not change any
-module boundary, coordinate, or API.
+Before the first public release, the project needed a versioning policy for the artifacts built
+from one root version. [ADR-013](013-kazforge-namespace.md) already defined the Maven group and
+Java package base.
 
 ## Decision
 
 ### One unified release train
 
-All publishable artifacts in this repository share one project version and are released together,
-starting with the first public 0.x release and continuing through stable 1.0 unless a later ADR
-changes it.
+All publishable artifacts in this repository inherit the root `version` from
+[`gradle.properties`](../../gradle.properties) and release together, even if an individual artifact
+has no changes. The first public release was
+[0.2.0](../../CHANGELOG.md#020-2026-10-08). The train moved to the
+[five current artifacts](016-jackson-3-only-product-scope.md#decision) in 0.3.0 and continued
+through [1.0.0](../../CHANGELOG.md#100-2026-12-08) into stable releases.
 
-| Artifact | Versioning path |
-|----------|-----------------|
-| `com.kazforge:jsonapi-java-core` | Release-train version |
-| `com.kazforge:jsonapi-java-annotations` | Release-train version |
-| `com.kazforge:jsonapi-java-api` | Release-train version |
-| `com.kazforge:jsonapi-java-query` | Release-train version |
-| `com.kazforge:jsonapi-java-jackson3` | Release-train version |
-
-The single version source is the root `version` Gradle property (`gradle.properties`); every module
-inherits it, and starting with `0.3.0` ([ADR-016](016-jackson-3-only-product-scope.md)) a release
-moves all five artifacts to the same version in one train. There are no independent or hybrid
-artifact trains: no artifact gets its own version line, and no artifact skips a train release
-because it did not change. Supported dependency lines are an API-compatibility concern, not a
-versioning mechanism.
-
-Rationale:
-
-- The repository already has one root version and one build; independent trains would add
-  coordination cost before there is a demonstrated need for them.
-- The artifact set is small and cohesive, so per-artifact versions would mostly communicate noise,
-  not signal.
-- A single train gives consumers one number to reason about for the whole library.
-
-Spring is **not** part of this repository's release train or artifact inventory. The separate
-Spring integration project is outside this decision. If Spring artifacts later join a shared
-train, that requires an explicit follow-up product decision.
+The artifacts share a build and are designed to work together. Using one version lets consumers
+upgrade them together and avoids coordinating separate artifact releases. Supported dependency
+versions are part of the compatibility policy. The Spring companion has its own release train.
 
 ### No BOM
 
-No BOM artifact exists and none is created for the first public 0.x release or the planned 1.0
-launch. With one version for all artifacts, a BOM adds publishing surface without adding
-information. A BOM may be reconsidered later if the artifact set or release trains become complex
-enough to justify it; if introduced under the unified model, it follows the same train version
-unless a later ADR changes that rule.
+The decision to ship without a Maven BOM applied to the first public release and to 1.0, and
+still applies. With one version for all artifacts, a BOM would add another publication without
+adding version information. If a later decision introduces a BOM under this release model, it
+shares the train version.
 
 ### Conventional Commits → version bumps
 
@@ -68,9 +44,11 @@ Releases use [Conventional Commits](https://www.conventionalcommits.org/) with t
 | `!` in the commit header or a `BREAKING CHANGE:` footer | Breaking change (see below) |
 
 Internal-only types do not trigger a release unless they carry an explicit breaking-change marker
-or are intentionally reclassified as user-visible `fix`/`feat` work. A `revert` commit is a patch
-release by default; a `revert!` commit or a `revert` with a `BREAKING CHANGE:` footer follows the
-breaking-change rules below. Release automation does not infer what kind of change was reverted.
+or are intentionally reclassified as user-visible `fix` or `feat` work. Release-please also lists
+`deps` in the Dependencies section and treats a non-breaking `deps` commit as a patch. Use `fix` for
+Renovate vulnerability-alert updates, as described in [Contributing](../../CONTRIBUTING.md#open-a-pull-request).
+A breaking-change marker on a revert follows the breaking-change rules below. Release automation does not infer what kind of
+change was reverted.
 
 ### Breaking-change semantics
 
@@ -88,10 +66,9 @@ features and fixes. Internal-only commits may be omitted from user-facing notes.
 
 ### What this record does not own
 
-Snapshot, release-candidate, tag, release-PR, signing, and publication mechanics; compatibility
-tooling and supported JDK/Jackson dependency matrices; the full OSS contribution guide. Those are
-separate concerns and remain open. Release automation must implement the model above rather than
-reopen it.
+The [release guide](../release.md) describes the release PR, tag, signing, publication, snapshot,
+and dependency-baseline checks. The [release-please configuration](../../release-please-config.json)
+applies this policy to one root release package.
 
 ## Consequences
 
@@ -101,5 +78,5 @@ reopen it.
   documented, deliberate pre-1.0 posture and is surfaced in release notes.
 - Release automation derives versions mechanically from the bump and breaking-change rules above;
   per-artifact version variance is never introduced.
-- Any move to independent trains, a BOM now, or Spring in this train requires a new ADR, not a
-  silent drift in automation configuration.
+- Moving to independent trains, adding a BOM, or bringing Spring into the Core train requires a
+  new ADR.

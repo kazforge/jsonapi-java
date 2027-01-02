@@ -6,40 +6,37 @@
 ## Context
 
 Document-model consumers should not acquire Jackson or Spring transitively, domain classes should
-not depend on web frameworks, and query parsing is useful outside transport integrations. Jackson 2
-and Jackson 3 also need independent native integration rather than runtime-major detection.
+not depend on web frameworks, and query parsing is useful outside transport integrations.
+Applications should be able to use these pieces without bringing in a JSON runtime.
 
 ## Decision
 
-Keep these responsibility boundaries:
+Keep the document model and validation in `jsonapi-java-core` and mapping annotations in
+`jsonapi-java-annotations`. Both are usable without third-party runtime dependencies.
+`jsonapi-java-api` defines the backend-neutral contracts described in
+[ADR-012](012-level-one-application-api-contract.md). A separate adapter implements those contracts.
+Query parsing belongs in the optional, Jackson-neutral `jsonapi-java-query`.
 
-- `jsonapi-java-core` owns the dependency-free document model and validation.
-- `jsonapi-java-annotations` owns dependency-free domain-mapping roles.
-- `jsonapi-java-api` owns backend-neutral application, document, mapping, representation,
-  diagnostic, and PATCH contracts. It contains no Jackson-major production imports or standalone
-  runtime; [ADR-012](012-level-one-application-api-contract.md) owns its Level-1 operation seam.
-- `jsonapi-java-mapping` supplies shared backend-neutral implementation to the adapters, not a
-  supported consumer API. [ADR-015](015-responsibility-based-mapping-and-native-wire-codecs.md)
-  owns the mapping-versus-native-codec responsibility split.
-- `jsonapi-java-jackson3` and `jsonapi-java-jackson2` are separately compiled native-major
-  implementations of those contracts. They do not share a runtime artifact or detect a major at
-  runtime.
-- `jsonapi-java-query` owns optional framework- and Jackson-neutral query parsing.
-- Framework integrations are separate optional modules that depend on lower-layer public contracts;
-  lower layers never depend on a framework.
+Framework integrations are separate projects. They can depend on the library's public contracts
+without introducing framework dependencies into the library.
 
-Adapters depend on mapping, API, annotations, and core; mapping depends on API, which depends on
-core.
+[Gradle settings](../../settings.gradle.kts) define build membership. The
+[module dependency table](../architecture.md#modules-and-dependency-direction) lists current project
+dependencies. Public coordinates follow [ADR-013](013-kazforge-namespace.md).
 
-`settings.gradle.kts` is the authority for current build membership. The root module registry
-distinguishes current modules from planned integrations. Public coordinates use the namespace chosen
-by [ADR-013](013-kazforge-namespace.md).
+## Change in 0.3.0
+
+Jackson 2 and Jackson 3 originally had separately compiled native adapters without runtime-major
+detection. Both depended on API, annotations, core, and the shared `jsonapi-java-mapping` module
+described in [ADR-015](015-responsibility-based-mapping-and-native-wire-codecs.md). That module
+depended on API and was published for the adapters' use.
+
+[ADR-016](016-jackson-3-only-product-scope.md) retired the Jackson 2 and standalone mapping artifacts
+in 0.3.0. Jackson 3 now contains the mapping implementation and its native codec in separate internal
+packages. The dependency boundaries for the other modules still apply.
 
 ## Consequences
 
-- Core and annotations remain usable without third-party runtime dependencies.
-- Consumers select only the adapters they need, and neutral callers can avoid choosing a Jackson
-  major in their own contracts.
-- Jackson-major implementations can evolve natively while preserving semantic contract parity.
-- More artifacts and independently enforced boundaries are accepted in exchange for dependency and
-  responsibility isolation.
+- Consumers choose the modules they need. The document model, query parser, and public application
+  contracts can be used without depending on Jackson.
+- Separate artifacts let the build and architecture tests enforce dependency boundaries.

@@ -23,6 +23,6 @@ The model is semantically complete rather than constrained to a predetermined nu
 
 - Valid `"data": null` is distinguishable from a missing `data` member.
 - Link-only relationships deserialize without guessed cardinality.
-- Empty to-many linkage remains distinct from empty to-one linkage.
+- An empty to-many array remains distinct from null to-one linkage.
 - Custom codec handling is required for flat maps and sealed data values.
 - New model types are acceptable when they preserve a meaningful wire distinction.

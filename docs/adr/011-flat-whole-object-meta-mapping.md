@@ -12,7 +12,7 @@ recursive update model.
 
 ## Decision
 
-Both Jackson adapters map one whole application-owned object per resource-side meta location:
+The Jackson adapter maps one whole application-owned object per resource-side meta location:
 
 - `@JsonApiMeta` owns `ResourceObject.meta`;
 - `@JsonApiRelationshipMeta` owns one mapped `Relationship.meta` and associates with its relationship
@@ -26,8 +26,9 @@ Configured Jackson owns property conversion, while mapping enforces that meta is
 Absent meta leaves the property unbound and an empty object remains present.
 
 Normal read/write and low-level PATCH accept an ordinary bean, map, or object target with at most one
-`Optional` wrapper. Typed PATCH requires exactly `PatchPresence<T>` before that target. Atomic
-map-like targets remain whole replacements; traversable beans reuse the recursive contract from
+`Optional` wrapper. Typed PATCH requires an outer presence wrapper as described in
+[ADR-010](010-resource-patch-binding.md#amendment-for-ordinary-reference-attributes).
+Map-like targets are whole replacements. Traversable beans reuse the recursive contract from
 [ADR-010](010-resource-patch-binding.md).
 
 Resource meta is independent of sparse fieldsets. Relationship meta rides its relationship and is
@@ -42,9 +43,10 @@ inside `RelationshipChange`. An attribute named `meta` does not identify a meta 
 On write, a null wrapper meta preserves existing meta on a direct identifier. A non-null wrapper
 value converts through declared `M`: non-emission preserves existing meta, emitted null clears it,
 and an emitted object replaces it wholesale; other emitted shapes fail. On read, each identifier's
-meta converts to declared `M` while its target follows ordinary relationship binding. The shared
-mapping writer owns the overlay policy; configured conversion stays adapter-owned
-([ADR-015](015-responsibility-based-mapping-and-native-wire-codecs.md)).
+meta converts to declared `M` while its target follows ordinary relationship binding.
+
+Both adapters originally used these rules. Since [ADR-016](016-jackson-3-only-product-scope.md),
+the Jackson 3 adapter owns the overlay policy and uses configured Jackson for conversion.
 
 ## Consequences
 
@@ -52,6 +54,6 @@ mapping writer owns the overlay policy; configured conversion stays adapter-owne
   envelope or second recursion engine.
 - Outer `meta: null` is invalid, while nested members retain their declared null semantics.
 - Typed PATCH remains strict for unmapped meta; the low-level path skips meta it cannot represent.
-- Adding the two sealed `PatchChange` variants requires exhaustive consumers to handle them.
+- Exhaustive handling of `PatchChange` includes the two meta change variants.
 - Document meta and identifier meta retain separate owners; wrapped targets remain includable, but
   the wrapper itself is not a resource.

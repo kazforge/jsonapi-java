@@ -28,34 +28,39 @@ Offer two projections of the validated update:
   rejects a supplied mapped member without an effective Jackson deserialization target. Resource
   and relationship meta have location-specific change variants; relationship meta participates only
   alongside supplied relationship `data`.
-- The opt-in typed PATCH DTO uses an application-owned annotated schema whose patchable properties
-  are `PatchPresence<T>`: omitted, present null, or present value. Its identity is unwrapped. It
-  rejects unknown supplied members and invalid presence-wrapper declarations rather than projecting
-  through a normal read/write DTO. Configured Jackson owns construction and inner-value conversion;
-  an inner `Optional<T>` does not erase outer presence.
+- The typed PATCH DTO uses an application-owned annotated schema. Its identity is unwrapped.
+  `PatchPresence<T>` distinguishes omission, explicit null, and a supplied value. The binder
+  rejects unknown supplied members, supplied mapped members without an effective deserialization
+  target, and invalid wrapper declarations. Configured Jackson owns construction and inner-value
+  conversion. An inner `Optional<T>` leaves outer presence intact. See the amendment below for
+  ordinary attributes and application-defined wrappers.
 
 For traversable structured attributes and resource-side meta, represent supplied nested members as
 `StructuredPatch` with `StructuredMember` entries retaining configured wire name, logical property
-name, and atomic or nested state. A supplied empty object is not a clear-all. Typed recursion is
-opt-in through nested shapes whose properties are all `PatchPresence` wrappers; it rejects unknown
-members. Low-level recursion traverses ordinary beans and skips unknown members. Scalars, custom
-atomic values, `List`, `Set`, arrays, and maps are atomic whole-value replacements; there are no
-element-addressed collection PATCH semantics. Nested null follows declared conversion (and fails
-for primitives); it is never a generic remove operation. Configured property-scoped conversion can
-keep an otherwise bean-shaped value atomic. Outer attributes may be null, but object-valued meta
-may not. Relationships remain atomic linkage replacements, including identifier meta carried by
-that linkage ([ADR-011](011-flat-whole-object-meta-mapping.md)).
+name, and atomic or nested state. A supplied empty object has no nested changes. Typed recursion
+is opt-in and rejects unknown members. Low-level recursion traverses ordinary beans and skips
+unknown members. Scalars, custom atomic values, lists, sets, arrays, and maps are whole-value
+replacements. Configured property conversion can make a bean-shaped value a whole replacement as
+well. Nested null follows the declared conversion and fails for primitives. Wrapped attributes
+can accept explicit null. Object-valued meta requires an object when supplied. A supplied
+relationship replaces the whole linkage, including any identifier meta carried by it ([ADR-011](011-flat-whole-object-meta-mapping.md)).
 
-Backend-neutral orchestration is shared; native shape discovery, conversion, and DTO construction
-remain with each adapter ([ADR-015](015-responsibility-based-mapping-and-native-wire-codecs.md)).
+The Jackson 3 adapter owns both projections. [ADR-016](016-jackson-3-only-product-scope.md)
+replaced the shared implementation from [ADR-015](015-responsibility-based-mapping-and-native-wire-codecs.md).
+Source lookup is a separate opt-in result for typed PATCH ([ADR-017](017-successful-binding-source-attribution.md)).
 
 ## Amendment for ordinary reference attributes
 
-Typed attributes may also be nullable references. Omission binds as null and supplied null is
-rejected during binding. A directly declared presence wrapper in a structured attribute enables
-recursive binding of that level, including ordinary siblings. An ordinary object or container
-remains a whole replacement. This extends the original wrapper-only declaration rules for
-attributes. Identity, relationships, meta and the low-level projection retain their contracts.
+The original typed PATCH contract required `PatchPresence<T>` on every patchable property and
+every member of a recursive object. [Version 1.1.0](../../CHANGELOG.md#110-2026-12-12) added
+ordinary attributes and application-defined wrappers, declared with `@JsonApiPatchPresence`.
+
+Omission binds an ordinary nullable reference to Java null. A supplied value must be non-null on
+the wire and after conversion. One directly bindable presence wrapper enables member-by-member
+binding at that level of a structured attribute, including ordinary siblings. Without such a
+wrapper, an object or container is replaced as a whole. Relationships and mapped meta still need
+an outer presence wrapper. Recursive typed resource meta still requires wrappers on every nested
+member. See the [PATCH guide](../site/patches.md#typed-update-presence) for declarations and examples.
 
 ## Consequences
 
