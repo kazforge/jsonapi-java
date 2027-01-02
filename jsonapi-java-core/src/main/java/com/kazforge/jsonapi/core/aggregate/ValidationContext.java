@@ -18,13 +18,13 @@ import org.jspecify.annotations.Nullable;
 /**
  * Caller-supplied settings for {@link JsonApiDocumentValidator}.
  *
- * <p>Choose an operation and endpoint role, then supply any extension namespaces, profile URIs or
- * member names the document may use. The validator determines where each resource and link appears
- * as it reads the document.
+ * <p>Choose an operation and endpoint role and configure any extension or profile policy. The
+ * validator determines where each resource and link appears as it reads the document.
  *
- * <p>Collections are immutable snapshots. {@link #defaults()} selects a response on a resource
- * endpoint with no extensions, profiles, sparse-fieldset exemptions, pagination hints or expected
- * endpoint identity.
+ * <p>Collections are immutable snapshots. {@link #defaults()} starts with empty policy collections.
+ * An empty {@link #allowedProfileUris()} set leaves valid {@code jsonapi.profile} URIs
+ * unrestricted. Profile member names still require an explicit entry in {@link
+ * #allowedProfileMemberNames()}.
  *
  * @param relationshipPaginationHints hints keyed by resource type and relationship name, used when
  *     a relationship has no linkage data
@@ -68,7 +68,10 @@ public record ValidationContext(
                 "relationshipPaginationHints must not be null"));
   }
 
-  /** Returns base-spec response validation for an ordinary resource endpoint with no allowances. */
+  /**
+   * Returns a response context for a resource endpoint with empty policy collections and no
+   * expected endpoint identity.
+   */
   public static ValidationContext defaults() {
     return new ValidationContext(
         DocumentUsage.RESPONSE_OR_OTHER,
