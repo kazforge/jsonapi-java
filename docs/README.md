@@ -1,36 +1,25 @@
 # Documentation
 
-This repository keeps user-facing documentation separate from repository-maintenance material.
-
-| Surface | Owns |
-|---------|------|
-| [`site/`](site/) | Core-owned source for the [user guide](https://jsonapi.kazforge.com/) |
-| [`architecture.md`](architecture.md) | Current cross-module composition and authority boundaries |
-| [`conformance.md`](conformance.md) | Current JSON:API support status by feature and layer |
-| [`release.md`](release.md) | Release/publication mechanics and dependency-baseline verification |
-| [`security.md`](security.md) | Repository security signals, ownership, and vulnerability triage policy |
-| [`vision.md`](vision.md) | Stable product direction |
-| [`adr/`](adr/README.md) | Consequential architectural rationale |
-| [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Contributor setup, verification commands, and dependency-verification maintenance |
-| [`../AGENTS.md`](../AGENTS.md) | Optional repository onboarding for agents |
-| Javadoc | Public API contracts and semantics |
-
-Do not add maintainer docs to `site/` merely because MkDocs can render Markdown. Public pages should
-answer a concrete library-user question; repository guidance remains in its canonical document.
-
-## Publishing
-
-Core owns the guide source and navigation under `docs/site/`.
-[`jsonapi-docs`](https://github.com/kazforge/jsonapi-docs) owns shared MkDocs assembly,
-validation, and GitHub Pages deployment, including portal-root discovery files.
-See its README for preview and build instructions.
-
-Core publishes immutable release documentation snapshots and append-only documentation revisions
-through the shared workflow. The [release lifecycle](release.md) owns publication mechanics;
-Core does not build or deploy a standalone site.
+| If you need to… | Start here |
+| --- | --- |
+| Set up the project or check a change | [Contributing](../CONTRIBUTING.md) |
+| Find a module and its entry points | [Module map](../README.md#modules) and the module READMEs |
+| Understand how the modules work together | [Architecture](architecture.md) |
+| Check support for a JSON:API feature | [Conformance](conformance.md) |
+| Check the contract for a public Java type | Javadoc |
+| Understand the project's scope | [Vision](vision.md) |
+| Find the reasoning behind an architectural decision | [Decision records](adr/README.md) |
+| Prepare or verify a release | [Release guide](release.md) |
+| Report or triage a security issue | [Vulnerability reporting](../SECURITY.md) and [maintainer security guide](security.md) |
+| Find repository instructions for agents | [Repository guide](../AGENTS.md) |
 
 ## Edit a public page
 
-1. Add or edit Markdown and assets below `docs/site/`.
-2. Add the page to [`site/nav.yml`](site/nav.yml), keeping `index.md` first.
-3. Use relative links between site pages and check links and assets under `/core/<version>/`.
+Edit the [user guide source](site/) in this repository. Add new pages to [`site/nav.yml`](site/nav.yml)
+and keep `index.md` first. Use relative links between guide pages and check links and assets under
+`/core/<version>/`. Keep repository maintenance instructions in the documents above.
+
+[`jsonapi-docs`](https://github.com/kazforge/jsonapi-docs) assembles, validates, and deploys the
+[public guide](https://jsonapi.kazforge.com/) and maintains the portal's discovery files. Its README
+explains how to preview the site. See the [release guide](release.md) for how this repository
+publishes guide snapshots and revisions.
