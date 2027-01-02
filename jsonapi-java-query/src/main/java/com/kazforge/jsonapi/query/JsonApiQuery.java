@@ -18,9 +18,9 @@ import java.util.Objects;
  *
  * <p>The parser groups {@code page} and {@code filter} with their valid bracketed names, such as
  * {@code page[number]} and {@code filter[status]}. Other unrecognized names go into {@link
- * #unprocessedParameters()}. These maps keep their key order and their lists keep the original
- * strings, value order, and duplicates. Construction takes immutable snapshots of the supplied
- * collections.
+ * #unprocessedParameters()}. These maps keep their key order. Their lists keep decoded values in
+ * occurrence order, including duplicates. The parser decodes only raw queries. Construction takes
+ * immutable snapshots of the supplied collections.
  */
 public record JsonApiQuery(
     RepresentationSelection selection,
