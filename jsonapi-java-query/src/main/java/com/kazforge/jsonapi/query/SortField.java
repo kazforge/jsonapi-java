@@ -2,11 +2,7 @@ package com.kazforge.jsonapi.query;
 
 import java.util.Objects;
 
-/**
- * Immutable direction plus the exact directionless JSON:API field token from one sort item.
- *
- * <p>The token is not trimmed, renamed, or resolved as a Java property.
- */
+/** One JSON:API sort item with its field name and direction stored separately. */
 public record SortField(String field, SortDirection direction) {
 
   public SortField {

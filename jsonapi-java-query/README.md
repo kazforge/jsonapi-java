@@ -1,35 +1,21 @@
 # jsonapi-java-query
 
 <!-- x-release-please-start-version -->
-Framework- and Jackson-major-neutral parsing of JSON:API query selection. The module parses
-`include`, `fields[TYPE]`, and `sort`, while preserving `page`, `filter`, and unknown parameters as
-ordered opaque values. User examples belong to
-[Query and representation](https://jsonapi.kazforge.com/core/1.3.1/query-and-representation/).
+Parse JSON:API query parameters without a dependency on an HTTP framework or Jackson. See
+[Query and representation](https://jsonapi.kazforge.com/core/1.3.1/query-and-representation/)
+for examples of parsing a request and using the result.
 <!-- x-release-please-end -->
 
-The [`com.kazforge.jsonapi.query`](src/main/java/com/kazforge/jsonapi/query/package-info.java) package
-provides [`JsonApiQueryParser`](src/main/java/com/kazforge/jsonapi/query/JsonApiQueryParser.java),
-[`JsonApiQuery`](src/main/java/com/kazforge/jsonapi/query/JsonApiQuery.java), exact
-[`QueryAllowList`](src/main/java/com/kazforge/jsonapi/query/QueryAllowList.java) policy, sort values,
-and stable query diagnostics.
+## Choose a parser method
 
-## Integration seam
+- Use `parseDecoded(parameters)` when your framework already gives you decoded names and
+  their value lists. Pass the lists through so the parser can see repeated parameters.
+- Use `parseRaw(queryString)` when you have the original query-string portion of the request URL.
 
-`parseDecoded(Map<String, List<String>>)` is the canonical framework-integration seam. `parseRaw`
-handles an optional leading `?`, query delimiters, and UTF-8 form decoding before delegating to the
-same decoded path. Parameter order and repeated-value order are preserved.
-
-Include paths, field names, and sort fields use exact JSON:API tokens; they are neither trimmed nor
-resolved against Java properties. Explicit empty `include=` and `fields[type]=` remain distinct from
-omission. `QueryAllowList` can reject non-permitted paths, fields, and sort names, but a successful
-parse is only a selection upper bound.
-
-## Boundary
-
-This module does not interpret filters or pagination, execute persistence queries, authorize
-requests, bind Java properties, apply representation policy, or choose HTTP behavior. It has no
-Spring, servlet, ORM, or Jackson-major dependency. Query diagnostics remain independent from codec,
-mapping, and transport diagnostics.
+See the [parser Javadoc](src/main/java/com/kazforge/jsonapi/query/JsonApiQueryParser.java) for
+the input rules and overloads, and the
+[package overview](src/main/java/com/kazforge/jsonapi/query/package-info.java) for how parsing
+fits into an application.
 
 See the [architecture overview](../docs/architecture.md),
 [conformance checklist](../docs/conformance.md), and

@@ -4,12 +4,7 @@ import java.io.Serial;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Thrown when a decoded or raw query cannot be represented by the query contract.
- *
- * <p>The exception carries a stable diagnostic and the decoded parameter name when one was
- * available. It does not select an HTTP response or otherwise prescribe transport behavior.
- */
+/** Reports an invalid query parameter or a selection rejected by an allow-list. */
 public final class JsonApiQueryException extends RuntimeException {
 
   @Serial private static final long serialVersionUID = 1L;
@@ -37,7 +32,11 @@ public final class JsonApiQueryException extends RuntimeException {
     return diagnostic;
   }
 
-  /** Returns the decoded parameter name, or {@code null} before a name was decoded. */
+  /**
+   * Returns the decoded name of the parameter that failed, or {@code null} if no name is available.
+   * A malformed percent escape in a raw name gives {@code null}. A malformed escape in a raw value
+   * gives the decoded name, even if it is empty.
+   */
   public @Nullable String parameterName() {
     return parameterName;
   }

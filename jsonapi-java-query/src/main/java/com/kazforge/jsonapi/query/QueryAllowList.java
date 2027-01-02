@@ -9,16 +9,14 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Immutable exact allow-list for parsed include paths, sparse fields, and sort fields.
+ * Immutable allow-list for named selections checked by {@link JsonApiQueryParser}.
  *
- * <p>Include paths match the complete dotted path, fields match by exact resource type and field
- * name, and sort fields match their directionless token. There are no prefix, wildcard, naming, or
- * Java-property conversions. Supplying an instance to {@link JsonApiQueryParser} restricts every
- * named selection category. An empty set rejects every non-empty selection in that category. Empty
- * include and fieldset requests contain no named selection and therefore remain valid.
+ * <p>Entries match literally. List the full include path, each field under its JSON:API resource
+ * type, and each sort field without its leading direction marker. For example, {@code comments}
+ * allows that path alone. To allow {@code comments.author}, list it explicitly.
  *
- * <p>This allow-list does not inspect page, filter, or unknown parameters and does not replace
- * representation policy, authorization, traversal limits, or query execution policy.
+ * <p>An empty set rejects all named selections in that category. Empty include and fieldset values
+ * contain no names to check. Page, filter, and unprocessed parameters are outside these checks.
  */
 public record QueryAllowList(
     Set<String> includePaths,
